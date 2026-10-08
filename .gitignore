@@ -1,3 +1,27 @@
 .claude/
 CLAUDE.md
 
+# 의존성
+node_modules/
+
+# 설정값 (예시 파일만 커밋)
+.env
+.env.*
+!.env.example
+
+# 빌드 산출물
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Hardhat
+packages/contracts/artifacts/
+packages/contracts/cache/
+packages/contracts/types/
+packages/contracts/ignition/deployments/chain-31337/
+
+# 로그·OS
+*.log
+.DS_Store
+Thumbs.db

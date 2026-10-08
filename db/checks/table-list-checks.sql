@@ -1,0 +1,332 @@
+-- DB 테이블 목록(Notion) 5절 확인 항목 재실행 스크립트.
+-- 마이그레이션(0001·0002)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
+-- PASS/FAIL을 NOTICE로 출력하고, FAIL이 하나라도 있으면 마지막에 예외를 낸다.
+-- 모든 작업은 한 트랜잭션 안에서 하고 끝에서 ROLLBACK하므로 데이터·임시 객체를 남기지 않는다.
+-- 실행: npm run db:check  또는  psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/checks/table-list-checks.sql
+
+BEGIN;
+
+CREATE TEMP TABLE check_result (
+  no        INTEGER GENERATED ALWAYS AS IDENTITY,
+  item      TEXT    NOT NULL,
+  expected  TEXT    NOT NULL,
+  actual    TEXT    NOT NULL,
+  pass      BOOLEAN NOT NULL
+) ON COMMIT DROP;
+
+-- 결과 기록
+CREATE FUNCTION pg_temp.record(p_item TEXT, p_expected TEXT, p_actual TEXT) RETURNS void
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_pass BOOLEAN := p_expected = p_actual;
+BEGIN
+  INSERT INTO check_result (item, expected, actual, pass) VALUES (p_item, p_expected, p_actual, v_pass);
+  RAISE NOTICE '% | % | 기대: % | 결과: %', CASE WHEN v_pass THEN 'PASS' ELSE 'FAIL' END,
+    p_item, p_expected, p_actual;
+END;
+$$;
+
+-- 문장을 실행하고 결과를 '저장' 또는 '거부 (SQLSTATE)'로 돌려준다. 거부되면 그 문장만 되돌린다.
+CREATE FUNCTION pg_temp.try_exec(p_sql TEXT) RETURNS TEXT
+LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE p_sql;
+  RETURN '저장';
+EXCEPTION WHEN OTHERS THEN
+  RETURN format('거부 (%s)', SQLSTATE);
+END;
+$$;
+
+CREATE FUNCTION pg_temp.expect(p_item TEXT, p_expected TEXT, p_sql TEXT) RETURNS void
+LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM pg_temp.record(p_item, p_expected, pg_temp.try_exec(p_sql));
+END;
+$$;
+
+-- 1. 전체 생성
+DO $$
+DECLARE
+  v_tables INTEGER;
+  v_types  INTEGER;
+  v_idx    INTEGER;
+BEGIN
+  SELECT count(*) INTO v_tables FROM pg_tables
+   WHERE schemaname = 'public'
+     AND tablename IN ('users', 'equipment', 'request', 'badge', 'badge_event', 'sync_state');
+  SELECT count(*) INTO v_types FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+   WHERE n.nspname = 'public' AND t.typname IN ('badge_status', 'badge_event_type');
+  SELECT count(*) INTO v_idx FROM pg_indexes
+   WHERE schemaname = 'public' AND indexname IN ('badge_request_id_idx', 'badge_event_badge_id_idx');
+  PERFORM pg_temp.record('전체 생성 (테이블 6, 타입 2, 3절 인덱스 2)', '6/2/2',
+    format('%s/%s/%s', v_tables, v_types, v_idx));
+END;
+$$;
+
+-- users 기본 식별자가 UUID v7인지
+DO $$
+DECLARE
+  v_id UUID;
+BEGIN
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인1', '부서', '연락처', '0x' || repeat('1', 40)) RETURNING id INTO v_id;
+  PERFORM pg_temp.record('users 기본 식별자 UUID 버전', '7', uuid_extract_version(v_id)::TEXT);
+END;
+$$;
+
+-- 2. 같은 지갑 주소의 사용자 2명
+SELECT pg_temp.expect('같은 지갑 주소의 사용자 2명', '거부 (23505)', format(
+  'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+  '확인1-중복', '부서', '연락처', '0x' || repeat('1', 40)));
+
+-- 3. 대문자 지갑 주소
+SELECT pg_temp.expect('대문자 지갑 주소', '거부 (23514)', format(
+  'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+  '확인2', '부서', '연락처', '0x' || repeat('A', 40)));
+
+-- 4. 대소문자 섞인 체크섬 주소의 배지
+SELECT pg_temp.expect('대소문자 섞인 체크섬 주소의 배지', '거부 (23514)', format(
+  'INSERT INTO badge (id, request_id, equipment_id, borrower_address, status) VALUES (1, 1, 1, %L, %L)',
+  '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266', 'ISSUED'));
+
+-- 5. 없는 사용자로 신청
+DO $$
+DECLARE
+  v_equipment BIGINT;
+BEGIN
+  INSERT INTO equipment (name) VALUES ('확인 장비 FK') RETURNING id INTO v_equipment;
+  PERFORM pg_temp.expect('없는 사용자로 신청', '거부 (23503)', format(
+    'INSERT INTO request (user_id, equipment_id, reason) VALUES (%L, %s, %L)',
+    uuidv7(), v_equipment, '사유'));
+END;
+$$;
+
+-- 6. 없는 신청의 배지, uint256 최댓값
+SELECT pg_temp.expect('없는 신청의 배지, uint256 최댓값', '저장', format(
+  'INSERT INTO badge (id, request_id, equipment_id, borrower_address, status) VALUES (%s, %s, %s, %L, %L)',
+  '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+  '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+  '115792089237316195423570985008687907853269984665640564039457584007913129639935',
+  '0x' || repeat('2', 40), 'ISSUED'));
+
+-- 7. 배지 행이 없는 이벤트
+SELECT pg_temp.expect('배지 행이 없는 이벤트', '저장', format(
+  'INSERT INTO badge_event (tx_hash, log_index, event_type, badge_id, signer_address, block_number, block_time) VALUES (%L, 0, %L, 987654321, %L, 1, now())',
+  '0x' || repeat('a', 64), 'ISSUED', '0x' || repeat('3', 40)));
+
+-- 8. 같은 (트랜잭션 해시, 로그 인덱스) 이벤트
+SELECT pg_temp.expect('같은 (트랜잭션 해시, 로그 인덱스) 이벤트', '거부 (23505)', format(
+  'INSERT INTO badge_event (tx_hash, log_index, event_type, badge_id, signer_address, block_number, block_time) VALUES (%L, 0, %L, 987654321, %L, 1, now())',
+  '0x' || repeat('a', 64), 'RECEIVED', '0x' || repeat('3', 40)));
+
+-- 9. sync_state 첫 행 (블록 값 없음)
+SELECT pg_temp.expect('sync_state 첫 행 (블록 값 없음)', '저장', format(
+  'INSERT INTO sync_state (chain_id, contract_address, run_token) VALUES (31337, %L, %L)',
+  '0x' || repeat('4', 40), uuidv7()));
+
+-- 10. sync_state 두 번째 행
+SELECT pg_temp.expect('sync_state 두 번째 행 (id = 2)', '거부 (23514)', format(
+  'INSERT INTO sync_state (id, chain_id, contract_address, run_token) VALUES (2, 31337, %L, %L)',
+  '0x' || repeat('4', 40), uuidv7()));
+
+-- 11. 확인 완료 블록 번호만 저장
+SELECT pg_temp.expect('확인 완료 블록 번호만 저장', '거부 (23514)',
+  'UPDATE sync_state SET checked_block_number = 1 WHERE id = 1');
+
+-- 12. 마지막 반영 블록 번호만 저장
+SELECT pg_temp.expect('마지막 반영 블록 번호만 저장', '거부 (23514)',
+  'UPDATE sync_state SET last_applied_block_number = 1 WHERE id = 1');
+
+-- 13. 신청 상태 계산 (request LEFT JOIN badge)
+DO $$
+DECLARE
+  v_user      UUID;
+  v_equipment BIGINT;
+  v_req_wait  BIGINT;
+  v_req_rent  BIGINT;
+  v_result    TEXT;
+BEGIN
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인5', '부서', '연락처', '0x' || repeat('5', 40)) RETURNING id INTO v_user;
+  INSERT INTO equipment (name) VALUES ('확인 장비 상태') RETURNING id INTO v_equipment;
+  INSERT INTO request (user_id, equipment_id, reason) VALUES (v_user, v_equipment, '사유1')
+    RETURNING id INTO v_req_wait;
+  INSERT INTO request (user_id, equipment_id, reason) VALUES (v_user, v_equipment, '사유2')
+    RETURNING id INTO v_req_rent;
+  INSERT INTO badge (id, request_id, equipment_id, borrower_address, status)
+  VALUES (555, v_req_rent, v_equipment, '0x' || repeat('5', 40), 'RENTED');
+
+  SELECT string_agg(coalesce(b.status::TEXT, '배지 없음'), ',' ORDER BY r.id) INTO v_result
+    FROM request r LEFT JOIN badge b ON b.request_id = r.id
+   WHERE r.id IN (v_req_wait, v_req_rent);
+  PERFORM pg_temp.record('신청 상태 계산 (request LEFT JOIN badge)', '배지 없음,RENTED', v_result);
+END;
+$$;
+
+-- 14. 트랜잭션 해시로 이벤트 조회 (처리 중 판단)
+-- 확인용 행이 몇 개뿐이라 순차 스캔이 더 싸게 계산되므로 순차·비트맵 스캔을 끄고 계획을 본다.
+DO $$
+DECLARE
+  v_line TEXT;
+  v_plan TEXT := '';
+BEGIN
+  SET LOCAL enable_seqscan = off;
+  SET LOCAL enable_bitmapscan = off;
+  FOR v_line IN EXECUTE format(
+    'EXPLAIN SELECT log_index FROM badge_event WHERE tx_hash = %L', '0x' || repeat('a', 64))
+  LOOP
+    v_plan := v_plan || v_line || ' ';
+  END LOOP;
+  RESET enable_seqscan;
+  RESET enable_bitmapscan;
+  PERFORM pg_temp.record('트랜잭션 해시로 이벤트 조회 (처리 중 판단)', 'Index Only Scan',
+    CASE WHEN v_plan LIKE '%Index Only Scan%' THEN 'Index Only Scan' ELSE v_plan END);
+END;
+$$;
+
+-- 15. 대문자 섞인 해시의 이벤트
+SELECT pg_temp.expect('대문자 섞인 해시의 이벤트', '거부 (23514)', format(
+  'INSERT INTO badge_event (tx_hash, log_index, event_type, badge_id, signer_address, block_number, block_time) VALUES (%L, 0, %L, 1, %L, 1, now())',
+  '0x' || repeat('B', 32) || repeat('b', 32), 'ISSUED', '0x' || repeat('3', 40)));
+
+-- 16. 사진 없는 장비
+SELECT pg_temp.expect('사진 없는 장비', '저장',
+  'INSERT INTO equipment (name) VALUES (''확인 장비 사진 없음'')');
+
+-- 17. 사진 식별자 저장·교체, 형식 오류
+DO $$
+DECLARE
+  v_equipment BIGINT;
+  v_first     UUID := uuidv7();
+  v_second    UUID := uuidv7();
+  v_stored    UUID;
+BEGIN
+  INSERT INTO equipment (name, photo_id) VALUES ('확인 장비 사진', v_first) RETURNING id INTO v_equipment;
+  UPDATE equipment SET photo_id = v_second WHERE id = v_equipment;
+  SELECT photo_id INTO v_stored FROM equipment WHERE id = v_equipment;
+  PERFORM pg_temp.record('사진 식별자 UUID v7 저장·교체', '교체됨, 버전 7',
+    CASE WHEN v_stored = v_second THEN '교체됨' ELSE '교체 안 됨' END
+      || ', 버전 ' || uuid_extract_version(v_stored)::TEXT);
+  PERFORM pg_temp.expect('사진 식별자 형식 오류 (UUID 아닌 값)', '거부 (22P02)', format(
+    'UPDATE equipment SET photo_id = %L WHERE id = %s', 'not-a-uuid', v_equipment));
+END;
+$$;
+
+-- 18. 장비명 없는 장비
+SELECT pg_temp.expect('장비명 없는 장비', '거부 (23502)',
+  'INSERT INTO equipment (name) VALUES (NULL)');
+
+-- 19. Hardhat 노드의 해시: 노드 확인 항목이라 이 스크립트 대상 아님
+DO $$
+BEGIN
+  RAISE NOTICE 'SKIP | Hardhat 노드의 해시 (노드 확인 항목, DB 스크립트 대상 아님)';
+END;
+$$;
+
+-- 20. refresh token 회전 UPDATE ... WHERE 이전 해시
+DO $$
+DECLARE
+  v_user   UUID;
+  v_old    TEXT := repeat('c', 64);
+  v_new    TEXT := repeat('d', 64);
+  v_rotate INTEGER;
+  v_reuse  INTEGER;
+  v_after  INTEGER;
+BEGIN
+  INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash, refresh_expires_at)
+  VALUES ('확인6', '부서', '연락처', '0x' || repeat('6', 40), v_old, now() + interval '7 days')
+  RETURNING id INTO v_user;
+
+  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
+   WHERE id = v_user AND refresh_token_hash = v_old;
+  GET DIAGNOSTICS v_rotate = ROW_COUNT;
+
+  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
+   WHERE id = v_user AND refresh_token_hash = v_old;
+  GET DIAGNOSTICS v_reuse = ROW_COUNT;
+
+  UPDATE users SET refresh_token_hash = NULL, refresh_expires_at = NULL WHERE id = v_user;
+  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
+   WHERE id = v_user AND refresh_token_hash = v_new;
+  GET DIAGNOSTICS v_after = ROW_COUNT;
+
+  PERFORM pg_temp.record('refresh token 회전 (정상/재사용/무효화 뒤)', '1/0/0',
+    format('%s/%s/%s', v_rotate, v_reuse, v_after));
+END;
+$$;
+
+-- 21. refresh 해시만 저장·형식 오류
+SELECT pg_temp.expect('refresh 해시만 저장 (만료 없음)', '거부 (23514)', format(
+  'INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash) VALUES (%L, %L, %L, %L, %L)',
+  '확인7', '부서', '연락처', '0x' || repeat('7', 40), repeat('e', 64)));
+SELECT pg_temp.expect('refresh 해시 형식 오류', '거부 (23514)', format(
+  'INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash, refresh_expires_at) VALUES (%L, %L, %L, %L, %L, now())',
+  '확인8', '부서', '연락처', '0x' || repeat('8', 40), repeat('E', 64)));
+
+-- 22. CHAR 컬럼 수
+DO $$
+DECLARE
+  v_count INTEGER;
+BEGIN
+  SELECT count(*) INTO v_count FROM information_schema.columns
+   WHERE table_schema = 'public'
+     AND table_name IN ('users', 'equipment', 'request', 'badge', 'badge_event', 'sync_state')
+     AND data_type = 'character';
+  PERFORM pg_temp.record('CHAR 컬럼 수', '0', v_count::TEXT);
+END;
+$$;
+
+-- 23. 짧은 지갑 주소(41자)
+SELECT pg_temp.expect('짧은 지갑 주소(41자)', '거부 (23514)', format(
+  'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+  '확인9', '부서', '연락처', '0x' || repeat('9', 39)));
+
+-- 24. 뒤에 공백 1개 붙은 지갑 주소(43자): 저장되고 공백은 잘림
+DO $$
+DECLARE
+  v_result TEXT;
+  v_stored TEXT;
+BEGIN
+  v_result := pg_temp.try_exec(format(
+    'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+    '확인10', '부서', '연락처', '0x' || repeat('0', 39) || 'f '));
+  SELECT wallet_address INTO v_stored FROM users WHERE name = '확인10';
+  PERFORM pg_temp.record('뒤에 공백 1개 붙은 지갑 주소(43자)', '저장, 42자',
+    v_result || CASE WHEN v_stored IS NULL THEN '' ELSE ', ' || length(v_stored) || '자' END);
+END;
+$$;
+
+-- 25. 3.7 두 인덱스 존재 확인 (0002)
+DO $$
+DECLARE
+  v_badge   TEXT;
+  v_request TEXT;
+BEGIN
+  SELECT indexdef INTO v_badge FROM pg_indexes
+   WHERE schemaname = 'public' AND indexname = 'badge_equipment_id_idx';
+  SELECT indexdef INTO v_request FROM pg_indexes
+   WHERE schemaname = 'public' AND indexname = 'request_user_id_idx';
+  PERFORM pg_temp.record('3.7 badge_equipment_id_idx', 'badge (equipment_id)',
+    CASE WHEN v_badge LIKE '%ON public.badge USING btree (equipment_id)' THEN 'badge (equipment_id)'
+         ELSE coalesce(v_badge, '없음') END);
+  PERFORM pg_temp.record('3.7 request_user_id_idx', 'request (user_id)',
+    CASE WHEN v_request LIKE '%ON public.request USING btree (user_id)' THEN 'request (user_id)'
+         ELSE coalesce(v_request, '없음') END);
+END;
+$$;
+
+-- 판정
+DO $$
+DECLARE
+  v_total INTEGER;
+  v_fail  INTEGER;
+BEGIN
+  SELECT count(*), count(*) FILTER (WHERE NOT pass) INTO v_total, v_fail FROM check_result;
+  RAISE NOTICE '합계: % 항목, 실패 %', v_total, v_fail;
+  IF v_fail > 0 THEN
+    RAISE EXCEPTION '확인 항목 % 개 실패', v_fail;
+  END IF;
+END;
+$$;
+
+ROLLBACK;
