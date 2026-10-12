@@ -6,6 +6,7 @@
 export const PROBLEMS = {
   "validation-failed": { status: 400, title: "입력값이 올바르지 않다" },
   "malformed-request": { status: 400, title: "요청 형식이 올바르지 않다" },
+  "origin-not-allowed": { status: 403, title: "허용하지 않는 출처의 요청이다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
   "unsupported-media-type": { status: 415, title: "지원하지 않는 본문 형식이다" },

@@ -34,7 +34,8 @@ describe("입력 검증", () => {
     await ctx.app.close();
   });
 
-  const post = (body: object) => request(ctx.server).post("/api/probe").send(body);
+  const post = (body: object) =>
+    request(ctx.server).post("/api/probe").set("Origin", ctx.config.webOrigin).send(body);
 
   test("앞뒤 공백을 없앤 값을 넘긴다", async () => {
     const response = await post({ name: "  가나다 ", reason: "\t사유\n" }).expect(201);
@@ -105,6 +106,7 @@ describe("입력 검증", () => {
   test("본문이 객체가 아니면 거부한다", async () => {
     const response = await request(ctx.server)
       .post("/api/probe")
+      .set("Origin", ctx.config.webOrigin)
       .set("Content-Type", "application/json")
       .send("[]")
       .expect(400);
