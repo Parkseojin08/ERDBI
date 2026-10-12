@@ -1,8 +1,9 @@
 // 단위 테스트용 앱. 실행 때와 같은 모듈·설정으로 띄운다.
 import "reflect-metadata";
 import type { Server } from "node:http";
+import type { ModuleMetadata } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import { createAppModule } from "../app.module.ts";
 import { configureApp } from "../app.setup.ts";
 import type { AppConfig } from "../config/config.ts";
@@ -21,17 +22,27 @@ export const TEST_CONFIG: AppConfig = {
   nonceTtlMs: 5 * 60_000,
 };
 
+export interface TestAppOptions {
+  /** 설정값 중 바꿀 것 */
+  readonly config?: Partial<AppConfig>;
+  /** 시험용 컨트롤러를 담은 모듈 등 더 넣을 모듈 */
+  readonly imports?: NonNullable<ModuleMetadata["imports"]>;
+  /** 외부 연결(DB·노드)을 대역으로 바꾼다 */
+  readonly override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
+}
+
 export interface TestApp {
   readonly app: NestExpressApplication;
   readonly server: Server;
   readonly config: AppConfig;
 }
 
-export async function createTestApp(overrides: Partial<AppConfig> = {}): Promise<TestApp> {
-  const config = { ...TEST_CONFIG, ...overrides };
-  const moduleRef = await Test.createTestingModule({
-    imports: [createAppModule(config)],
-  }).compile();
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
+  const config = { ...TEST_CONFIG, ...options.config };
+  const builder = Test.createTestingModule({
+    imports: [createAppModule(config), ...(options.imports ?? [])],
+  });
+  const moduleRef = await (options.override?.(builder) ?? builder).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.init();

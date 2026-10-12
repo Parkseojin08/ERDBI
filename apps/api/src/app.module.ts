@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from "@nestjs/common";
+import { CommonModule } from "./common/common.module.ts";
 import { createConfigModule } from "./config/config.module.ts";
 import type { AppConfig } from "./config/config.ts";
 
@@ -9,6 +10,6 @@ export class AppModule {}
 export function createAppModule(config: AppConfig): DynamicModule {
   return {
     module: AppModule,
-    imports: [createConfigModule(config)],
+    imports: [createConfigModule(config), CommonModule],
   };
 }
