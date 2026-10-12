@@ -4,6 +4,7 @@
 
 /** 오류 코드 목록. 코드마다 HTTP 상태와 제목이 정해져 있다. */
 export const PROBLEMS = {
+  "validation-failed": { status: 400, title: "입력값이 올바르지 않다" },
   "malformed-request": { status: 400, title: "요청 형식이 올바르지 않다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },

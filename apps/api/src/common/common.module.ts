@@ -1,9 +1,13 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_PIPE } from "@nestjs/core";
 import { ProblemFilter } from "./problem.filter.ts";
+import { createValidationPipe } from "./validation.ts";
 
-/** 모든 요청에 적용하는 공통 처리(오류 형식). */
+/** 모든 요청에 적용하는 공통 처리(오류 형식, 입력 검증). */
 @Module({
-  providers: [{ provide: APP_FILTER, useClass: ProblemFilter }],
+  providers: [
+    { provide: APP_FILTER, useClass: ProblemFilter },
+    { provide: APP_PIPE, useFactory: createValidationPipe },
+  ],
 })
 export class CommonModule {}
