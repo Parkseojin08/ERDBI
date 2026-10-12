@@ -649,7 +649,7 @@ describe("ErbdiBadge", async () => {
       }
     });
 
-    it("없는 배지의 locked·ownerOf·getApproved는 표준 에러(ERC721NonexistentToken)로 되돌린다", async () => {
+    it("없는 배지의 locked·ownerOf·getApproved는 ERC-6093 에러 ERC721NonexistentToken으로 되돌린다", async () => {
       const { contract } = await networkHelpers.loadFixture(deployFixture);
       await viem.assertions.revertWithCustomErrorWithArgs(
         contract.read.locked([77n]),
