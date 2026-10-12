@@ -18,6 +18,8 @@
     "test": "npm run test --workspaces --if-present",
     "node": "npm run node -w @erbdi/contracts",
     "node:check": "npm run node:check -w @erbdi/contracts",
+    "contract:abi": "npm run abi -w @erbdi/contracts",
+    "contract:deploy": "npm run deploy -w @erbdi/contracts",
     "db:migrate": "npm run migrate -w @erbdi/db",
     "db:check": "npm run check -w @erbdi/db",
     "db:reset": "npm run reset -w @erbdi/db --",

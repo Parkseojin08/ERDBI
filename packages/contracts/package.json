@@ -3,12 +3,22 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
   "scripts": {
     "node": "hardhat node",
     "node:check": "node --env-file-if-exists=../../.env scripts/node-check.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "build": "hardhat build",
+    "abi": "hardhat build && node scripts/gen-abi.ts",
+    "deploy": "hardhat run scripts/deploy.ts",
+    "test": "hardhat test",
+    "typecheck": "hardhat build && tsc -p tsconfig.json"
   },
   "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox-viem": "5.0.7",
+    "@openzeppelin/contracts": "5.6.1",
     "hardhat": "3.18.1",
     "viem": "2.57.3"
   }
