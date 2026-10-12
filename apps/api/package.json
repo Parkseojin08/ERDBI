@@ -6,6 +6,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "build": "node scripts/clean.ts && tsc -p tsconfig.build.json",
     "start": "npm run build && node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/main.js",
     "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts"
