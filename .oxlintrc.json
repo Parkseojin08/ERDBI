@@ -9,5 +9,14 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": ["**/dist/**", "**/artifacts/**", "**/cache/**", "**/coverage/**"]
+  "ignorePatterns": ["**/dist/**", "**/artifacts/**", "**/cache/**", "**/coverage/**"],
+  "overrides": [
+    {
+      "files": ["apps/api/**/*.ts"],
+      "rules": {
+        "typescript/no-extraneous-class": ["warn", { "allowWithDecorator": true }],
+        "import/no-unassigned-import": ["warn", { "allow": ["reflect-metadata"] }]
+      }
+    }
+  ]
 }

@@ -1,0 +1,14 @@
+import { type DynamicModule, Module } from "@nestjs/common";
+import { createConfigModule } from "./config/config.module.ts";
+import type { AppConfig } from "./config/config.ts";
+
+@Module({})
+export class AppModule {}
+
+/** 설정값을 받아 앱 모듈을 만든다. 실행(main.ts)과 테스트가 함께 쓴다. */
+export function createAppModule(config: AppConfig): DynamicModule {
+  return {
+    module: AppModule,
+    imports: [createConfigModule(config)],
+  };
+}
