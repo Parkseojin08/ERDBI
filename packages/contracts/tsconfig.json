@@ -2,8 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
-    "erasableSyntaxOnly": true,
-    "allowImportingTsExtensions": true
+    "erasableSyntaxOnly": true
   },
   "include": ["hardhat.config.ts", "scripts", "src", "test", "artifacts/**/*.d.ts"]
 }
