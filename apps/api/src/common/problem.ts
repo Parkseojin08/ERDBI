@@ -11,6 +11,7 @@ export const PROBLEMS = {
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
   "unsupported-media-type": { status: 415, title: "지원하지 않는 본문 형식이다" },
   "internal-error": { status: 500, title: "서버 오류" },
+  "chain-unavailable": { status: 503, title: "노드 또는 컨트랙트를 읽을 수 없다" },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ProblemCode = keyof typeof PROBLEMS;
