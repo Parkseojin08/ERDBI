@@ -31,9 +31,11 @@ npm install
 npm run typecheck      # 전체 타입 검사 (TypeScript 7)
 npm run lint           # Biome check(린트·import 정렬) + oxlint --type-aware
 npm run format         # Biome 포맷·import 정렬 (검사만: npm run format:check)
-npm run test           # Vitest
+npm run test           # 컨트랙트(Hardhat: Solidity·node:test) + Vitest
 npm run node           # Hardhat 노드 (127.0.0.1:8545, 체인 ID 31337)
 npm run node:check     # 노드 확인: 체인 ID 0x7a69, 해시 소문자, 대문자 해시 영수증 조회 (시험 전송 1건)
+npm run contract:deploy  # 0번 계정 첫 트랜잭션으로 ErbdiBadge 배포 + 1번 계정 관리자 등록 (노드 시작 직후 1회)
+npm run contract:abi   # 컴파일 후 packages/contracts/src/abi.ts 다시 생성 (@erbdi/contracts)
 npm run db:migrate     # 마이그레이션 적용
 npm run db:check       # DB 테이블 목록 5절 확인 항목 실행 (데이터 남기지 않음)
 npm run db:reset -- --yes  # 개발용 초기화 (테이블·데이터 삭제)
