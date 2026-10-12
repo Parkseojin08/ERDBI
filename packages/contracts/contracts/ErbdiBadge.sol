@@ -15,7 +15,10 @@ import {IERC5192} from "./IERC5192.sol";
 ///      OpenZeppelin ERC721 구현을 상속하면 tokenURI·name·symbol(IERC721Metadata)이 함께 따라와
 ///      "tokenURI 없음"(스마트 계약 설계 2절)을 ABI 수준에서 지킬 수 없기 때문이다.
 ///
-///      전송·위임 5개 함수는 항상 되돌린다. 표준(IERC721)이 정한 nonpayable ABI를 지키려고 pure로 바꾸지 않고,
+///      전송·위임 5개 함수는 항상 되돌린다. 상태 변경성은 OpenZeppelin IERC721 선언과 같은 nonpayable이다.
+///      EIP-721 원문은 전송 3개와 approve를 payable로 선언하지만(setApprovalForAll은 원문도 nonpayable),
+///      caveat에서 더 강한 보장(예: payable -> nonpayable)으로 구현하는 것을 허용한다.
+///      이 nonpayable ABI를 유지하려고 pure로 바꾸지 않고,
 ///      컴파일러의 "pure로 제한할 수 있다" 경고는 virtual 표시로 피한다(동작과 ABI는 같다).
 contract ErbdiBadge is ERC165, IERC721, IERC5192 {
     /// @notice 배지 상태. 0은 배지가 없다는 뜻으로만 쓴다(스마트 계약 설계 6절).
@@ -280,7 +283,8 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
     }
 
     /// @inheritdoc IERC5192
-    /// @dev 존재하는 배지는 반납 뒤에도 항상 true. 없는 배지는 표준대로 되돌린다.
+    /// @dev 존재하는 배지는 반납 뒤에도 항상 true. 없는 배지는 되돌린다(ERC-5192: 무효 토큰 조회는 throw).
+    ///      ERC-5192는 에러 이름을 정하지 않아 ownerOf와 같은 ERC721NonexistentToken(ERC-6093의 이름)으로 되돌린다.
     function locked(uint256 tokenId) external view returns (bool) {
         ownerOf(tokenId);
         return true;
