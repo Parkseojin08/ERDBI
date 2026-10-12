@@ -24,6 +24,11 @@ if (!accountId || !accessKeyId || !secretAccessKey || !bucket) {
   );
   process.exit(1);
 }
+// 형식이 틀리면 네트워크 요청 전에 멈춘다. 값은 출력하지 않는다.
+if (!/^[0-9a-f]{32}$/i.test(accountId)) {
+  console.error("R2_ACCOUNT_ID는 계정 ID 32자리만 넣는다(URL 아님)");
+  process.exit(1);
+}
 
 const client = new S3Client({
   region: "auto",
