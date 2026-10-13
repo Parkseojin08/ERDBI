@@ -1,7 +1,7 @@
 // 수집기 시작점. API와 별도 프로세스다.
 // 실행: 루트에서 `npm run collector` (먼저 노드·DB·배포 준비, CLAUDE.md 실행 순서).
 // 서명하지 않고 키를 보관하지 않는다. 노드에서는 읽기(조회·구독)만 한다.
-import { Client, Pool } from "pg";
+import { Client, type Pool } from "pg";
 import type { PublicClient } from "viem";
 import { restoreBadgeFromChain } from "./apply/restore-state.ts";
 import { type ChainLog, createHttpChainClient, getChainId, readBadgeView } from "./chain/client.ts";

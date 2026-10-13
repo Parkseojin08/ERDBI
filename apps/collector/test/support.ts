@@ -6,7 +6,7 @@
 import { randomInt } from "node:crypto";
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { type LowercaseAddress, normalizeAddress } from "@erbdi/shared";
-import { Client, Pool } from "pg";
+import { Client, type Pool } from "pg";
 import {
   type Address,
   createPublicClient,
