@@ -1,5 +1,5 @@
 // apps/api/openapi.json을 다시 만든다(개발자 실행: npm run openapi -w @erbdi/api).
-// 앱을 띄우되 듣지 않는다. DB·노드에는 연결하지 않으므로 설정값은 자리만 채운다.
+// 앱을 띄우되 듣지 않는다. DB·노드·R2에는 연결하지 않으므로 설정값은 자리만 채운다.
 import "reflect-metadata";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +17,10 @@ const config = loadConfig({
   DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused",
   JWT_ACCESS_SECRET: "openapi-generate-access-placeholder!",
   JWT_REFRESH_SECRET: "openapi-generate-refresh-placeholder",
+  R2_ACCOUNT_ID: "0".repeat(32),
+  R2_ACCESS_KEY_ID: "unused",
+  R2_SECRET_ACCESS_KEY: "unused",
+  R2_BUCKET: "unused",
 });
 const app = await NestFactory.create<NestExpressApplication>(createAppModule(config), {
   logger: false,

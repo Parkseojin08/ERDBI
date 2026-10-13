@@ -23,6 +23,13 @@ export const TEST_CONFIG: AppConfig = {
   accessTokenTtlMs: 15 * 60_000,
   refreshTokenTtlMs: 7 * 86_400_000,
   nonceTtlMs: 5 * 60_000,
+  r2: {
+    accountId: "0".repeat(32),
+    accessKeyId: "unused",
+    secretAccessKey: "unused",
+    bucket: "unused",
+  },
+  photoMaxBytes: 5 * 1024 * 1024,
 };
 
 export interface TestAppOptions {

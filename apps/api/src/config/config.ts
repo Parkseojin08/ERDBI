@@ -1,6 +1,16 @@
 // 설정값 읽기(구현 계획 4.1). 공통 값은 루트 .env, API 값은 apps/api/.env에서 온다.
-// 비밀값(JWT_ACCESS_SECRET·JWT_REFRESH_SECRET·DATABASE_URL)은 기본값이 없다.
+// 비밀값(JWT_ACCESS_SECRET·JWT_REFRESH_SECRET·DATABASE_URL·R2_*)은 기본값이 없다.
 import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
+
+/** Cloudflare R2 접속 값(백엔드 API 설계 4절 장비 사진). 트랜잭션 서명 키가 아니다. */
+export interface R2Config {
+  /** 계정 ID(32자리 16진수). 엔드포인트는 코드가 조립한다 */
+  readonly accountId: string;
+  readonly accessKeyId: string;
+  readonly secretAccessKey: string;
+  /** 비공개 버킷 이름 */
+  readonly bucket: string;
+}
 
 export interface AppConfig {
   /** 노드 HTTP 주소 */
@@ -18,6 +28,9 @@ export interface AppConfig {
   readonly accessTokenTtlMs: number;
   readonly refreshTokenTtlMs: number;
   readonly nonceTtlMs: number;
+  readonly r2: R2Config;
+  /** 장비 사진 크기 상한(바이트) */
+  readonly photoMaxBytes: number;
 }
 
 /** Nest 주입 토큰 */
@@ -35,6 +48,8 @@ const DEFAULTS = {
   ACCESS_TOKEN_TTL: "15m",
   REFRESH_TOKEN_TTL: "7d",
   NONCE_TTL: "5m",
+  // 5 MiB (2026-10-13 결정)
+  PHOTO_MAX_BYTES: "5242880",
 } as const;
 
 const DURATION_UNITS_MS: Readonly<Record<string, number>> = {
@@ -72,7 +87,11 @@ function readRequired(env: Env, name: string): string {
   return value;
 }
 
-function readInteger(env: Env, name: "CHAIN_ID" | "API_PORT", max: number): number {
+function readInteger(
+  env: Env,
+  name: "CHAIN_ID" | "API_PORT" | "PHOTO_MAX_BYTES",
+  max: number,
+): number {
   const value = read(env, name);
   const parsed = Number(value);
   if (!/^\d+$/.test(value) || parsed < 1 || parsed > max) {
@@ -103,6 +122,19 @@ function readOrigin(env: Env): string {
   return value;
 }
 
+function readR2(env: Env): R2Config {
+  const accountId = readRequired(env, "R2_ACCOUNT_ID");
+  if (!/^[0-9a-f]{32}$/i.test(accountId)) {
+    throw new ConfigError("R2_ACCOUNT_ID: 계정 ID 32자리 16진수가 아니다(URL 아님)");
+  }
+  return {
+    accountId,
+    accessKeyId: readRequired(env, "R2_ACCESS_KEY_ID"),
+    secretAccessKey: readRequired(env, "R2_SECRET_ACCESS_KEY"),
+    bucket: readRequired(env, "R2_BUCKET"),
+  };
+}
+
 /** 환경 변수에서 설정값을 읽는다. 값이 없거나 형식이 틀리면 ConfigError(값은 메시지에 넣지 않는다). */
 export function loadConfig(env: Env): AppConfig {
   const contractAddress = readRequired(env, "CONTRACT_ADDRESS");
@@ -126,5 +158,7 @@ export function loadConfig(env: Env): AppConfig {
     accessTokenTtlMs: parseDuration("ACCESS_TOKEN_TTL", read(env, "ACCESS_TOKEN_TTL")),
     refreshTokenTtlMs: parseDuration("REFRESH_TOKEN_TTL", read(env, "REFRESH_TOKEN_TTL")),
     nonceTtlMs: parseDuration("NONCE_TTL", read(env, "NONCE_TTL")),
+    r2: readR2(env),
+    photoMaxBytes: readInteger(env, "PHOTO_MAX_BYTES", Number.MAX_SAFE_INTEGER),
   };
 }

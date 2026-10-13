@@ -1,5 +1,5 @@
 // R2 시험 스크립트 (개발자 실행, 1단계 완료 조건 4).
-// 비공개 버킷에 무작위 키로 시험 객체를 쓰고(Put) 읽어(Get) 내용을 비교한 뒤 지우고(Delete),
+// 비공개 버킷에 무작위 키로 시험 객체를 쓰고(Put) 읽어(Get) 내용과 Content-Type을 비교한 뒤 지우고(Delete),
 // 지워졌는지(Head 404) 확인한다. 설정값은 apps/api/.env의 R2_ACCOUNT_ID·R2_ACCESS_KEY_ID·
 // R2_SECRET_ACCESS_KEY·R2_BUCKET. 키 값은 출력하지 않는다.
 import { randomBytes, randomUUID } from "node:crypto";
@@ -64,7 +64,11 @@ try {
   if (text !== body) {
     throw new Error("읽은 내용이 쓴 내용과 다르다");
   }
-  console.log("읽기 성공: 내용 일치");
+  // 사진 형식은 업로드 때의 Content-Type으로 저장하고 조회 응답에 쓴다(구현 계획 4.3).
+  if (got.ContentType !== "text/plain") {
+    throw new Error(`읽은 Content-Type이 쓴 값과 다르다: ${got.ContentType}`);
+  }
+  console.log("읽기 성공: 내용·Content-Type 일치");
 
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   written = false;
