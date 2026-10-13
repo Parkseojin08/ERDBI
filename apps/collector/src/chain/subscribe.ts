@@ -51,11 +51,11 @@ function parseLog(value: unknown): ChainLog | null {
   if (!isRecord(value)) {
     return null;
   }
-  const address = value["address"];
-  const blockHash = value["blockHash"];
-  const transactionHash = value["transactionHash"];
-  const data = value["data"];
-  const topics = value["topics"];
+  const address = value.address;
+  const blockHash = value.blockHash;
+  const transactionHash = value.transactionHash;
+  const data = value.data;
+  const topics = value.topics;
   if (
     typeof address !== "string" ||
     typeof blockHash !== "string" ||
@@ -66,14 +66,14 @@ function parseLog(value: unknown): ChainLog | null {
   ) {
     return null;
   }
-  const blockNumber = hexNumber(value["blockNumber"]);
-  const logIndex = hexNumber(value["logIndex"]);
+  const blockNumber = hexNumber(value.blockNumber);
+  const logIndex = hexNumber(value.logIndex);
   if (blockNumber === null || logIndex === null) {
     return null;
   }
   let blockTimestamp: Date | null = null;
-  if (typeof value["blockTimestamp"] === "string" && isHex(value["blockTimestamp"])) {
-    const parsed = Number(value["blockTimestamp"]);
+  if (typeof value.blockTimestamp === "string" && isHex(value.blockTimestamp)) {
+    const parsed = Number(value.blockTimestamp);
     if (Number.isFinite(parsed)) {
       blockTimestamp = new Date(parsed * 1000);
     }
@@ -87,7 +87,7 @@ function parseLog(value: unknown): ChainLog | null {
       logIndex,
       topics,
       data,
-      removed: value["removed"] === true,
+      removed: value.removed === true,
       blockTimestamp,
     };
   } catch {
@@ -159,23 +159,23 @@ export function subscribeLogs(
     if (!isRecord(message)) {
       return;
     }
-    if (message["id"] === 1 && !settled) {
+    if (message.id === 1 && !settled) {
       settled = true;
       clearTimeout(timer);
-      if (typeof message["result"] === "string") {
-        subscriptionId = message["result"];
+      if (typeof message.result === "string") {
+        subscriptionId = message.result;
         callbacks.onSubscribed?.();
       } else {
         callbacks.onDisconnect("구독 요청이 거부됐다");
       }
       return;
     }
-    if (message["method"] === "eth_subscription") {
-      const params = message["params"];
-      if (!isRecord(params) || params["subscription"] !== subscriptionId) {
+    if (message.method === "eth_subscription") {
+      const params = message.params;
+      if (!isRecord(params) || params.subscription !== subscriptionId) {
         return;
       }
-      const log = parseLog(params["result"]);
+      const log = parseLog(params.result);
       if (log !== null) {
         callbacks.onLog(log);
       }
