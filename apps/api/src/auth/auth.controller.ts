@@ -10,6 +10,7 @@ import type { Request, Response } from "express";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import {
+  ACCESS_COOKIE,
   clearAccessCookie,
   clearRefreshCookie,
   REFRESH_COOKIE,
@@ -125,5 +126,32 @@ export class AuthController {
       }
       throw error;
     }
+  }
+
+  @Post("logout")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "로그아웃",
+    description:
+      "그 사용자의 refresh를 무효로 하고(users의 해시를 비움) 두 쿠키를 지운다. 쿠키가 없거나 만료됐어도 204다. 이미 발급된 access는 만료(15분)까지 서버에서는 유효하지만 쿠키는 지워진다. 지갑 계정이 바뀌면 웹이 이 경로를 부른 뒤 다시 로그인한다.",
+  })
+  @ApiNoContentResponse({
+    description: "로그아웃됨. 본문 없음.",
+    headers: {
+      "Set-Cookie": {
+        description: "erbdi_access, erbdi_refresh 삭제(빈 값, 만료 시각 1970-01-01).",
+        schema: { type: "string" },
+      },
+    },
+  })
+  @ApiProblems("origin-not-allowed")
+  async logout(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    await this.auth.logout(request.cookies?.[ACCESS_COOKIE], request.cookies?.[REFRESH_COOKIE]);
+    clearAccessCookie(response);
+    clearRefreshCookie(response);
   }
 }

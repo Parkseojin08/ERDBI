@@ -65,4 +65,20 @@ export class AuthService {
     }
     return { access: await this.tokens.issueAccessToken(presented.address), refresh: next };
   }
+
+  /**
+   * 로그아웃(백엔드 API 설계 4.1): 그 사용자의 refresh 해시를 비운다. 쿠키는 컨트롤러가 지운다.
+   * access 쿠키가 유효하면 그 지갑, 아니면(만료 등) refresh 쿠키의 서명으로 지갑을 확인한다.
+   * 둘 다 없거나 위조면 비울 대상이 없으므로 아무것도 하지 않는다.
+   */
+  async logout(accessToken: unknown, refreshToken: unknown): Promise<void> {
+    const address =
+      (typeof accessToken === "string" ? await this.tokens.verifyAccessToken(accessToken) : null) ??
+      (typeof refreshToken === "string"
+        ? (await this.tokens.verifyRefreshToken(refreshToken))?.address
+        : undefined);
+    if (address !== undefined && address !== null) {
+      await this.users.clearRefreshToken(address);
+    }
+  }
 }
