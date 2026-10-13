@@ -1,12 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { ME_QUERY_KEY, useMe } from "../features/auth/me.ts";
+import { useMe } from "../features/auth/me.ts";
 import { signInResultMessage } from "../features/auth/messages.ts";
-import { signIn } from "../features/auth/sign-in.ts";
+import { setSessionNotice, signInSession } from "../features/auth/session.ts";
 import { SignupForm } from "../features/auth/signup-form.tsx";
-import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { isRequiredChain, switchToRequiredChain } from "../wallet/chain.ts";
 import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";
@@ -16,7 +14,6 @@ import { walletResultMessage } from "../wallet/messages.ts";
 /** 로그인·가입 화면(웹 앱 설계 5절). 지갑 연결 → 네트워크 전환 → 서명 로그인 → 미가입이면 가입. */
 export function LoginPage() {
   const config = useConfig();
-  const queryClient = useQueryClient();
   const connection = useConnection();
   const connectors = selectableConnectors(useConnectors(), hasWindowEthereum());
   const me = useMe();
@@ -42,9 +39,8 @@ export function LoginPage() {
 
   const handleSignIn = () =>
     run(async () => {
-      const result = await signIn({ config, api, location: window.location });
-      if (result.kind === "ok") await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
-      return signInResultMessage(result);
+      setSessionNotice(null);
+      return signInResultMessage(await signInSession());
     });
 
   if (me.isPending) {

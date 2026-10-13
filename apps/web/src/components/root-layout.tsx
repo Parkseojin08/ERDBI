@@ -1,7 +1,14 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { useState } from "react";
+import { useConnection } from "wagmi";
 import { useMe } from "../features/auth/me.ts";
-import { logOutSession } from "../features/auth/session.ts";
+import {
+  logOutSession,
+  setSessionNotice,
+  useAccountGuard,
+  useSessionNotice,
+} from "../features/auth/session.ts";
+import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
 import { type MenuItem, visibleMenu } from "./menu.ts";
 
 function MenuEntry({ item }: { item: MenuItem }) {
@@ -15,10 +22,19 @@ export function RootLayout() {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const menu = visibleMenu(me.data);
+  const connection = useConnection();
+  const sessionNotice = useSessionNotice();
+  useAccountGuard();
+
+  // 로그인한 상태에서 지갑이 끊겼거나 체인이 바뀌었으면 서명 요청을 막고 안내한다.
+  // 지갑을 다시 연결하는 중(화면을 막 열었을 때)에는 안내하지 않는다.
+  const settled = connection.status === "connected" || connection.status === "disconnected";
+  const blocked = me.data && settled ? signBlockReason(connection) : null;
 
   async function handleLogout() {
     setBusy(true);
     setMessage(null);
+    setSessionNotice(null);
     try {
       const result = await logOutSession();
       if (result.kind === "failed") setMessage(result.message);
@@ -68,6 +84,16 @@ export function RootLayout() {
       {message && (
         <p className="banner" role="alert">
           {message}
+        </p>
+      )}
+      {sessionNotice && (
+        <p className="banner" role="status">
+          {sessionNotice}
+        </p>
+      )}
+      {blocked && (
+        <p className="banner" role="status">
+          {signBlockMessages[blocked]}
         </p>
       )}
       <main className="app-main">
