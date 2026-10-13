@@ -25,6 +25,7 @@ export const errorCodes = [
   "internal-error",
   "chain-unavailable",
   "storage-unavailable",
+  "equipment-unavailable",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];

@@ -72,6 +72,18 @@ describe("신청 등록", () => {
     });
   });
 
+  test("대여 불가 장비의 409는 안내 문구와 함께 unavailable이 된다", async () => {
+    const api = {
+      createRequest: vi.fn(async () => {
+        throw apiError("equipment-unavailable", 409);
+      }),
+    };
+    expect(await submitRequest(api, { equipmentId: "12", reason: "a" })).toEqual({
+      kind: "unavailable",
+      message: "지금 대여할 수 없는 장비라 신청할 수 없습니다.",
+    });
+  });
+
   test("그 밖의 오류는 안내 문구로 돌려준다", async () => {
     const api = {
       createRequest: vi.fn(async () => {

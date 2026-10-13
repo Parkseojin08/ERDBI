@@ -26,6 +26,7 @@ export const apiErrorMessages: Record<ErrorCode, string> = {
   "unsupported-media-type": "지원하지 않는 형식의 요청입니다.",
   "photo-type-unsupported": "사진은 JPEG, PNG, WebP 파일만 올릴 수 있습니다.",
   "storage-unavailable": "사진 저장소에 연결할 수 없습니다. 잠시 뒤 다시 시도하세요.",
+  "equipment-unavailable": "지금 대여할 수 없는 장비라 신청할 수 없습니다.",
   "internal-error": "서버에서 오류가 났습니다. 잠시 뒤 다시 시도하세요.",
   "chain-unavailable":
     "노드 또는 컨트랙트를 읽을 수 없습니다. 로컬 노드가 켜져 있고 컨트랙트가 배포됐는지 확인하세요.",
