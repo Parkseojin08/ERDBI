@@ -27,6 +27,7 @@
     "api": "npm run start -w @erbdi/api",
     "api:openapi": "npm run openapi -w @erbdi/api",
     "api:auth-check": "npm run auth:check -w @erbdi/api",
+    "api:stage4-check": "npm run stage4:check -w @erbdi/api",
     "web": "npm run dev -w @erbdi/web",
     "r2:check": "npm run r2:check -w @erbdi/api",
     "r2:cleanup": "npm run r2:cleanup -w @erbdi/api --"

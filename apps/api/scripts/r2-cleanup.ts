@@ -1,6 +1,7 @@
-// 고아 객체 정리 (개발자 실행, 구현 계획 4.3): npm run r2:cleanup -- --older-than 24h [--yes]
+// 고아 객체 정리 (개발자 실행, 구현 계획 4.3): npm run r2:cleanup [-- --older-than 24h] [--yes]
 // R2의 equipment/ 목록과 equipment.photo_id를 비교해 참조 없는 객체를 고른다.
-// 업로드 중인 객체를 남기도록 --older-than(예: 30m, 24h, 7d)보다 오래된 것만 대상이다.
+// 업로드 중인 객체를 남기도록 --older-than(예: 30m, 24h, 7d, 기본 24h)보다 오래된 것만 대상이다.
+// equipment/ 밖의 키(r2-check/ 등)는 건드리지 않는다.
 // 기본은 목록만 보여 주고, --yes를 붙여야 지운다. 지운 객체는 되돌릴 수 없다.
 // 설정값은 루트 .env(DATABASE_URL)와 apps/api/.env(R2_*). 키 값은 출력하지 않는다.
 import { DeleteObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
@@ -17,10 +18,12 @@ function fail(message: string): never {
 
 const args = process.argv.slice(2);
 const olderThanIndex = args.indexOf("--older-than");
-const olderThan = olderThanIndex === -1 ? undefined : args[olderThanIndex + 1];
+/** 고아 객체 경과 시간 기본값(2026-10-13 결정) */
+const DEFAULT_OLDER_THAN = "24h";
+const olderThan = olderThanIndex === -1 ? DEFAULT_OLDER_THAN : args[olderThanIndex + 1];
 const confirmed = args.includes("--yes");
 if (olderThan === undefined) {
-  fail("사용법: npm run r2:cleanup -- --older-than <기간: 30m, 24h, 7d> [--yes]");
+  fail("사용법: npm run r2:cleanup [-- --older-than <기간: 30m, 24h, 7d>] [--yes]");
 }
 
 let config: ReturnType<typeof loadConfig>;

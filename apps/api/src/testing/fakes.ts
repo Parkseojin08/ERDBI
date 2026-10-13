@@ -226,6 +226,7 @@ export class FakePhotoStorage implements Pick<PhotoStorage, keyof PhotoStorage> 
   /** 호출 기록(예: "put <photo_id>") */
   readonly calls: string[] = [];
   failPut = false;
+  failGet = false;
   failDelete = false;
 
   put(photoId: string, bytes: Uint8Array, contentType: string): Promise<void> {
@@ -239,6 +240,9 @@ export class FakePhotoStorage implements Pick<PhotoStorage, keyof PhotoStorage> 
 
   get(photoId: string): Promise<StoredPhoto | null> {
     this.calls.push(`get ${photoId}`);
+    if (this.failGet) {
+      return Promise.reject(new PhotoStorageError("사진 읽기 실패(시험)"));
+    }
     return Promise.resolve(this.objects.get(photoId) ?? null);
   }
 

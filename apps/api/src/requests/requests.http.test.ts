@@ -1,0 +1,225 @@
+// 신청 경로(백엔드 API 설계 5절, 개발 4단계 2.1): 신청, 신청 목록(관리자 전체·대여자 본인).
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { cookieHeader, login } from "../testing/http.ts";
+import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
+import { createTestApp, type TestApp } from "../testing/test-app.ts";
+
+interface Member {
+  readonly wallet: TestWallet;
+  readonly access: string;
+}
+
+describe("신청 경로", () => {
+  let ctx: TestApp;
+  let admin: Member;
+  let alice: Member;
+  let bob: Member;
+
+  async function signIn(name: string): Promise<Member> {
+    const wallet = createTestWallet();
+    const user = await ctx.users.create(
+      {
+        name,
+        department: `${name} 부서`,
+        contact: `${name} 연락처`,
+        walletAddress: wallet.address,
+      },
+      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+    );
+    if (user === null) {
+      throw new Error("시험 사용자를 만들지 못했다");
+    }
+    // 신청 저장소 대역이 신청자 정보를 찾을 수 있게 넣어 둔다.
+    ctx.requests.users.set(user.id, user);
+    return { wallet, access: (await login(ctx, wallet)).access };
+  }
+
+  const post = (body: object, access?: string) => {
+    const pending = request(ctx.server).post("/api/requests").set("Origin", ctx.config.webOrigin);
+    return (
+      access === undefined ? pending : pending.set("Cookie", cookieHeader({ erbdi_access: access }))
+    ).send(body);
+  };
+
+  const list = (query: string, access?: string) => {
+    const pending = request(ctx.server).get(`/api/requests${query}`);
+    return access === undefined
+      ? pending
+      : pending.set("Cookie", cookieHeader({ erbdi_access: access }));
+  };
+
+  const reasons = async (query: string, access: string): Promise<string[]> =>
+    (await list(query, access).expect(200)).body.items.map(
+      (item: { reason: string }) => item.reason,
+    );
+
+  beforeAll(async () => {
+    ctx = await createTestApp();
+    ctx.requests.equipment.set("1", "노트북").set("2", "카메라");
+    admin = await signIn("관리자");
+    alice = await signIn("앨리스");
+    bob = await signIn("밥");
+    // 신청 1~4: 앨리스 2건, 밥 2건
+    await post({ equipmentId: "1", reason: "a1" }, alice.access).expect(201);
+    await post({ equipmentId: "1", reason: "b1" }, bob.access).expect(201);
+    await post({ equipmentId: "2", reason: "a2" }, alice.access).expect(201);
+    await post({ equipmentId: "2", reason: "b2" }, bob.access).expect(201);
+    ctx.requests.badges.set("1", "RENTED").set("2", "ISSUED").set("4", "RETURNED");
+  });
+
+  beforeEach(() => {
+    ctx.chain.admins.clear();
+    ctx.chain.admins.add(admin.wallet.address);
+    ctx.chain.unavailable = false;
+  });
+
+  afterAll(async () => {
+    await ctx.app.close();
+  });
+
+  describe("신청 (POST /requests)", () => {
+    test("등록하면 상태가 REQUESTED이고 신청자는 로그인한 사용자다", async () => {
+      const response = await post(
+        { equipmentId: "2", reason: "  촬영 실습  " },
+        alice.access,
+      ).expect(201);
+
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.body).toEqual({
+        id: expect.stringMatching(/^[1-9]\d*$/),
+        equipment: { id: "2", name: "카메라" },
+        reason: "촬영 실습",
+        status: "REQUESTED",
+        requester: {
+          name: "앨리스",
+          department: "앨리스 부서",
+          contact: "앨리스 연락처",
+          address: alice.wallet.address,
+        },
+      });
+    });
+
+    test("관리자도 가입한 사용자라 신청할 수 있다", async () => {
+      await post({ equipmentId: "1", reason: "관리자 신청" }, admin.access).expect(201);
+    });
+
+    test.each([
+      ["사유 없음", { equipmentId: "1" }, "reason"],
+      ["사유가 빈 값", { equipmentId: "1", reason: "" }, "reason"],
+      ["사유가 공백만", { equipmentId: "1", reason: " \n\t " }, "reason"],
+      ["사유가 문자열이 아님", { equipmentId: "1", reason: 1 }, "reason"],
+      ["장비 없음", { reason: "사유" }, "equipmentId"],
+      ["장비가 숫자", { equipmentId: 1, reason: "사유" }, "equipmentId"],
+      ["장비가 0", { equipmentId: "0", reason: "사유" }, "equipmentId"],
+      ["장비가 숫자가 아님", { equipmentId: "abc", reason: "사유" }, "equipmentId"],
+      ["정의되지 않은 필드", { equipmentId: "1", reason: "사유", userId: "x" }, "userId"],
+      ["상태를 직접 지정", { equipmentId: "1", reason: "사유", status: "ISSUED" }, "status"],
+    ])("%s: validation-failed(400)", async (_name, body, field) => {
+      const response = await post(body, alice.access).expect(400);
+      expect(response.body).toMatchObject({
+        code: "validation-failed",
+        errors: [expect.objectContaining({ field })],
+      });
+    });
+
+    test("없는 장비는 not-found(404)", async () => {
+      for (const equipmentId of ["999", "9999999999999999999"]) {
+        const response = await post({ equipmentId, reason: "사유" }, alice.access).expect(404);
+        expect(response.body.code).toBe("not-found");
+      }
+    });
+
+    test("로그인·가입·Origin을 확인한다", async () => {
+      const body = { equipmentId: "1", reason: "사유" };
+      expect((await post(body).expect(401)).body.code).toBe("unauthenticated");
+
+      const { access } = await login(ctx, createTestWallet());
+      expect((await post(body, access).expect(403)).body.code).toBe("not-registered");
+
+      const noOrigin = await request(ctx.server)
+        .post("/api/requests")
+        .set("Cookie", cookieHeader({ erbdi_access: alice.access }))
+        .send(body)
+        .expect(403);
+      expect(noOrigin.body.code).toBe("origin-not-allowed");
+    });
+
+    test("신청은 노드가 내려가 있어도 된다", async () => {
+      ctx.chain.unavailable = true;
+      await post({ equipmentId: "1", reason: "노드 없이" }, bob.access).expect(201);
+    });
+  });
+
+  describe("신청 목록 (GET /requests)", () => {
+    test("대여자는 본인 신청만 본다", async () => {
+      const response = await list("?size=100", alice.access).expect(200);
+
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.body.total).toBe(response.body.items.length);
+      expect(response.body.items.length).toBeGreaterThanOrEqual(2);
+      for (const item of response.body.items) {
+        expect(item.requester.address).toBe(alice.wallet.address);
+      }
+      expect(await reasons("?size=100", alice.access)).not.toContain("b1");
+    });
+
+    test("관리자는 전체를 본다", async () => {
+      const all = await reasons("?size=100", admin.access);
+      expect(all).toEqual(expect.arrayContaining(["a1", "b1", "a2", "b2"]));
+    });
+
+    test("상태는 배지 사본으로 계산하고 상태로 거른다", async () => {
+      expect(await reasons("?status=RENTED", admin.access)).toEqual(["a1"]);
+      expect(await reasons("?status=ISSUED", admin.access)).toEqual(["b1"]);
+      expect(await reasons("?status=RETURNED", admin.access)).toEqual(["b2"]);
+      const requested = await list("?status=REQUESTED&size=100", admin.access).expect(200);
+      expect(requested.body.items.map((item: { reason: string }) => item.reason)).toContain("a2");
+      for (const item of requested.body.items) {
+        expect(item.status).toBe("REQUESTED");
+      }
+    });
+
+    test("대여자의 거름도 본인 신청 안에서만 한다", async () => {
+      expect(await reasons("?status=ISSUED", alice.access)).toEqual([]);
+      expect(await reasons("?status=ISSUED", bob.access)).toEqual(["b1"]);
+    });
+
+    test("관리자 해제 직후 같은 토큰으로는 본인 신청만 보인다", async () => {
+      ctx.chain.admins.delete(admin.wallet.address);
+      const response = await list("?size=100", admin.access).expect(200);
+      for (const item of response.body.items) {
+        expect(item.requester.address).toBe(admin.wallet.address);
+      }
+    });
+
+    test("페이지 번호와 크기로 나눈다", async () => {
+      const first = await list("?size=1", bob.access).expect(200);
+      const second = await list("?size=1&page=2", bob.access).expect(200);
+
+      expect(first.body).toMatchObject({ page: 1, size: 1 });
+      expect(first.body.items).toHaveLength(1);
+      expect(second.body.items).toHaveLength(1);
+      expect(second.body.items[0].id).not.toBe(first.body.items[0].id);
+      expect(first.body.total).toBeGreaterThanOrEqual(2);
+    });
+
+    test.each(["?status=PENDING", "?status=requested", "?status=", "?page=0", "?size=101", "?q=x"])(
+      "잘못된 쿼리 %s: validation-failed(400)",
+      async (query) => {
+        expect((await list(query, admin.access).expect(400)).body.code).toBe("validation-failed");
+      },
+    );
+
+    test("노드를 읽지 못하면 chain-unavailable(503)", async () => {
+      ctx.chain.unavailable = true;
+      expect((await list("", alice.access).expect(503)).body.code).toBe("chain-unavailable");
+    });
+
+    test("로그인·가입을 확인한다", async () => {
+      expect((await list("").expect(401)).body.code).toBe("unauthenticated");
+      const { access } = await login(ctx, createTestWallet());
+      expect((await list("", access).expect(403)).body.code).toBe("not-registered");
+    });
+  });
+});

@@ -1,4 +1,4 @@
-// 단위 테스트용 앱. 실행 때와 같은 모듈·설정으로 띄우고, 외부 연결(DB·노드)만 대역으로 바꾼다.
+// 단위 테스트용 앱. 실행 때와 같은 모듈·설정으로 띄우고, 외부 연결(DB·노드·R2)만 대역으로 바꾼다.
 import "reflect-metadata";
 import type { Server } from "node:http";
 import type { ModuleMetadata } from "@nestjs/common";
@@ -7,9 +7,18 @@ import { Test } from "@nestjs/testing";
 import { createAppModule } from "../app.module.ts";
 import { configureApp } from "../app.setup.ts";
 import type { AppConfig } from "../config/config.ts";
+import { EquipmentRepository } from "../equipment/equipment.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
+import { PhotoStorage } from "../infra/r2/photo.storage.ts";
+import { RequestsRepository } from "../requests/requests.repository.ts";
 import { UsersRepository } from "../users/users.repository.ts";
-import { FakeChainService, InMemoryUsersRepository } from "./fakes.ts";
+import {
+  FakeChainService,
+  FakePhotoStorage,
+  InMemoryEquipmentRepository,
+  InMemoryRequestsRepository,
+  InMemoryUsersRepository,
+} from "./fakes.ts";
 
 export const TEST_CONFIG: AppConfig = {
   rpcHttpUrl: "http://127.0.0.1:8545",
@@ -45,12 +54,18 @@ export interface TestApp {
   readonly config: AppConfig;
   readonly users: InMemoryUsersRepository;
   readonly chain: FakeChainService;
+  readonly equipment: InMemoryEquipmentRepository;
+  readonly requests: InMemoryRequestsRepository;
+  readonly photos: FakePhotoStorage;
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const config = { ...TEST_CONFIG, ...options.config };
   const users = new InMemoryUsersRepository();
   const chain = new FakeChainService();
+  const equipment = new InMemoryEquipmentRepository();
+  const requests = new InMemoryRequestsRepository();
+  const photos = new FakePhotoStorage();
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(config), ...(options.imports ?? [])],
   })
@@ -58,9 +73,24 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(users)
     .overrideProvider(ChainService)
     .useValue(chain)
+    .overrideProvider(EquipmentRepository)
+    .useValue(equipment)
+    .overrideProvider(RequestsRepository)
+    .useValue(requests)
+    .overrideProvider(PhotoStorage)
+    .useValue(photos)
     .compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
   configureApp(app);
   await app.init();
-  return { app, server: app.getHttpServer(), config, users, chain };
+  return {
+    app,
+    server: app.getHttpServer(),
+    config,
+    users,
+    chain,
+    equipment,
+    requests,
+    photos,
+  };
 }

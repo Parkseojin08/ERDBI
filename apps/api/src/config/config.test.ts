@@ -9,7 +9,7 @@ const REQUIRED = {
   R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
   R2_ACCESS_KEY_ID: "access-key-id",
   R2_SECRET_ACCESS_KEY: "secret-access-key",
-  R2_BUCKET: "erbdi-photos",
+  R2_BUCKET: "erbdi",
 };
 
 describe("loadConfig", () => {

@@ -16,7 +16,8 @@ export function countCharacters(value: string): number {
   return Array.from(value).length;
 }
 
-function MaxCharacters(max: number): PropertyDecorator {
+/** 글자 수 상한(DB 컬럼 길이와 같은 기준). 문자열이 아니면 거부한다. */
+export function MaxCharacters(max: number): PropertyDecorator {
   return ValidateBy({
     name: "maxCharacters",
     constraints: [max],

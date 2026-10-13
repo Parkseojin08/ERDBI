@@ -2,6 +2,7 @@
 // 비공개 버킷에 무작위 키로 시험 객체를 쓰고(Put) 읽어(Get) 내용과 Content-Type을 비교한 뒤 지우고(Delete),
 // 지워졌는지(Head 404) 확인한다. 설정값은 apps/api/.env의 R2_ACCOUNT_ID·R2_ACCESS_KEY_ID·
 // R2_SECRET_ACCESS_KEY·R2_BUCKET. 키 값은 출력하지 않는다.
+// 개발용 버킷을 함께 쓰므로 시험 객체는 r2-check/<UUID>에 두고, 자기가 쓴 객체만 지운다.
 import { randomBytes, randomUUID } from "node:crypto";
 import {
   DeleteObjectCommand,

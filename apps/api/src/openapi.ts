@@ -19,7 +19,7 @@ function problemTable(): string {
 }
 
 function description(): string {
-  return `ERBDI 백엔드 API. 모든 경로는 \`/api\` 아래에 있다. 요청·응답 본문은 JSON이다.
+  return `ERBDI 백엔드 API. 모든 경로는 \`/api\` 아래에 있다. 요청·응답 본문은 JSON이다(장비 등록·수정 요청은 multipart/form-data, 장비 사진 응답은 사진 바이트).
 
 ## 공통
 
@@ -28,6 +28,18 @@ function description(): string {
 - 지갑 주소는 응답에서 항상 소문자다.
 - 요청 본문에 정의되지 않은 필드가 있으면 \`validation-failed\`다.
 - 성공 응답에는 \`Cache-Control: no-store\`가 붙는다.
+
+## 장비·신청
+
+- 식별자(\`equipment.id\`·\`request.id\`)는 10진수 문자열이다(온체인에 기록하는 값). 경로의 \`{id}\`가 이 형식이 아니면 \`not-found\`다.
+- 목록은 페이지 번호 + 크기로 나눈다: 쿼리 \`page\`(기본 1)·\`size\`(기본 20, 최대 100), 응답 \`{ items, total, page, size }\`.
+- 장비 등록·수정은 \`multipart/form-data\`다. 텍스트 필드 \`name\`, 파일 필드 \`photo\`(1개, 선택). 다른 필드나 파일이 있으면 \`validation-failed\`다. 권한(관리자)을 먼저 확인하고 본문을 읽는다.
+- 사진은 JPEG·PNG·WebP만 받는다. 형식은 요청이 적은 Content-Type·파일 이름이 아니라 파일 앞부분으로 판단한다(\`photo-type-unsupported\`). 크기는 설정값 \`PHOTO_MAX_BYTES\`(기본 5242880바이트) 이하다(\`photo-too-large\`). 빈 파일은 \`validation-failed\`다.
+- 사진 주소는 \`/api/equipment/{id}/photo\`다. 장비 응답의 \`hasPhoto\`가 true일 때만 있다. 쿠키 인증이 필요하므로 웹은 같은 출처의 \`<img src>\`로 쓴다. 응답은 \`Cache-Control: no-store\`다.
+- 사진 교체는 새 객체 저장 → DB 갱신 → 이전 객체 삭제 순서다. 사진 삭제·장비 삭제는 없다.
+- 신청 상태는 \`REQUESTED\`(배지 없음)·\`ISSUED\`·\`RENTED\`·\`RETURNED\`다. 배지 사본으로 계산한다. 신청 반려·취소는 없다.
+- 신청 목록은 관리자면 전체, 대여자면 본인 신청만 돌려준다.
+- R2를 읽거나 쓰지 못하면 \`storage-unavailable\`(503)이다.
 
 ## 로그인 메시지
 
@@ -124,7 +136,7 @@ ${problemTable()}
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle("ERBDI API")
-    .setVersion("0.3.0")
+    .setVersion("0.4.0")
     .setDescription(description())
     .addCookieAuth(
       ACCESS_COOKIE,
