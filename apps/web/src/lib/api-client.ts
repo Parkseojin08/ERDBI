@@ -1,5 +1,6 @@
 // /api 호출. 오류는 RFC 9457 problem details로 받고, 로그인이 풀렸으면(code가 unauthenticated)
 // Web Locks로 갱신을 하나씩 처리한다(웹 앱 설계 6절, 명세의 '토큰 갱신').
+// 쿠키를 바꾸는 요청(login·logout·signup)도 같은 락 안에서 보내 갱신 응답과 순서가 뒤바뀌지 않게 한다.
 // 토큰은 HttpOnly 쿠키라 여기서 읽지 않는다. 브라우저가 같은 출처 요청에 쿠키를 싣는다.
 
 import {
@@ -141,35 +142,51 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     throw new ApiUnreachableError(`API 응답을 읽을 수 없다 (HTTP ${response.status})`);
   }
 
+  /**
+   * 갱신 락을 쥔 채로 요청을 보낸다. unauthenticated면 refresh 후 한 번 더 보낸다.
+   * 락은 다시 얻을 수 없으므로(같은 탭이어도 기다리게 된다) 여기서는 request를 부르지 않는다.
+   */
+  async function sendInLock(endpoint: EndpointName, body: unknown): Promise<unknown> {
+    const attempt = await send(endpoint, body);
+    if (!needsRefresh(attempt)) return unwrap(attempt);
+
+    const refreshed = await send("refresh", undefined);
+    if (!refreshed.ok) {
+      if (refreshed.problem.code === "refresh-token-invalid") onSessionExpired?.();
+      throw new ApiError(refreshed.problem);
+    }
+
+    const retried = await send(endpoint, body);
+    if (needsRefresh(retried)) onSessionExpired?.();
+    return unwrap(retried);
+  }
+
   async function request(endpoint: EndpointName, body?: unknown): Promise<unknown> {
     const first = await send(endpoint, body);
     if (!needsRefresh(first)) return unwrap(first);
 
-    return lock(REFRESH_LOCK_NAME, async () => {
-      // 락을 기다리는 동안 다른 요청·다른 탭이 이미 갱신했을 수 있으므로 원 요청을 먼저 다시 보낸다.
-      const second = await send(endpoint, body);
-      if (!needsRefresh(second)) return unwrap(second);
+    // 락을 기다리는 동안 다른 요청·다른 탭이 이미 갱신했을 수 있으므로 원 요청을 먼저 다시 보낸다.
+    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, body));
+  }
 
-      const refreshed = await send("refresh", undefined);
-      if (!refreshed.ok) {
-        if (refreshed.problem.code === "refresh-token-invalid") onSessionExpired?.();
-        throw new ApiError(refreshed.problem);
-      }
-
-      const third = await send(endpoint, body);
-      if (needsRefresh(third)) onSessionExpired?.();
-      return unwrap(third);
-    });
+  /**
+   * 응답이 쿠키를 설정하거나 지우는 요청(login·logout·signup)은 처음부터 갱신 락 안에서 보낸다.
+   * 브라우저는 응답이 도착한 순서로 쿠키를 바꾼다. 락 밖에서 보내면 먼저 나간 refresh의 실패 응답
+   * (두 쿠키 삭제)이 login 응답보다 늦게 도착해 방금 받은 쿠키를 지울 수 있다. 락을 얻은 때에는
+   * 이 탭과 다른 탭의 refresh가 응답까지 끝나 있다.
+   */
+  function requestInLock(endpoint: EndpointName, body?: unknown): Promise<unknown> {
+    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, body));
   }
 
   return {
     nonce: async () => expectModel("NonceResponse", await request("nonce")),
-    login: async (body) => expectModel("LoginResponse", await request("login", body)),
+    login: async (body) => expectModel("LoginResponse", await requestInLock("login", body)),
     logout: async () => {
-      await request("logout");
+      await requestInLock("logout");
     },
     me: async () => expectModel("MeResponse", await request("me")),
-    signup: async (body) => expectModel("MeResponse", await request("signup", body)),
+    signup: async (body) => expectModel("MeResponse", await requestInLock("signup", body)),
     setSessionExpiredHandler(handler) {
       onSessionExpired = handler;
     },

@@ -180,8 +180,9 @@ describe("토큰 갱신", () => {
       const error = await apiFailure(client.login({ message: "m", signature: "0x1" }));
 
       expect(error.code).toBe(code);
+      // login은 락 안에서 한 번만 나가고, refresh도 재시도도 없다.
       expect(fetch).toHaveBeenCalledTimes(1);
-      expect(lockCalls).toBe(0);
+      expect(lockCalls).toBe(1);
       expect(onSessionExpired).not.toHaveBeenCalled();
     }
   });
@@ -249,5 +250,191 @@ describe("토큰 갱신", () => {
     await apiFailure(client.me());
     server.state.refresh = true;
     await expect(client.me()).resolves.toEqual(me);
+  });
+});
+
+/**
+ * 쿠키 저장소까지 흉내 낸 서버. 브라우저는 응답이 도착한 순서로 Set-Cookie를 적용하므로,
+ * 쿠키 변화는 응답이 도착할 때(지연 뒤) 일어난다. API처럼 refresh 실패는 쿠키를 지운다.
+ */
+function createCookieServer(delays: Record<string, number>) {
+  const state = {
+    access: false,
+    refresh: false,
+    /** 가입한 지갑인가. 가입 전에는 refresh 쿠키를 받지 않는다. */
+    registered: true,
+    /** 보낸 요청(>)과 도착한 응답(<)을 일어난 순서대로 적는다. */
+    events: [] as string[],
+  };
+  const fetch: FetchLike = async (path, init) => {
+    const key = `${init.method} ${path}`;
+    state.events.push(`> ${key}`);
+    // 서버는 요청이 도착했을 때의 쿠키로 판단한다.
+    const { access, refresh } = state;
+    await new Promise((resolve) => setTimeout(resolve, delays[key] ?? 1));
+    state.events.push(`< ${key}`);
+    switch (key) {
+      case "GET /api/me":
+        return access ? json(200, me) : problem(401, "unauthenticated");
+      case "POST /api/auth/refresh":
+        if (!refresh) {
+          state.access = false;
+          state.refresh = false;
+          return problem(401, "refresh-token-invalid");
+        }
+        state.access = true;
+        return new Response(null, { status: 204 });
+      case "POST /api/auth/login":
+        state.access = true;
+        state.refresh = state.registered;
+        return json(200, { address: me.address, registered: state.registered });
+      case "POST /api/auth/logout":
+        state.access = false;
+        state.refresh = false;
+        return new Response(null, { status: 204 });
+      case "POST /api/me":
+        if (!access) return problem(401, "unauthenticated");
+        state.refresh = true;
+        return json(201, me);
+      default:
+        throw new Error(`예상하지 못한 요청: ${key}`);
+    }
+  };
+  return { state, fetch };
+}
+
+/** refresh 요청이 나가 응답을 기다리는 중이 될 때까지 기다린다. */
+async function refreshSent(events: string[]): Promise<void> {
+  await vi.waitFor(
+    () => {
+      expect(events).toContain("> POST /api/auth/refresh");
+    },
+    { interval: 1 },
+  );
+  expect(events).not.toContain("< POST /api/auth/refresh");
+}
+
+const credentials = { message: "m", signature: "0x1" };
+const profile = { name: "a", department: "b", contact: "c" };
+
+describe("쿠키를 바꾸는 요청과 갱신의 순서", () => {
+  test("진행 중인 refresh가 끝난 뒤에 login을 보내 새 쿠키가 지워지지 않는다", async () => {
+    // 로그인 전: GET /api/me가 unauthenticated라 refresh가 나가고, 그 응답(쿠키 삭제)이 늦게 온다.
+    const server = createCookieServer({ "POST /api/auth/refresh": 50 });
+    const client = createApiClient({ fetch: server.fetch, lock: createInTabLock() });
+
+    const pendingMe = apiFailure(client.me());
+    await refreshSent(server.state.events);
+    await expect(client.login(credentials)).resolves.toEqual({
+      address: me.address,
+      registered: true,
+    });
+    expect((await pendingMe).code).toBe("refresh-token-invalid");
+
+    const { events } = server.state;
+    expect(events.indexOf("> POST /api/auth/login")).toBeGreaterThan(
+      events.indexOf("< POST /api/auth/refresh"),
+    );
+    // 로그인 직후의 내 정보 확인이 성공한다(쿠키가 남아 있다).
+    await expect(client.me()).resolves.toEqual(me);
+    expect(server.state).toMatchObject({ access: true, refresh: true });
+  });
+
+  test("다른 탭에서 진행 중인 refresh가 끝난 뒤에 login을 보낸다", async () => {
+    const server = createCookieServer({ "POST /api/auth/refresh": 50 });
+    const sharedLock = createInTabLock();
+    const tabA = createApiClient({ fetch: server.fetch, lock: sharedLock });
+    const tabB = createApiClient({ fetch: server.fetch, lock: sharedLock });
+
+    const pendingMe = apiFailure(tabA.me());
+    await refreshSent(server.state.events);
+    await tabB.login(credentials);
+    await pendingMe;
+
+    const { events } = server.state;
+    expect(events.indexOf("> POST /api/auth/login")).toBeGreaterThan(
+      events.indexOf("< POST /api/auth/refresh"),
+    );
+    await expect(tabB.me()).resolves.toEqual(me);
+  });
+
+  test("login·logout·signup은 갱신 락 안에서 한 번에 하나씩 보낸다", async () => {
+    const server = createCookieServer({});
+    const lockNames: string[] = [];
+    const inner = createInTabLock();
+    const lock: LockRunner = (name, task) => {
+      lockNames.push(name);
+      return inner(name, task);
+    };
+    const client = createApiClient({ fetch: server.fetch, lock });
+
+    // 응답을 기다리지 않고 잇달아 불러도 앞 요청의 응답이 온 뒤에 다음 요청이 나간다.
+    await Promise.all([client.login(credentials), client.signup(profile), client.logout()]);
+
+    expect(lockNames).toEqual([REFRESH_LOCK_NAME, REFRESH_LOCK_NAME, REFRESH_LOCK_NAME]);
+    expect(server.state.events).toEqual([
+      "> POST /api/auth/login",
+      "< POST /api/auth/login",
+      "> POST /api/me",
+      "< POST /api/me",
+      "> POST /api/auth/logout",
+      "< POST /api/auth/logout",
+    ]);
+    expect(server.state).toMatchObject({ access: false, refresh: false });
+  });
+
+  test("진행 중인 refresh가 끝난 뒤에 logout을 보내 지운 쿠키가 되살아나지 않는다", async () => {
+    const server = createCookieServer({ "POST /api/auth/refresh": 50 });
+    server.state.refresh = true;
+    const client = createApiClient({ fetch: server.fetch, lock: createInTabLock() });
+
+    const pendingMe = client.me();
+    await refreshSent(server.state.events);
+    await client.logout();
+    await expect(pendingMe).resolves.toEqual(me);
+
+    const { events } = server.state;
+    expect(events.indexOf("> POST /api/auth/logout")).toBeGreaterThan(
+      events.indexOf("< POST /api/auth/refresh"),
+    );
+    expect(server.state).toMatchObject({ access: false, refresh: false });
+  });
+
+  test("락 안의 signup이 unauthenticated면 락을 다시 얻지 않고 refresh 후 다시 보낸다", async () => {
+    const server = createCookieServer({});
+    server.state.refresh = true;
+    let lockCalls = 0;
+    const inner = createInTabLock();
+    const lock: LockRunner = (name, task) => {
+      lockCalls += 1;
+      return inner(name, task);
+    };
+    const client = createApiClient({ fetch: server.fetch, lock });
+
+    await expect(client.signup(profile)).resolves.toEqual(me);
+
+    expect(lockCalls).toBe(1);
+    expect(server.state.events.filter((event) => event.startsWith(">"))).toEqual([
+      "> POST /api/me",
+      "> POST /api/auth/refresh",
+      "> POST /api/me",
+    ]);
+  });
+
+  test("락 안의 signup이 unauthenticated이고 refresh도 실패하면 로그인 풀림을 알린다", async () => {
+    const server = createCookieServer({});
+    const onSessionExpired = vi.fn();
+    const client = createApiClient({
+      fetch: server.fetch,
+      lock: createInTabLock(),
+      onSessionExpired,
+    });
+
+    const error = await apiFailure(client.signup(profile));
+
+    expect(error.code).toBe("refresh-token-invalid");
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    // 락이 풀려 다음 요청이 나간다.
+    await expect(client.login(credentials)).resolves.toMatchObject({ registered: true });
   });
 });
