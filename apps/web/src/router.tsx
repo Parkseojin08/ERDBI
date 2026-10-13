@@ -1,15 +1,22 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { RootLayout } from "./components/root-layout.tsx";
-import { HomePage } from "./routes/home.tsx";
+import { parseEquipmentSearch } from "./features/equipment/search.ts";
+import { parseNewRequestSearch, parseRequestSearch } from "./features/requests/status.ts";
+import { EquipmentDetailPage } from "./routes/equipment-detail.tsx";
+import { EquipmentEditPage, EquipmentNewPage } from "./routes/equipment-edit.tsx";
+import { EquipmentListPage } from "./routes/equipment-list.tsx";
 import { LoginPage } from "./routes/login.tsx";
+import { RequestListPage } from "./routes/request-list.tsx";
+import { RequestNewPage } from "./routes/request-new.tsx";
 
-// 경로는 코드로 등록한다. 3단계에는 로그인·가입 화면과 로그인 뒤 첫 화면만 있다.
+// 경로는 코드로 등록한다. 장비 목록이 로그인 뒤 첫 화면이다.
 const rootRoute = createRootRoute({ component: RootLayout });
 
-const homeRoute = createRoute({
+const equipmentListRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: HomePage,
+  validateSearch: parseEquipmentSearch,
+  component: EquipmentListPage,
 });
 
 const loginRoute = createRoute({
@@ -18,7 +25,48 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, loginRoute]);
+// "/equipment/new"가 "/equipment/$id"보다 먼저 맞도록 정적 경로를 따로 둔다(라우터가 정적 경로를 우선한다).
+const equipmentNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/equipment/new",
+  component: EquipmentNewPage,
+});
+
+const equipmentDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/equipment/$id",
+  component: EquipmentDetailPage,
+});
+
+const equipmentEditRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/equipment/$id/edit",
+  component: EquipmentEditPage,
+});
+
+const requestListRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/requests",
+  validateSearch: parseRequestSearch,
+  component: RequestListPage,
+});
+
+const requestNewRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/requests/new",
+  validateSearch: parseNewRequestSearch,
+  component: RequestNewPage,
+});
+
+const routeTree = rootRoute.addChildren([
+  equipmentListRoute,
+  loginRoute,
+  equipmentNewRoute,
+  equipmentDetailRoute,
+  equipmentEditRoute,
+  requestListRoute,
+  requestNewRoute,
+]);
 
 export const router = createRouter({ routeTree });
 

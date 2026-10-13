@@ -1,0 +1,93 @@
+// 장비 등록·수정 입력 검사와 요청. API와 같은 규칙이다: 장비명은 앞뒤 공백을 없앤 뒤 1~100자,
+// 사진은 선택이다. 최종 검사는 API가 하고, 여기서는 보내기 전에 미리 알려 준다.
+// 사진 형식·크기는 API가 파일 내용으로 판단하므로(photo-type-unsupported·photo-too-large)
+// 웹은 이름·크기를 믿고 거르지 않는다. 선택 창의 accept는 안내일 뿐이다.
+
+import { type ApiClient, ApiError } from "../../lib/api-client.ts";
+import { type Equipment, equipmentNameMaxLength } from "../../lib/api-schema.ts";
+import { describeError } from "../../lib/error-messages.ts";
+
+export interface EquipmentFormErrors {
+  name?: string;
+  photo?: string;
+  /** 어느 항목의 오류도 아닌 안내(바꾼 내용이 없음 등). */
+  form?: string;
+}
+
+/** 사진 선택 창이 보여 줄 형식(명세: JPEG·PNG·WebP). */
+export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+
+function lengthOf(value: string): number {
+  return Array.from(value).length;
+}
+
+/** 장비명을 검사한다. 통과하면 오류가 null이고 앞뒤 공백을 없앤 값을 돌려준다. */
+export function validateEquipmentName(input: string): { value: string; error: string | null } {
+  const value = input.trim();
+  if (value === "") {
+    return { value, error: "장비명을 입력하세요. 공백만으로는 저장할 수 없습니다." };
+  }
+  if (lengthOf(value) > equipmentNameMaxLength) {
+    return { value, error: `장비명은 ${equipmentNameMaxLength}자까지 쓸 수 있습니다.` };
+  }
+  return { value, error: null };
+}
+
+export type EquipmentSaveResult =
+  | { kind: "ok"; equipment: Equipment }
+  | { kind: "invalid"; errors: EquipmentFormErrors }
+  | { kind: "failed"; message: string };
+
+function toFailure(error: unknown, action: string): EquipmentSaveResult {
+  if (error instanceof ApiError) {
+    if (error.code === "photo-too-large" || error.code === "photo-type-unsupported") {
+      return { kind: "invalid", errors: { photo: describeError(error) } };
+    }
+    if (error.code === "validation-failed") {
+      const nameError = error.problem.errors?.find((item) => item.field === "name");
+      if (nameError) return { kind: "invalid", errors: { name: nameError.message } };
+    }
+  }
+  return { kind: "failed", message: `${action}에 실패했습니다. ${describeError(error)}` };
+}
+
+/** 장비를 등록한다. 사진은 없어도 된다. */
+export async function createEquipment(
+  api: Pick<ApiClient, "createEquipment">,
+  input: { name: string; photo: File | null },
+): Promise<EquipmentSaveResult> {
+  const name = validateEquipmentName(input.name);
+  if (name.error) return { kind: "invalid", errors: { name: name.error } };
+  try {
+    const equipment = await api.createEquipment({ name: name.value, photo: input.photo });
+    return { kind: "ok", equipment };
+  } catch (error) {
+    return toFailure(error, "장비 등록");
+  }
+}
+
+/**
+ * 장비를 수정한다. 장비명이 달라졌을 때만 이름을, 사진을 골랐을 때만 사진을 보낸다.
+ * 둘 다 아니면 요청하지 않는다(API는 하나 이상을 요구한다).
+ */
+export async function updateEquipment(
+  api: Pick<ApiClient, "updateEquipment">,
+  current: Equipment,
+  input: { name: string; photo: File | null },
+): Promise<EquipmentSaveResult> {
+  const name = validateEquipmentName(input.name);
+  if (name.error) return { kind: "invalid", errors: { name: name.error } };
+  const nameChanged = name.value !== current.name;
+  if (!nameChanged && !input.photo) {
+    return { kind: "invalid", errors: { form: "바꾼 내용이 없습니다." } };
+  }
+  try {
+    const equipment = await api.updateEquipment(current.id, {
+      ...(nameChanged ? { name: name.value } : {}),
+      photo: input.photo,
+    });
+    return { kind: "ok", equipment };
+  } catch (error) {
+    return toFailure(error, "장비 수정");
+  }
+}
