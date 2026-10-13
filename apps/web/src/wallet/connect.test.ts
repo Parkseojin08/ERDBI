@@ -32,7 +32,7 @@ describe("wagmi 설정", () => {
 });
 
 describe("지갑 연결", () => {
-  test("eth_requestAccounts로 계정을 받아 연결한다", async () => {
+  test("지갑에 계정을 요청해 연결한다", async () => {
     const wallet = createFakeWallet({ accounts: [hardhatAccount(3)], chainId: 31337 });
     const config = createFakeWalletConfig(wallet);
 
@@ -42,18 +42,34 @@ describe("지갑 연결", () => {
     expect(connection.status).toBe("connected");
     expect(connection.address).toBe(hardhatAccount(3).address);
     expect(connection.chainId).toBe(31337);
-    expect(wallet.methods()).toContain("eth_requestAccounts");
+    expect(wallet.methods()).toContain("wallet_requestPermissions");
   });
 
   test("사용자가 연결을 거부하면(4001) rejected이고 연결되지 않는다", async () => {
     const wallet = createFakeWallet({ accounts: [hardhatAccount(3)], chainId: 31337 });
-    wallet.rejectNext("eth_requestAccounts");
+    wallet.rejectNext("wallet_requestPermissions");
     const config = createFakeWalletConfig(wallet);
 
     await expect(connectWallet(config, firstConnector(config))).resolves.toEqual({
       kind: "rejected",
     });
     expect(getConnection(config).status).toBe("disconnected");
+  });
+
+  test("계정 선택 요청을 지원하지 않는 지갑은 eth_requestAccounts로 연결한다", async () => {
+    const wallet = createFakeWallet({ accounts: [hardhatAccount(3)], chainId: 31337 });
+    wallet.failNext("wallet_requestPermissions", -32601);
+    const config = createFakeWalletConfig(wallet);
+
+    await expect(connectWallet(config, firstConnector(config))).resolves.toEqual({ kind: "ok" });
+    expect(wallet.methods()).toContain("eth_requestAccounts");
+
+    wallet.rejectNext("eth_requestAccounts");
+    wallet.failNext("wallet_requestPermissions", -32601);
+    const second = createFakeWalletConfig(wallet);
+    await expect(connectWallet(second, firstConnector(second))).resolves.toEqual({
+      kind: "rejected",
+    });
   });
 
   test("지갑이 다른 체인을 보고 있어도 연결은 되고 체인 ID가 그대로 보인다", async () => {

@@ -58,7 +58,7 @@ export function createFakeWallet(options: FakeWalletOptions) {
   let chainId = options.chainId;
   const knownChainIds = new Set(options.knownChainIds ?? [options.chainId]);
   const listeners = new Map<string, Set<Listener>>();
-  const rejectOnce = new Set<string>();
+  const failOnce = new Map<string, number>();
   const calls: RequestArguments[] = [];
 
   function emit(event: string, payload: unknown): void {
@@ -73,11 +73,23 @@ export function createFakeWallet(options: FakeWalletOptions) {
   }
 
   async function handle({ method, params }: RequestArguments): Promise<unknown> {
-    if (rejectOnce.delete(method)) throw rpcError(4001, "User rejected the request.");
+    const failure = failOnce.get(method);
+    if (failure !== undefined) {
+      failOnce.delete(method);
+      throw rpcError(failure, failure === 4001 ? "User rejected the request." : "Request failed.");
+    }
     switch (method) {
       case "eth_requestAccounts":
       case "eth_accounts":
         return accounts.map((account) => account.address);
+      case "wallet_requestPermissions":
+        // MetaMask는 이 요청에서 계정 선택 창을 띄운다. wagmi가 연결할 때 먼저 부른다.
+        return [
+          {
+            parentCapability: "eth_accounts",
+            caveats: [{ type: "restrictReturnedAccounts", value: accounts.map((a) => a.address) }],
+          },
+        ];
       case "eth_chainId":
         return numberToHex(chainId);
       case "wallet_switchEthereumChain": {
@@ -129,7 +141,11 @@ export function createFakeWallet(options: FakeWalletOptions) {
     callsOf: (method: string) => calls.filter((call) => call.method === method),
     /** 다음 번 이 메서드 요청을 사용자가 거부한 것(4001)으로 만든다. */
     rejectNext(method: string): void {
-      rejectOnce.add(method);
+      failOnce.set(method, 4001);
+    },
+    /** 다음 번 이 메서드 요청을 주어진 오류 코드로 실패시킨다. */
+    failNext(method: string, code: number): void {
+      failOnce.set(method, code);
     },
     /** 사용자가 지갑에서 계정을 바꿨다. */
     changeAccounts(next: HDAccount[]): void {
