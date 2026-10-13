@@ -13,6 +13,7 @@
     "build": "hardhat build",
     "abi": "hardhat build && node scripts/gen-abi.ts",
     "deploy": "hardhat run scripts/deploy.ts",
+    "send-tx": "hardhat run scripts/send-tx.ts",
     "test": "hardhat test",
     "typecheck": "hardhat build && tsc -p tsconfig.json"
   },
