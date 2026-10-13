@@ -15,7 +15,7 @@
 ## API
 
 - 명세: `apps/api/openapi.json` (요청·응답 필드, 오류 코드, 쿠키 속성, 로그인 메시지 형식)
-- 실행 순서: `npm run db:migrate` → `npm run node` → `npm run contract:deploy` → `npm run api`
+- 실행 순서: `npm run db:migrate` → `npm run node` → `npm run contract:deploy` → `npm run api` → `npm run web`
 - 웹 개발 서버는 `/api`를 경로 그대로 `http://127.0.0.1:3000`으로 전달한다. 웹은 `WEB_ORIGIN`(기본 `http://localhost:5173`)으로 연다.
 
 ## 요구 사항
@@ -50,4 +50,5 @@ npm run r2:check       # R2 쓰기·읽기·삭제 시험
 npm run api            # API 빌드(apps/api/dist) 후 실행 (http://127.0.0.1:3000/api)
 npm run api:openapi    # apps/api/openapi.json 다시 생성 (경로·DTO를 바꾼 뒤. 동기화는 테스트가 검사)
 npm run api:auth-check # 떠 있는 API에 로그인·가입·갱신·로그아웃 흐름 확인 (Hardhat 1·3번 계정 서명, 시험 행은 지움)
+npm run web            # 웹 개발 서버 (http://localhost:5173 고정. 127.0.0.1로 열면 API가 Origin을 거부한다)
 ```
