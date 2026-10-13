@@ -37,14 +37,15 @@ EIP-4361(Sign-In with Ethereum) 메시지를 \`personal_sign\`(EIP-191)으로 �
 localhost:5173 wants you to sign in with your Ethereum account:
 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
 
-ERBDI 로그인
 
 URI: http://localhost:5173
 Version: 1
 Chain ID: 31337
-Nonce: <POST /api/auth/nonce가 준 값>
+Nonce: a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6
 Issued At: 2026-10-12T00:00:00.000Z
 \`\`\`
+
+statement를 넣지 않으므로 주소 다음에 빈 줄이 2개다. Nonce 자리에는 \`POST /api/auth/nonce\`가 준 값을 넣는다.
 
 | 항목 | 값 | 틀리면 |
 |---|---|---|

@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import request from "supertest";
+import { createSiweMessage } from "viem/siwe";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROBLEMS } from "./common/problem.ts";
 import { buildOpenApiDocument } from "./openapi.ts";
@@ -109,6 +110,22 @@ describe("OpenAPI 명세", () => {
       "erbdi_access",
       "erbdi_refresh",
     ]);
+  });
+
+  test("로그인 메시지 예시는 createSiweMessage가 만드는 메시지와 같다(EIP-4361 ABNF)", () => {
+    // 웹이 보내는 것과 같이 statement 없이 만든다. statement는 ASCII만 허용된다.
+    const expected = createSiweMessage({
+      address: "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      chainId: 31337,
+      domain: "localhost:5173",
+      nonce: "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6",
+      uri: "http://localhost:5173",
+      version: "1",
+      issuedAt: new Date("2026-10-12T00:00:00.000Z"),
+    });
+    const block = /```\n(?<example>[^`]+)\n```/.exec(document.info.description);
+    expect(block?.groups?.example).toBe(expected);
+    expect(schema("LoginRequest").properties).toMatchObject({ message: { example: expected } });
   });
 
   test("로그인이 필요한 경로에 쿠키 인증을 적는다", () => {
