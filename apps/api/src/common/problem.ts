@@ -11,6 +11,7 @@ export const PROBLEMS = {
   "siwe-chain-mismatch": { status: 400, title: "로그인 메시지의 체인 ID가 다르다" },
   "nonce-invalid": { status: 401, title: "nonce가 없거나 이미 썼거나 만료됐다" },
   "signature-invalid": { status: 401, title: "서명이 메시지의 지갑 주소와 맞지 않는다" },
+  unauthenticated: { status: 401, title: "로그인이 필요하다" },
   "origin-not-allowed": { status: 403, title: "허용하지 않는 출처의 요청이다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },

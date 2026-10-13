@@ -4,12 +4,11 @@ import { AuthController } from "./auth.controller.ts";
 import { AuthService } from "./auth.service.ts";
 import { NonceStore } from "./nonce.store.ts";
 import { SiweVerifier } from "./siwe.verifier.ts";
-import { TokenService } from "./token.service.ts";
+import { TokenModule } from "./token.module.ts";
 
 @Module({
-  imports: [UsersModule],
+  imports: [TokenModule, UsersModule],
   controllers: [AuthController],
-  providers: [NonceStore, SiweVerifier, TokenService, AuthService],
-  exports: [TokenService],
+  providers: [NonceStore, SiweVerifier, AuthService],
 })
 export class AuthModule {}
