@@ -2,7 +2,7 @@
 // sync_state를 바꾸는 쓰기는 트랜잭션의 첫 문장으로 실행 토큰을 확인한다.
 // 일반 SELECT로 토큰을 확인하지 않는다(확인 뒤 바뀐 토큰을 막지 못한다).
 import type { SyncStateRow } from "@erbdi/shared";
-import type { PoolClient } from "pg";
+import type { DbClient } from "./pool.ts";
 
 /** 다른 수집기가 덮어쓴 뒤의 쓰기다. 트랜잭션을 취소하고 처리를 멈춘다. */
 export class RunTokenMismatchError extends Error {
@@ -33,7 +33,7 @@ function toSyncStateRow(row: SyncStateDbRow): SyncStateRow {
 }
 
 /** sync_state 1행을 읽는다. 첫 실행이면 null이다. */
-export async function getSyncState(client: PoolClient): Promise<SyncStateRow | null> {
+export async function getSyncState(client: DbClient): Promise<SyncStateRow | null> {
   const { rows } = await client.query<SyncStateDbRow>("SELECT * FROM sync_state WHERE id = 1");
   const row = rows[0];
   return row === undefined ? null : toSyncStateRow(row);
@@ -41,7 +41,7 @@ export async function getSyncState(client: PoolClient): Promise<SyncStateRow | n
 
 /** 첫 실행 행을 만든다. 두 블록은 비운다(0번 블록부터 복구). */
 export async function insertSyncStateInitial(
-  client: PoolClient,
+  client: DbClient,
   initial: { readonly chainId: number; readonly contractAddress: string; readonly runToken: string },
 ): Promise<void> {
   await client.query(
@@ -55,7 +55,7 @@ export async function insertSyncStateInitial(
  * 0행이면 다른 수집기가 토큰을 바꿨으므로 RunTokenMismatchError를 던진다.
  */
 export async function assertRunToken(
-  client: PoolClient,
+  client: DbClient,
   runToken: string,
 ): Promise<void> {
   const { rowCount } = await client.query(
@@ -68,13 +68,13 @@ export async function assertRunToken(
 }
 
 /** 새 실행 토큰을 기록한다. 잠금을 가진 수집기만 실행한다(시작·잠금 재획득 때). */
-export async function updateRunToken(client: PoolClient, runToken: string): Promise<void> {
+export async function updateRunToken(client: DbClient, runToken: string): Promise<void> {
   await client.query("UPDATE sync_state SET run_token = $1 WHERE id = 1", [runToken]);
 }
 
 /** 확인 완료 블록을 옮긴다. 토큰 확인과 같은 트랜잭션에서 쓴다. */
 export async function updateCheckedBlock(
-  client: PoolClient,
+  client: DbClient,
   blockNumber: number,
   blockHash: string,
 ): Promise<void> {
@@ -86,7 +86,7 @@ export async function updateCheckedBlock(
 
 /** 마지막 반영 블록을 갱신한다. 이벤트 저장·배지 갱신과 같은 트랜잭션에서 쓴다. */
 export async function updateLastAppliedBlock(
-  client: PoolClient,
+  client: DbClient,
   blockNumber: number,
   blockHash: string,
 ): Promise<void> {
@@ -98,7 +98,7 @@ export async function updateLastAppliedBlock(
 
 /** 체인 초기화 때 새 체인 기준으로 비운다. reset.ts의 트랜잭션 안에서만 쓴다. */
 export async function resetSyncState(
-  client: PoolClient,
+  client: DbClient,
   initial: { readonly chainId: number; readonly contractAddress: string },
 ): Promise<void> {
   await client.query(

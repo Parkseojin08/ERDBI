@@ -1,7 +1,7 @@
 // `badge` 테이블 쿼리. 수집기가 쓰는 세 테이블 중 하나다.
 // users·equipment·request는 읽지도 쓰지도 않는다.
 import type { BadgeRow, BadgeStatusCode } from "@erbdi/shared";
-import type { PoolClient } from "pg";
+import type { DbClient } from "./pool.ts";
 
 interface BadgeDbRow {
   id: string;
@@ -31,7 +31,7 @@ function toBadgeRow(row: BadgeDbRow): BadgeRow {
 
 /** 배지 1건을 읽는다. 없으면 null이다. */
 export async function getBadge(
-  client: PoolClient,
+  client: DbClient,
   badgeId: bigint,
 ): Promise<BadgeRow | null> {
   const { rows } = await client.query<BadgeDbRow>("SELECT * FROM badge WHERE id = $1", [
@@ -43,7 +43,7 @@ export async function getBadge(
 
 /** 발급 반영: 새 행을 만든다. 이미 있으면 예외(전환 검사가 먼저 막는다). */
 export async function insertIssuedBadge(
-  client: PoolClient,
+  client: DbClient,
   badge: {
     readonly badgeId: bigint;
     readonly requestId: bigint;
@@ -70,7 +70,7 @@ export async function insertIssuedBadge(
 
 /** 수령 반영: ISSUED 행을 RENTED로 바꾼다. */
 export async function markBadgeReceived(
-  client: PoolClient,
+  client: DbClient,
   badgeId: bigint,
   receivedAt: Date,
 ): Promise<void> {
@@ -82,7 +82,7 @@ export async function markBadgeReceived(
 
 /** 반납 반영: RENTED 행을 RETURNED로 바꾼다(행 유지). */
 export async function markBadgeReturned(
-  client: PoolClient,
+  client: DbClient,
   badgeId: bigint,
   returnedAt: Date,
 ): Promise<void> {
@@ -97,7 +97,7 @@ export async function markBadgeReturned(
  * 이미 값이 있으면 덮지 않는다.
  */
 export async function fillBadgeGaps(
-  client: PoolClient,
+  client: DbClient,
   badgeId: bigint,
   gaps: {
     readonly issuedAt?: Date;
@@ -128,7 +128,7 @@ export async function fillBadgeGaps(
  * 시각·발급 주체는 badge_event에서 온 값이므로 유지한다. 행이 없으면 만든다.
  */
 export async function overwriteBadgeFromChain(
-  client: PoolClient,
+  client: DbClient,
   badge: {
     readonly badgeId: bigint;
     readonly requestId: bigint;
@@ -156,7 +156,7 @@ export async function overwriteBadgeFromChain(
 }
 
 /** 유효 배지(ISSUED·RENTED) 목록. 정합성 확인의 상태 비교 대상이다(RETURNED는 비교하지 않는다). */
-export async function listActiveBadges(client: PoolClient): Promise<BadgeRow[]> {
+export async function listActiveBadges(client: DbClient): Promise<BadgeRow[]> {
   const { rows } = await client.query<BadgeDbRow>(
     "SELECT * FROM badge WHERE status IN ('ISSUED', 'RENTED') ORDER BY id",
   );
@@ -164,6 +164,6 @@ export async function listActiveBadges(client: PoolClient): Promise<BadgeRow[]> 
 }
 
 /** 체인 초기화 때 비운다. reset.ts의 트랜잭션 안에서만 쓴다. */
-export async function deleteAllBadges(client: PoolClient): Promise<void> {
+export async function deleteAllBadges(client: DbClient): Promise<void> {
   await client.query("DELETE FROM badge");
 }
