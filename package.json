@@ -21,6 +21,8 @@
     "node:check": "npm run node:check -w @erbdi/contracts",
     "contract:abi": "npm run abi -w @erbdi/contracts",
     "contract:deploy": "npm run deploy -w @erbdi/contracts",
+    "contract:send-tx": "npm run send-tx -w @erbdi/contracts",
+    "collector": "npm run start -w @erbdi/collector",
     "db:migrate": "npm run migrate -w @erbdi/db",
     "db:check": "npm run check -w @erbdi/db",
     "db:reset": "npm run reset -w @erbdi/db --",
