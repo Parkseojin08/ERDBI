@@ -12,6 +12,10 @@ export const PROBLEMS = {
   "nonce-invalid": { status: 401, title: "nonce가 없거나 이미 썼거나 만료됐다" },
   "signature-invalid": { status: 401, title: "서명이 메시지의 지갑 주소와 맞지 않는다" },
   unauthenticated: { status: 401, title: "로그인이 필요하다" },
+  "refresh-token-invalid": {
+    status: 401,
+    title: "refresh token이 없거나 만료·재사용·로그아웃됐다. 다시 로그인한다",
+  },
   "origin-not-allowed": { status: 403, title: "허용하지 않는 출처의 요청이다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "already-registered": { status: 409, title: "이미 가입한 지갑이다" },

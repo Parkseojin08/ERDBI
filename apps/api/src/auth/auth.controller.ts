@@ -1,8 +1,21 @@
-import { Body, Controller, Header, HttpCode, Post, Res } from "@nestjs/common";
-import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
-import type { Response } from "express";
+import { Body, Controller, Header, HttpCode, Post, Req, Res } from "@nestjs/common";
+import {
+  ApiCookieAuth,
+  ApiNoContentResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from "@nestjs/swagger";
+import type { Request, Response } from "express";
 import { ApiProblems } from "../common/problem.response.ts";
-import { clearRefreshCookie, setAccessCookie, setRefreshCookie } from "./auth.cookies.ts";
+import { ProblemException } from "../common/problem.ts";
+import {
+  clearAccessCookie,
+  clearRefreshCookie,
+  REFRESH_COOKIE,
+  setAccessCookie,
+  setRefreshCookie,
+} from "./auth.cookies.ts";
 import { AuthService } from "./auth.service.ts";
 import { LoginRequest } from "./dto/login.request.ts";
 import { LoginResponse } from "./dto/login.response.ts";
@@ -75,5 +88,42 @@ export class AuthController {
       setRefreshCookie(response, result.refresh);
     }
     return { address: result.address, registered: result.registered };
+  }
+
+  @Post("refresh")
+  @HttpCode(204)
+  @Header("Cache-Control", "no-store")
+  @ApiCookieAuth(REFRESH_COOKIE)
+  @ApiOperation({
+    summary: "토큰 갱신 (refresh 회전)",
+    description:
+      "refresh 쿠키로 새 access·refresh 쿠키를 받는다. 쓴 refresh는 무효가 된다. 이전 refresh를 다시 쓰거나 만료·로그아웃된 refresh면 그 사용자의 refresh를 무효로 하고 두 쿠키를 지운다. 이때는 다시 로그인해야 한다. 같은 브라우저의 여러 탭은 Web Locks로 갱신을 하나씩 처리해야 한다(동시에 보내면 늦은 쪽이 재사용으로 처리된다).",
+  })
+  @ApiNoContentResponse({
+    description: "갱신됨. 본문 없음.",
+    headers: {
+      "Set-Cookie": {
+        description: "erbdi_access, erbdi_refresh(새 값). 속성은 이 명세의 설명 '쿠키' 참조.",
+        schema: { type: "string" },
+      },
+    },
+  })
+  @ApiProblems("refresh-token-invalid", "origin-not-allowed")
+  async refresh(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    try {
+      const result = await this.auth.refresh(request.cookies?.[REFRESH_COOKIE]);
+      setAccessCookie(response, result.access);
+      setRefreshCookie(response, result.refresh);
+    } catch (error) {
+      if (error instanceof ProblemException && error.code === "refresh-token-invalid") {
+        // 쓸 수 없는 토큰이 브라우저에 남지 않게 지운다. 오류 응답에 함께 실린다.
+        clearAccessCookie(response);
+        clearRefreshCookie(response);
+      }
+      throw error;
+    }
   }
 }
