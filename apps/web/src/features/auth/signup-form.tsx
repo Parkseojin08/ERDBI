@@ -1,0 +1,85 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { type FormEvent, useState } from "react";
+import { api } from "../../lib/api-client.ts";
+import { signupMaxLength } from "../../lib/api-schema.ts";
+import { ME_QUERY_KEY } from "./me.ts";
+import {
+  type SignupErrors,
+  type SignupField,
+  signUp,
+  signupFields,
+  signupLabels,
+} from "./signup.ts";
+
+const emptyInput: Record<SignupField, string> = { name: "", department: "", contact: "" };
+
+/** 가입 양식. 로그인했지만 가입 전인 지갑에 보인다(이름·부서·연락처). */
+export function SignupForm() {
+  const queryClient = useQueryClient();
+  const [input, setInput] = useState(emptyInput);
+  const [errors, setErrors] = useState<SignupErrors>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setBusy(true);
+    setMessage(null);
+    setErrors({});
+    try {
+      const result = await signUp(api, input);
+      if (result.kind === "ok") {
+        queryClient.setQueryData(ME_QUERY_KEY, result.me);
+      } else if (result.kind === "invalid") {
+        setErrors(result.errors);
+      } else if (result.kind === "already-registered") {
+        await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+      } else {
+        setMessage(result.message);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void submit();
+  }
+
+  return (
+    <form className="stack" onSubmit={handleSubmit} noValidate>
+      <p className="muted">
+        처음 로그인한 지갑입니다. 이름·부서·연락처를 입력해 가입하세요. 가입한 뒤에는 고칠 수
+        없습니다.
+      </p>
+      {signupFields.map((field) => (
+        <label key={field}>
+          {signupLabels[field]}
+          <input
+            name={field}
+            value={input[field]}
+            maxLength={signupMaxLength[field] * 2}
+            aria-invalid={errors[field] ? "true" : "false"}
+            disabled={busy}
+            onChange={(event) => {
+              setInput({ ...input, [field]: event.target.value });
+            }}
+          />
+          {errors[field] && (
+            <span className="field-error" role="alert">
+              {errors[field]}
+            </span>
+          )}
+        </label>
+      ))}
+      {message && (
+        <p className="error" role="alert">
+          {message}
+        </p>
+      )}
+      <button type="submit" disabled={busy}>
+        가입
+      </button>
+    </form>
+  );
+}

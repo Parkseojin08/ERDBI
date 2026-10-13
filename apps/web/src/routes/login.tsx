@@ -5,6 +5,7 @@ import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { ME_QUERY_KEY, useMe } from "../features/auth/me.ts";
 import { signInResultMessage } from "../features/auth/messages.ts";
 import { signIn } from "../features/auth/sign-in.ts";
+import { SignupForm } from "../features/auth/signup-form.tsx";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { isRequiredChain, switchToRequiredChain } from "../wallet/chain.ts";
@@ -84,6 +85,7 @@ export function LoginPage() {
         <p>
           로그인한 지갑 <span className="address">{me.data.address}</span>
         </p>
+        <SignupForm />
       </section>
     );
   }
