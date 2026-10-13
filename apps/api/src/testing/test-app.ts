@@ -1,0 +1,59 @@
+// 단위 테스트용 앱. 실행 때와 같은 모듈·설정으로 띄우고, 외부 연결(DB·노드)만 대역으로 바꾼다.
+import "reflect-metadata";
+import type { Server } from "node:http";
+import type { ModuleMetadata } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { Test } from "@nestjs/testing";
+import { createAppModule } from "../app.module.ts";
+import { configureApp } from "../app.setup.ts";
+import type { AppConfig } from "../config/config.ts";
+import { ChainService } from "../infra/chain/chain.service.ts";
+import { UsersRepository } from "../users/users.repository.ts";
+import { FakeChainService, InMemoryUsersRepository } from "./fakes.ts";
+
+export const TEST_CONFIG: AppConfig = {
+  rpcHttpUrl: "http://127.0.0.1:8545",
+  chainId: 31337,
+  contractAddress: "0x5fbdb2315678afecb367f032d93f642f64180aa3",
+  databaseUrl: "postgres://unused:unused@127.0.0.1:1/unused",
+  apiPort: 0,
+  webOrigin: "http://localhost:5173",
+  jwtAccessSecret: "test-access-secret-0123456789abcdef",
+  jwtRefreshSecret: "test-refresh-secret-0123456789abcdef",
+  accessTokenTtlMs: 15 * 60_000,
+  refreshTokenTtlMs: 7 * 86_400_000,
+  nonceTtlMs: 5 * 60_000,
+};
+
+export interface TestAppOptions {
+  /** 설정값 중 바꿀 것 */
+  readonly config?: Partial<AppConfig>;
+  /** 시험용 컨트롤러를 담은 모듈 등 더 넣을 모듈 */
+  readonly imports?: NonNullable<ModuleMetadata["imports"]>;
+}
+
+export interface TestApp {
+  readonly app: NestExpressApplication;
+  readonly server: Server;
+  readonly config: AppConfig;
+  readonly users: InMemoryUsersRepository;
+  readonly chain: FakeChainService;
+}
+
+export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
+  const config = { ...TEST_CONFIG, ...options.config };
+  const users = new InMemoryUsersRepository();
+  const chain = new FakeChainService();
+  const moduleRef = await Test.createTestingModule({
+    imports: [createAppModule(config), ...(options.imports ?? [])],
+  })
+    .overrideProvider(UsersRepository)
+    .useValue(users)
+    .overrideProvider(ChainService)
+    .useValue(chain)
+    .compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  configureApp(app);
+  await app.init();
+  return { app, server: app.getHttpServer(), config, users, chain };
+}

@@ -16,6 +16,7 @@
     "format": "biome check --write --linter-enabled=false .",
     "format:check": "biome check --linter-enabled=false .",
     "test": "npm run test --workspaces --if-present",
+    "test:integration": "npm run test:integration --workspaces --if-present",
     "node": "npm run node -w @erbdi/contracts",
     "node:check": "npm run node:check -w @erbdi/contracts",
     "contract:abi": "npm run abi -w @erbdi/contracts",
@@ -23,6 +24,10 @@
     "db:migrate": "npm run migrate -w @erbdi/db",
     "db:check": "npm run check -w @erbdi/db",
     "db:reset": "npm run reset -w @erbdi/db --",
+    "api": "npm run start -w @erbdi/api",
+    "api:openapi": "npm run openapi -w @erbdi/api",
+    "api:auth-check": "npm run auth:check -w @erbdi/api",
+    "web": "npm run dev -w @erbdi/web",
     "r2:check": "npm run r2:check -w @erbdi/api"
   },
   "devDependencies": {

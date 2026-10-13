@@ -1,0 +1,130 @@
+// 설정값 읽기(구현 계획 4.1). 공통 값은 루트 .env, API 값은 apps/api/.env에서 온다.
+// 비밀값(JWT_ACCESS_SECRET·JWT_REFRESH_SECRET·DATABASE_URL)은 기본값이 없다.
+import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
+
+export interface AppConfig {
+  /** 노드 HTTP 주소 */
+  readonly rpcHttpUrl: string;
+  /** 체인 ID. SIWE 메시지의 Chain ID와 같아야 한다 */
+  readonly chainId: number;
+  /** 컨트랙트 주소(소문자) */
+  readonly contractAddress: LowercaseAddress;
+  readonly databaseUrl: string;
+  readonly apiPort: number;
+  /** 웹 주소(출처). Origin 확인과 SIWE 도메인·URI 검증에 쓴다 */
+  readonly webOrigin: string;
+  readonly jwtAccessSecret: string;
+  readonly jwtRefreshSecret: string;
+  readonly accessTokenTtlMs: number;
+  readonly refreshTokenTtlMs: number;
+  readonly nonceTtlMs: number;
+}
+
+/** Nest 주입 토큰 */
+export const APP_CONFIG = Symbol("APP_CONFIG");
+
+export class ConfigError extends Error {
+  override readonly name = "ConfigError";
+}
+
+const DEFAULTS = {
+  RPC_HTTP_URL: "http://127.0.0.1:8545",
+  CHAIN_ID: "31337",
+  API_PORT: "3000",
+  WEB_ORIGIN: "http://localhost:5173",
+  ACCESS_TOKEN_TTL: "15m",
+  REFRESH_TOKEN_TTL: "7d",
+  NONCE_TTL: "5m",
+} as const;
+
+const DURATION_UNITS_MS: Readonly<Record<string, number>> = {
+  s: 1000,
+  m: 60_000,
+  h: 3_600_000,
+  d: 86_400_000,
+};
+
+/** JWT 비밀값 최소 길이(HS256 키 256비트 = 32바이트) */
+const MIN_SECRET_LENGTH = 32;
+
+/** "15m", "7d", "30s" 같은 값을 밀리초로 바꾼다. */
+export function parseDuration(name: string, value: string): number {
+  const match = /^([1-9]\d*)([smhd])$/.exec(value);
+  const unit = match?.[2] === undefined ? undefined : DURATION_UNITS_MS[match[2]];
+  if (match === null || unit === undefined) {
+    throw new ConfigError(`${name}: 기간 형식이 아니다(예: 30s, 15m, 1h, 7d)`);
+  }
+  return Number(match[1]) * unit;
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+function read(env: Env, name: keyof typeof DEFAULTS): string {
+  const value = env[name]?.trim();
+  return value === undefined || value === "" ? DEFAULTS[name] : value;
+}
+
+function readRequired(env: Env, name: string): string {
+  const value = env[name]?.trim();
+  if (value === undefined || value === "") {
+    throw new ConfigError(`${name}: 설정값이 없다`);
+  }
+  return value;
+}
+
+function readInteger(env: Env, name: "CHAIN_ID" | "API_PORT", max: number): number {
+  const value = read(env, name);
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || parsed < 1 || parsed > max) {
+    throw new ConfigError(`${name}: 1 이상 ${max} 이하의 정수가 아니다`);
+  }
+  return parsed;
+}
+
+function readSecret(env: Env, name: string): string {
+  const value = readRequired(env, name);
+  if (value.length < MIN_SECRET_LENGTH) {
+    throw new ConfigError(`${name}: ${MIN_SECRET_LENGTH}자 이상이어야 한다`);
+  }
+  return value;
+}
+
+function readOrigin(env: Env): string {
+  const value = read(env, "WEB_ORIGIN");
+  let origin: string;
+  try {
+    origin = new URL(value).origin;
+  } catch {
+    throw new ConfigError("WEB_ORIGIN: URL 형식이 아니다");
+  }
+  if (origin !== value) {
+    throw new ConfigError("WEB_ORIGIN: 출처만 적는다(예: http://localhost:5173, 끝에 / 없음)");
+  }
+  return value;
+}
+
+/** 환경 변수에서 설정값을 읽는다. 값이 없거나 형식이 틀리면 ConfigError(값은 메시지에 넣지 않는다). */
+export function loadConfig(env: Env): AppConfig {
+  const contractAddress = readRequired(env, "CONTRACT_ADDRESS");
+  if (!isLowercaseAddress(contractAddress)) {
+    throw new ConfigError("CONTRACT_ADDRESS: 소문자 0x 주소(42자)가 아니다");
+  }
+  const jwtAccessSecret = readSecret(env, "JWT_ACCESS_SECRET");
+  const jwtRefreshSecret = readSecret(env, "JWT_REFRESH_SECRET");
+  if (jwtAccessSecret === jwtRefreshSecret) {
+    throw new ConfigError("JWT_ACCESS_SECRET·JWT_REFRESH_SECRET: 서로 다른 값이어야 한다");
+  }
+  return {
+    rpcHttpUrl: read(env, "RPC_HTTP_URL"),
+    chainId: readInteger(env, "CHAIN_ID", Number.MAX_SAFE_INTEGER),
+    contractAddress,
+    databaseUrl: readRequired(env, "DATABASE_URL"),
+    apiPort: readInteger(env, "API_PORT", 65_535),
+    webOrigin: readOrigin(env),
+    jwtAccessSecret,
+    jwtRefreshSecret,
+    accessTokenTtlMs: parseDuration("ACCESS_TOKEN_TTL", read(env, "ACCESS_TOKEN_TTL")),
+    refreshTokenTtlMs: parseDuration("REFRESH_TOKEN_TTL", read(env, "REFRESH_TOKEN_TTL")),
+    nonceTtlMs: parseDuration("NONCE_TTL", read(env, "NONCE_TTL")),
+  };
+}

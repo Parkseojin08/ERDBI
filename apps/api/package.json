@@ -6,9 +6,36 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "build": "node scripts/clean.ts && tsc -p tsconfig.build.json",
+    "start": "npm run build && node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/main.js",
+    "openapi": "npm run build && node dist/openapi.generate.js && biome format --write openapi.json",
+    "auth:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/auth-check.ts",
     "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1147.0"
+    "@aws-sdk/client-s3": "3.1147.0",
+    "@erbdi/contracts": "0.0.0",
+    "@erbdi/shared": "0.0.0",
+    "@nestjs/common": "12.1.2",
+    "@nestjs/core": "12.1.2",
+    "@nestjs/platform-express": "12.1.2",
+    "@nestjs/swagger": "12.0.2",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "cookie-parser": "1.4.7",
+    "jose": "6.2.12",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "viem": "2.57.3"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "12.1.2",
+    "@types/cookie-parser": "1.4.10",
+    "@types/express": "5.0.6",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "supertest": "7.3.1"
   }
 }
