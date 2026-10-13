@@ -10,6 +10,7 @@
     "build": "node scripts/clean.ts && tsc -p tsconfig.build.json",
     "start": "npm run build && node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/main.js",
     "openapi": "npm run build && node dist/openapi.generate.js && biome format --write openapi.json",
+    "auth:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/auth-check.ts",
     "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts"
   },
   "dependencies": {

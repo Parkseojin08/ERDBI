@@ -25,6 +25,8 @@
     "db:check": "npm run check -w @erbdi/db",
     "db:reset": "npm run reset -w @erbdi/db --",
     "api": "npm run start -w @erbdi/api",
+    "api:openapi": "npm run openapi -w @erbdi/api",
+    "api:auth-check": "npm run auth:check -w @erbdi/api",
     "r2:check": "npm run r2:check -w @erbdi/api"
   },
   "devDependencies": {
