@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { RootLayout } from "./components/root-layout.tsx";
 import { parseEquipmentSearch } from "./features/equipment/search.ts";
-import { parseNewRequestSearch, parseRequestSearch } from "./features/requests/status.ts";
+import { parseRequestSearch } from "./features/requests/status.ts";
 import { EquipmentDetailPage } from "./routes/equipment-detail.tsx";
 import { EquipmentEditPage, EquipmentNewPage } from "./routes/equipment-edit.tsx";
 import { EquipmentListPage } from "./routes/equipment-list.tsx";
@@ -53,8 +53,7 @@ const requestListRoute = createRoute({
 
 const requestNewRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/requests/new",
-  validateSearch: parseNewRequestSearch,
+  path: "/equipment/$id/request",
   component: RequestNewPage,
 });
 

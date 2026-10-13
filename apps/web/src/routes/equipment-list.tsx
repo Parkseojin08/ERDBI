@@ -105,8 +105,8 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                     </span>
                   </div>
                   <Link
-                    to="/requests/new"
-                    search={{ equipmentId: item.id }}
+                    to="/equipment/$id/request"
+                    params={{ id: item.id }}
                     className="button-link secondary"
                   >
                     신청

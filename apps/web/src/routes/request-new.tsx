@@ -7,26 +7,16 @@ import { submitRequest } from "../features/requests/request-form.ts";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 
-const route = getRouteApi("/requests/new");
+const route = getRouteApi("/equipment/$id/request");
 
-/** 신청 등록. 대상 장비는 주소의 equipmentId로 받고, 사유를 입력한다. */
+/** 신청 등록. 대상 장비는 주소의 장비 식별자로 받고, 사유를 입력한다. */
 export function RequestNewPage() {
   return <RegisteredGate>{() => <RequestNew />}</RegisteredGate>;
 }
 
 function RequestNew() {
-  const { equipmentId } = route.useSearch();
-
-  if (!equipmentId) {
-    return (
-      <section className="card stack">
-        <h1>신청</h1>
-        <p>신청할 장비를 장비 목록에서 고르세요.</p>
-        <Link to="/">장비 목록으로</Link>
-      </section>
-    );
-  }
-  return <RequestForm equipmentId={equipmentId} />;
+  const { id } = route.useParams();
+  return <RequestForm equipmentId={id} />;
 }
 
 function RequestForm({ equipmentId }: { equipmentId: string }) {

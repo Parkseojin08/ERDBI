@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { ApiError } from "../../lib/api-client.ts";
 import type { ErrorCode, RentalRequest } from "../../lib/api-schema.ts";
 import { submitRequest, validateReason } from "./request-form.ts";
-import { parseNewRequestSearch, parseRequestSearch, statusLabels } from "./status.ts";
+import { parseRequestSearch, statusLabels } from "./status.ts";
 
 const rental: RentalRequest = {
   id: "7",
@@ -91,14 +91,6 @@ describe("신청 검색 파라미터", () => {
       status: "RENTED",
       page: 2,
     });
-  });
-
-  test("대상 장비 식별자는 10진수 문자열만 받는다", () => {
-    expect(parseNewRequestSearch({ equipmentId: "12" })).toEqual({ equipmentId: "12" });
-    expect(parseNewRequestSearch({ equipmentId: 12 })).toEqual({ equipmentId: "12" });
-    for (const bad of ["0", "012", "abc", "1.5", "", "-1", undefined]) {
-      expect(parseNewRequestSearch({ equipmentId: bad })).toEqual({});
-    }
   });
 
   test("모든 상태에 화면 표기가 있다", () => {

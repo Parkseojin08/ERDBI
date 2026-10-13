@@ -50,7 +50,7 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         size="large"
       />
       <div className="actions">
-        <Link to="/requests/new" search={{ equipmentId: equipment.id }} className="button-link">
+        <Link to="/equipment/$id/request" params={{ id: equipment.id }} className="button-link">
           신청
         </Link>
         {isAdmin && (

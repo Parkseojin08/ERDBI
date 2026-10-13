@@ -27,14 +27,3 @@ export function parseRequestSearch(raw: Record<string, unknown>): RequestSearch 
   if (page > 1) result.page = page;
   return result;
 }
-
-export interface NewRequestSearch {
-  equipmentId?: string;
-}
-
-/** 신청 화면의 대상 장비 식별자. 10진수 문자열이 아니면 없는 것으로 본다. */
-export function parseNewRequestSearch(raw: Record<string, unknown>): NewRequestSearch {
-  const value = typeof raw.equipmentId === "number" ? String(raw.equipmentId) : raw.equipmentId;
-  if (typeof value === "string" && /^[1-9][0-9]{0,18}$/.test(value)) return { equipmentId: value };
-  return {};
-}
