@@ -5,6 +5,8 @@
 
 import {
   type EndpointName,
+  type Equipment,
+  type EquipmentPage,
   type ErrorCode,
   endpoints,
   isModel,
@@ -14,6 +16,10 @@ import {
   type Model,
   type NonceResponse,
   type Problem,
+  type RentalRequest,
+  type RentalRequestCreate,
+  type RentalRequestPage,
+  type RequestStatus,
   type SchemaName,
   type SignupRequest,
 } from "./api-schema.ts";
@@ -59,6 +65,18 @@ export interface ApiClientOptions {
   onSessionExpired?: () => void;
 }
 
+/** 목록 조회의 쪽 지정. 생략하면 API 기본값(1쪽, 20행)이다. */
+export type PageQuery = {
+  page?: number;
+  size?: number;
+};
+
+/** 장비 등록·수정의 입력. 사진은 파일 1개이고 없으면 보내지 않는다. */
+export interface EquipmentInput {
+  name?: string;
+  photo?: File | null;
+}
+
 export interface ApiClient {
   /** POST /api/auth/nonce */
   nonce(): Promise<NonceResponse>;
@@ -70,8 +88,42 @@ export interface ApiClient {
   me(): Promise<MeResponse>;
   /** POST /api/me */
   signup(body: SignupRequest): Promise<MeResponse>;
+  /** GET /api/equipment */
+  listEquipment(query?: PageQuery & { q?: string }): Promise<EquipmentPage>;
+  /** GET /api/equipment/{id} */
+  getEquipment(id: string): Promise<Equipment>;
+  /** POST /api/equipment (multipart/form-data) */
+  createEquipment(input: EquipmentInput & { name: string }): Promise<Equipment>;
+  /** PATCH /api/equipment/{id} (multipart/form-data) */
+  updateEquipment(id: string, input: EquipmentInput): Promise<Equipment>;
+  /** POST /api/requests */
+  createRequest(body: RentalRequestCreate): Promise<RentalRequest>;
+  /** GET /api/requests */
+  listRequests(query?: PageQuery & { status?: RequestStatus }): Promise<RentalRequestPage>;
   /** 로그인이 풀렸을 때 부를 함수를 정한다(화면 쪽에서 나중에 연결한다). */
   setSessionExpiredHandler(handler: (() => void) | undefined): void;
+}
+
+/** 요청 하나의 입력. body는 JSON, form은 multipart 본문이다. */
+interface RequestInput {
+  body?: unknown;
+  form?: FormData;
+  /** 경로의 {id}를 바꿀 값. */
+  id?: string;
+  query?: Record<string, string | number | undefined>;
+}
+
+/** 사진을 보이는 주소. hasPhoto가 true일 때 <img src>로 쓴다. */
+export function equipmentPhotoPath(id: string): string {
+  return endpoints.equipmentPhoto.path.replace("{id}", encodeURIComponent(id));
+}
+
+/** 장비 등록·수정 입력을 multipart 본문으로 만든다. 값이 없는 항목은 넣지 않는다. */
+export function buildEquipmentForm(input: EquipmentInput): FormData {
+  const form = new FormData();
+  if (input.name !== undefined) form.append("name", input.name);
+  if (input.photo) form.append("photo", input.photo);
+  return form;
 }
 
 type Outcome = { ok: true; data: unknown } | { ok: false; problem: Problem };
@@ -114,13 +166,25 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const lock = options.lock ?? defaultLock();
   let onSessionExpired = options.onSessionExpired;
 
-  async function send(endpoint: EndpointName, body: unknown): Promise<Outcome> {
-    const { method, path } = endpoints[endpoint];
+  async function send(endpoint: EndpointName, input: RequestInput): Promise<Outcome> {
+    const { method } = endpoints[endpoint];
+    let path: string = endpoints[endpoint].path;
+    if (input.id !== undefined) path = path.replace("{id}", encodeURIComponent(input.id));
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(input.query ?? {})) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const queryString = params.toString();
+    if (queryString !== "") path = `${path}?${queryString}`;
+
     const headers: Record<string, string> = { Accept: "application/json" };
     const init: RequestInit = { method, headers, credentials: "same-origin" };
-    if (body !== undefined) {
+    if (input.form !== undefined) {
+      // Content-Type은 브라우저가 경계 문자열과 함께 정한다. 직접 적지 않는다.
+      init.body = input.form;
+    } else if (input.body !== undefined) {
       headers["Content-Type"] = "application/json";
-      init.body = JSON.stringify(body);
+      init.body = JSON.stringify(input.body);
     }
 
     let response: Response;
@@ -146,27 +210,27 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
    * 갱신 락을 쥔 채로 요청을 보낸다. unauthenticated면 refresh 후 한 번 더 보낸다.
    * 락은 다시 얻을 수 없으므로(같은 탭이어도 기다리게 된다) 여기서는 request를 부르지 않는다.
    */
-  async function sendInLock(endpoint: EndpointName, body: unknown): Promise<unknown> {
-    const attempt = await send(endpoint, body);
+  async function sendInLock(endpoint: EndpointName, input: RequestInput): Promise<unknown> {
+    const attempt = await send(endpoint, input);
     if (!needsRefresh(attempt)) return unwrap(attempt);
 
-    const refreshed = await send("refresh", undefined);
+    const refreshed = await send("refresh", {});
     if (!refreshed.ok) {
       if (refreshed.problem.code === "refresh-token-invalid") onSessionExpired?.();
       throw new ApiError(refreshed.problem);
     }
 
-    const retried = await send(endpoint, body);
+    const retried = await send(endpoint, input);
     if (needsRefresh(retried)) onSessionExpired?.();
     return unwrap(retried);
   }
 
-  async function request(endpoint: EndpointName, body?: unknown): Promise<unknown> {
-    const first = await send(endpoint, body);
+  async function request(endpoint: EndpointName, input: RequestInput = {}): Promise<unknown> {
+    const first = await send(endpoint, input);
     if (!needsRefresh(first)) return unwrap(first);
 
     // 락을 기다리는 동안 다른 요청·다른 탭이 이미 갱신했을 수 있으므로 원 요청을 먼저 다시 보낸다.
-    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, body));
+    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, input));
   }
 
   /**
@@ -175,18 +239,36 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
    * (두 쿠키 삭제)이 login 응답보다 늦게 도착해 방금 받은 쿠키를 지울 수 있다. 락을 얻은 때에는
    * 이 탭과 다른 탭의 refresh가 응답까지 끝나 있다.
    */
-  function requestInLock(endpoint: EndpointName, body?: unknown): Promise<unknown> {
-    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, body));
+  function requestInLock(endpoint: EndpointName, input: RequestInput = {}): Promise<unknown> {
+    return lock(REFRESH_LOCK_NAME, () => sendInLock(endpoint, input));
   }
 
   return {
     nonce: async () => expectModel("NonceResponse", await request("nonce")),
-    login: async (body) => expectModel("LoginResponse", await requestInLock("login", body)),
+    login: async (body) => expectModel("LoginResponse", await requestInLock("login", { body })),
     logout: async () => {
       await requestInLock("logout");
     },
     me: async () => expectModel("MeResponse", await request("me")),
-    signup: async (body) => expectModel("MeResponse", await requestInLock("signup", body)),
+    signup: async (body) => expectModel("MeResponse", await requestInLock("signup", { body })),
+    listEquipment: async (query = {}) =>
+      expectModel("EquipmentPage", await request("equipmentList", { query })),
+    getEquipment: async (id) => expectModel("Equipment", await request("equipmentGet", { id })),
+    // 쿠키를 바꾸지 않는 요청이므로 일반 요청처럼 401일 때만 갱신 락을 쓴다.
+    createEquipment: async (input) =>
+      expectModel(
+        "Equipment",
+        await request("equipmentCreate", { form: buildEquipmentForm(input) }),
+      ),
+    updateEquipment: async (id, input) =>
+      expectModel(
+        "Equipment",
+        await request("equipmentUpdate", { id, form: buildEquipmentForm(input) }),
+      ),
+    createRequest: async (body) =>
+      expectModel("RentalRequest", await request("requestCreate", { body })),
+    listRequests: async (query = {}) =>
+      expectModel("RentalRequestPage", await request("requestList", { query })),
     setSessionExpiredHandler(handler) {
       onSessionExpired = handler;
     },

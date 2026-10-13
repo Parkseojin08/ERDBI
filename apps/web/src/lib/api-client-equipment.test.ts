@@ -1,0 +1,144 @@
+import { describe, expect, test, vi } from "vitest";
+import {
+  ApiError,
+  buildEquipmentForm,
+  createApiClient,
+  createInTabLock,
+  equipmentPhotoPath,
+  type FetchLike,
+} from "./api-client.ts";
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const equipment = { id: "12", name: "노트북", hasPhoto: false };
+const requester = {
+  name: "가",
+  department: "나",
+  contact: "다",
+  address: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
+};
+const rental = {
+  id: "7",
+  equipment: { id: "12", name: "노트북" },
+  reason: "행사",
+  status: "REQUESTED",
+  requester,
+};
+
+function client(fetch: FetchLike) {
+  return createApiClient({ fetch, lock: createInTabLock() });
+}
+
+const photoTooLarge: FetchLike = async () =>
+  new Response(
+    JSON.stringify({
+      type: "urn:erbdi:problem:photo-too-large",
+      title: "t",
+      status: 413,
+      instance: "/api/equipment",
+      code: "photo-too-large",
+    }),
+    { status: 413, headers: { "Content-Type": "application/problem+json" } },
+  );
+
+const unknownStatus: FetchLike = async () =>
+  json(200, { items: [{ ...rental, status: "DONE" }], total: 1, page: 1, size: 20 });
+
+describe("장비", () => {
+  test("목록은 검색어·쪽을 쿼리로 보내고, 값이 없는 항목은 보내지 않는다", async () => {
+    const fetch = vi.fn<FetchLike>(async () =>
+      json(200, {
+        items: [{ ...equipment, available: true }],
+        total: 1,
+        page: 2,
+        size: 20,
+      }),
+    );
+
+    const page = await client(fetch).listEquipment({ q: "노트", page: 2, size: 20 });
+
+    expect(page.items[0]?.available).toBe(true);
+    const [path, init] = fetch.mock.calls[0] ?? [];
+    expect(path).toBe(`/api/equipment?q=${encodeURIComponent("노트")}&page=2&size=20`);
+    expect(init?.method).toBe("GET");
+
+    await client(fetch).listEquipment({ q: undefined });
+    expect(fetch.mock.calls[1]?.[0]).toBe("/api/equipment");
+  });
+
+  test("상세는 경로의 {id}를 식별자로 바꾼다", async () => {
+    const fetch = vi.fn<FetchLike>(async () => json(200, equipment));
+    await expect(client(fetch).getEquipment("12")).resolves.toEqual(equipment);
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/equipment/12");
+  });
+
+  test("등록은 multipart로 보내고 Content-Type을 직접 적지 않는다", async () => {
+    const fetch = vi.fn<FetchLike>(async () => json(201, equipment));
+    const photo = new File([new Uint8Array([1, 2, 3])], "a.png", { type: "image/png" });
+
+    await client(fetch).createEquipment({ name: "노트북", photo });
+
+    const [path, init] = fetch.mock.calls[0] ?? [];
+    expect(path).toBe("/api/equipment");
+    expect(init?.method).toBe("POST");
+    expect(init?.headers).toEqual({ Accept: "application/json" });
+    const form = init?.body;
+    if (!(form instanceof FormData)) throw new Error("본문이 FormData가 아니다");
+    expect(form.get("name")).toBe("노트북");
+    expect(form.get("photo")).toBeInstanceOf(File);
+  });
+
+  test("사진 없이 등록하면 photo 항목을 넣지 않는다", () => {
+    const form = buildEquipmentForm({ name: "노트북", photo: null });
+    expect([...form.keys()]).toEqual(["name"]);
+    expect([...buildEquipmentForm({ photo: null }).keys()]).toEqual([]);
+  });
+
+  test("수정은 PATCH로 보낸다", async () => {
+    const fetch = vi.fn<FetchLike>(async () => json(200, equipment));
+    await client(fetch).updateEquipment("12", { name: "새 이름" });
+    const [path, init] = fetch.mock.calls[0] ?? [];
+    expect(path).toBe("/api/equipment/12");
+    expect(init?.method).toBe("PATCH");
+  });
+
+  test("사진 주소는 /api 아래 경로다", () => {
+    expect(equipmentPhotoPath("12")).toBe("/api/equipment/12/photo");
+  });
+
+  test("사진 오류 코드를 ApiError의 code로 받는다", async () => {
+    const error = await client(photoTooLarge)
+      .createEquipment({ name: "a" })
+      .catch((cause: unknown) => cause);
+    if (!(error instanceof ApiError)) throw new Error("ApiError가 아니다");
+    expect(error.code).toBe("photo-too-large");
+  });
+});
+
+describe("신청", () => {
+  test("등록은 JSON으로 보낸다", async () => {
+    const fetch = vi.fn<FetchLike>(async () => json(201, rental));
+    const result = await client(fetch).createRequest({ equipmentId: "12", reason: "행사" });
+    expect(result.status).toBe("REQUESTED");
+    const [path, init] = fetch.mock.calls[0] ?? [];
+    expect(path).toBe("/api/requests");
+    expect(init?.body).toBe(JSON.stringify({ equipmentId: "12", reason: "행사" }));
+  });
+
+  test("목록은 상태·쪽을 쿼리로 보낸다", async () => {
+    const fetch = vi.fn<FetchLike>(async () =>
+      json(200, { items: [rental], total: 1, page: 1, size: 20 }),
+    );
+    await client(fetch).listRequests({ status: "RENTED", page: 1 });
+    expect(fetch.mock.calls[0]?.[0]).toBe("/api/requests?status=RENTED&page=1");
+  });
+
+  test("명세에 없는 상태 값이 오면 형식 오류로 본다", async () => {
+    await expect(client(unknownStatus).listRequests()).rejects.toThrow("명세");
+  });
+});

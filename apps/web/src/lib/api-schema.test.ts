@@ -38,8 +38,8 @@ function refName(ref: string | undefined): string | null {
 }
 
 /** 명세의 속성을 서술의 종류 문자열로 바꾼다. */
-function kindOf(property: SpecProperty): string {
-  if (property.enum) return "code";
+function kindOf(property: SpecProperty, isErrorCode: boolean): string {
+  if (property.enum) return isErrorCode ? "code" : `enum:${property.enum.join("|")}`;
   if (property.type === "array") return `array:${refName(property.items?.$ref)}`;
   const ref = refName(property.$ref ?? property.allOf?.[0]?.$ref);
   if (ref) return property.nullable ? `ref:${ref}|null` : `ref:${ref}`;
@@ -64,7 +64,10 @@ describe("스키마 서술", () => {
         optional: {},
       };
       for (const [field, property] of Object.entries(specSchema.properties)) {
-        expected[required.has(field) ? "required" : "optional"][field] = kindOf(property);
+        expected[required.has(field) ? "required" : "optional"][field] = kindOf(
+          property,
+          name === "ProblemResponse" && field === "code",
+        );
       }
       expect(described).toEqual(expected);
     },
