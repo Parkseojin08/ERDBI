@@ -11,7 +11,9 @@
     "start": "npm run build && node --env-file-if-exists=../../.env --env-file-if-exists=.env dist/main.js",
     "openapi": "npm run build && node dist/openapi.generate.js && biome format --write openapi.json",
     "auth:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/auth-check.ts",
-    "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts"
+    "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts",
+    "r2:cleanup": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/r2-cleanup.ts",
+    "stage4:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/stage4-check.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1147.0",
@@ -25,6 +27,7 @@
     "class-validator": "0.15.1",
     "cookie-parser": "1.4.7",
     "jose": "6.2.12",
+    "multer": "2.4.0",
     "pg": "8.23.1",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
@@ -34,6 +37,7 @@
     "@nestjs/testing": "12.1.2",
     "@types/cookie-parser": "1.4.10",
     "@types/express": "5.0.6",
+    "@types/multer": "2.3.0",
     "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "supertest": "7.3.1"

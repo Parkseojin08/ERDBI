@@ -57,7 +57,7 @@ describe("OpenAPI 명세", () => {
     return found;
   }
 
-  const security = (path: string, method: "get" | "post") =>
+  const security = (path: string, method: "get" | "post" | "patch") =>
     document.paths[path]?.[method]?.security;
 
   /** 응답 본문의 필드가 스키마의 필드와 같고, 필수 필드가 모두 있는지 본다. */
@@ -77,17 +77,24 @@ describe("OpenAPI 명세", () => {
     expect(committed, "npm run openapi -w @erbdi/api 로 다시 만든다").toEqual(document);
   });
 
-  test("경로는 백엔드 API 설계 5절·4.1의 3단계 엔드포인트뿐이다", () => {
+  test("경로는 백엔드 API 설계 5절·4.1의 3·4단계 엔드포인트뿐이다", () => {
     const operations = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     );
     expect(operations.toSorted()).toEqual([
+      "GET /api/equipment",
+      "GET /api/equipment/{id}",
+      "GET /api/equipment/{id}/photo",
       "GET /api/me",
+      "GET /api/requests",
+      "PATCH /api/equipment/{id}",
       "POST /api/auth/login",
       "POST /api/auth/logout",
       "POST /api/auth/nonce",
       "POST /api/auth/refresh",
+      "POST /api/equipment",
       "POST /api/me",
+      "POST /api/requests",
     ]);
   });
 
@@ -135,6 +142,60 @@ describe("OpenAPI 명세", () => {
     expect(security("/api/auth/nonce", "post")).toBeUndefined();
     expect(security("/api/auth/login", "post")).toBeUndefined();
     expect(security("/api/auth/logout", "post")).toBeUndefined();
+    for (const [path, method] of [
+      ["/api/equipment", "get"],
+      ["/api/equipment", "post"],
+      ["/api/equipment/{id}", "get"],
+      ["/api/equipment/{id}", "patch"],
+      ["/api/equipment/{id}/photo", "get"],
+      ["/api/requests", "get"],
+      ["/api/requests", "post"],
+    ] as const) {
+      expect(security(path, method), `${method} ${path}`).toEqual([{ erbdi_access: [] }]);
+    }
+  });
+
+  test("장비 등록·수정은 multipart, 사진 응답은 사진 형식 3가지로 적는다", () => {
+    const paths: Record<string, Record<string, Record<string, unknown>>> = JSON.parse(
+      JSON.stringify(document.paths),
+    );
+    expect(paths["/api/equipment"]?.post?.requestBody).toMatchObject({
+      content: {
+        "multipart/form-data": { schema: { $ref: "#/components/schemas/EquipmentCreateForm" } },
+      },
+    });
+    expect(paths["/api/equipment/{id}"]?.patch?.requestBody).toMatchObject({
+      content: {
+        "multipart/form-data": { schema: { $ref: "#/components/schemas/EquipmentUpdateForm" } },
+      },
+    });
+    expect(schema("EquipmentCreateForm")).toMatchObject({
+      required: ["name"],
+      properties: { name: { maxLength: 100 }, photo: { type: "string", format: "binary" } },
+    });
+    expect(schema("EquipmentUpdateForm").required).toBeUndefined();
+    expect(paths["/api/equipment/{id}/photo"]?.get?.responses).toMatchObject({
+      "200": {
+        content: {
+          "image/jpeg": { schema: { type: "string", format: "binary" } },
+          "image/png": { schema: { type: "string", format: "binary" } },
+          "image/webp": { schema: { type: "string", format: "binary" } },
+        },
+      },
+    });
+    const adminResponses = document.paths["/api/equipment"]?.post?.responses ?? {};
+    expect(Object.keys(adminResponses).toSorted()).toEqual([
+      "201",
+      "400",
+      "401",
+      "403",
+      "413",
+      "415",
+      "503",
+    ]);
+    expect(adminResponses["403"]).toMatchObject({
+      description: expect.stringContaining("admin-required"),
+    });
   });
 
   test("경로별 오류 응답은 problem+json 스키마를 가리킨다", () => {
@@ -180,6 +241,63 @@ describe("OpenAPI 명세", () => {
         .expect(201);
       expectMatchesSchema(created.body, "MeResponse");
       expectMatchesSchema(created.body.user, "UserProfile");
+    });
+
+    test("장비·신청 응답 → Equipment·EquipmentPage·RentalRequest·RentalRequestPage", async () => {
+      const wallet = createTestWallet();
+      const user = await ctx.users.create(
+        { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+        { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      );
+      if (user === null) {
+        throw new Error("시험 사용자를 만들지 못했다");
+      }
+      ctx.requests.users.set(user.id, user);
+      ctx.chain.admins.add(wallet.address);
+      const { access } = await login(ctx, wallet);
+      const cookie = cookieHeader({ erbdi_access: access });
+      const send = (method: "post" | "patch", path: string) =>
+        request(ctx.server)[method](path).set("Origin", ctx.config.webOrigin).set("Cookie", cookie);
+
+      const form = { name: "카메라" };
+      expectMatchesSchema(form, "EquipmentCreateForm");
+      expectMatchesSchema(form, "EquipmentUpdateForm");
+      const created = await send("post", "/api/equipment").field("name", form.name).expect(201);
+      expectMatchesSchema(created.body, "Equipment");
+      const id = String(created.body.id);
+      const updated = await send("patch", `/api/equipment/${id}`).field("name", "새 이름");
+      expectMatchesSchema(updated.body, "Equipment");
+      const detail = await request(ctx.server).get(`/api/equipment/${id}`).set("Cookie", cookie);
+      expectMatchesSchema(detail.body, "Equipment");
+
+      const equipmentPage = await request(ctx.server)
+        .get("/api/equipment")
+        .set("Cookie", cookie)
+        .expect(200);
+      expectMatchesSchema(equipmentPage.body, "EquipmentPage");
+      expectMatchesSchema(equipmentPage.body.items[0], "EquipmentListItem");
+      // 목록 항목은 장비 필드에 대여 가능 여부를 더한 것이다.
+      expect(Object.keys(equipmentPage.body.items[0]).toSorted()).toEqual(
+        Object.keys(schema("EquipmentListItem").properties ?? {}).toSorted(),
+      );
+
+      ctx.requests.equipment.set(id, "새 이름");
+      const body = { equipmentId: id, reason: "사유" };
+      expectMatchesSchema(body, "RentalRequestCreate");
+      const requested = await send("post", "/api/requests").send(body).expect(201);
+      expectMatchesSchema(requested.body, "RentalRequest");
+      expectMatchesSchema(requested.body.equipment, "RentalRequestEquipment");
+      expectMatchesSchema(requested.body.requester, "RentalRequestRequester");
+      expect(Object.keys(requested.body).toSorted()).toEqual(
+        Object.keys(schema("RentalRequest").properties ?? {}).toSorted(),
+      );
+
+      const requestPage = await request(ctx.server)
+        .get("/api/requests")
+        .set("Cookie", cookie)
+        .expect(200);
+      expectMatchesSchema(requestPage.body, "RentalRequestPage");
+      expectMatchesSchema(requestPage.body.items[0], "RentalRequest");
     });
 
     test("오류 응답 → ProblemResponse", async () => {

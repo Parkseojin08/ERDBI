@@ -22,9 +22,12 @@ export const PROBLEMS = {
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "already-registered": { status: 409, title: "이미 가입한 지갑이다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
+  "photo-too-large": { status: 413, title: "사진이 크기 상한을 넘는다" },
   "unsupported-media-type": { status: 415, title: "지원하지 않는 본문 형식이다" },
+  "photo-type-unsupported": { status: 415, title: "사진은 JPEG·PNG·WebP만 쓸 수 있다" },
   "internal-error": { status: 500, title: "서버 오류" },
   "chain-unavailable": { status: 503, title: "노드 또는 컨트랙트를 읽을 수 없다" },
+  "storage-unavailable": { status: 503, title: "사진 저장소를 읽거나 쓸 수 없다" },
 } as const satisfies Record<string, { status: number; title: string }>;
 
 export type ProblemCode = keyof typeof PROBLEMS;

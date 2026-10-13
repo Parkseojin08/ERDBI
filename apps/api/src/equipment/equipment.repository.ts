@@ -1,0 +1,121 @@
+// equipment 테이블의 SQL(DB 테이블 목록 3.2). 이 테이블을 쓰는 SQL은 여기에만 둔다.
+// badge는 읽기만 한다(대여 가능 여부의 DB 사본). 장비 삭제는 없다(원문에 없는 기능).
+import { Inject, Injectable } from "@nestjs/common";
+import type { Pool } from "pg";
+import { escapeLike, type PageWindow } from "../common/pagination.ts";
+import { PG_POOL } from "../infra/db/db.module.ts";
+
+export interface Equipment {
+  /** 장비 식별자(BIGINT). 온체인에 기록하는 값이라 10진수 문자열로 다룬다 */
+  readonly id: string;
+  readonly name: string;
+  /** 사진의 R2 객체 식별자. 사진이 없으면 null */
+  readonly photoId: string | null;
+}
+
+/** 목록의 한 행: 대여 가능 여부(DB 사본)를 더한다 */
+export interface EquipmentListItem extends Equipment {
+  /** 유효 배지(ISSUED·RENTED)가 없으면 true. 최종 유효 여부는 컨트랙트가 기준이다 */
+  readonly available: boolean;
+}
+
+export interface NewEquipment {
+  readonly name: string;
+  readonly photoId: string | null;
+}
+
+/** 바꿀 값만 넣는다. 넣지 않은 값은 그대로 둔다 */
+export interface EquipmentChanges {
+  readonly name?: string;
+  readonly photoId?: string;
+}
+
+export interface UpdatedEquipment {
+  readonly equipment: Equipment;
+  /** 수정 전 photo_id. 사진을 바꿨으면 이 객체를 지운다 */
+  readonly previousPhotoId: string | null;
+}
+
+export interface EquipmentSearch extends PageWindow {
+  /** 장비명 검색어. 없으면 전체 */
+  readonly q?: string;
+}
+
+const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId"`;
+
+/** 유효 배지가 없다 = 대여 가능. badge.equipment_id는 외래 키가 없는 사본 값이다 */
+const AVAILABLE = `NOT EXISTS (
+  SELECT 1 FROM badge b WHERE b.equipment_id = e.id AND b.status IN ('ISSUED', 'RENTED')
+)`;
+
+@Injectable()
+export class EquipmentRepository {
+  private readonly pool: Pool;
+
+  constructor(@Inject(PG_POOL) pool: Pool) {
+    this.pool = pool;
+  }
+
+  async create(equipment: NewEquipment): Promise<Equipment> {
+    const { rows } = await this.pool.query<Equipment>(
+      `INSERT INTO equipment AS e (name, photo_id) VALUES ($1, $2) RETURNING ${COLUMNS}`,
+      [equipment.name, equipment.photoId],
+    );
+    const created = rows[0];
+    if (created === undefined) {
+      throw new Error("equipment INSERT가 행을 돌려주지 않았다");
+    }
+    return created;
+  }
+
+  async findById(id: string): Promise<Equipment | null> {
+    const { rows } = await this.pool.query<Equipment>(
+      `SELECT ${COLUMNS} FROM equipment e WHERE e.id = $1`,
+      [id],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * 수정: 넣은 값만 바꾸고 수정 전 photo_id를 함께 돌려준다(행을 잠가 같은 문장에서 읽는다).
+   * 동시에 두 번 교체해도 각 요청이 자기가 밀어낸 photo_id를 받는다. 장비가 없으면 null.
+   */
+  async update(id: string, changes: EquipmentChanges): Promise<UpdatedEquipment | null> {
+    const { rows } = await this.pool.query<Equipment & { previousPhotoId: string | null }>(
+      `UPDATE equipment e
+       SET name = COALESCE($2, e.name), photo_id = COALESCE($3::uuid, e.photo_id)
+       FROM (SELECT id, photo_id FROM equipment WHERE id = $1 FOR UPDATE) old
+       WHERE e.id = old.id
+       RETURNING ${COLUMNS}, old.photo_id AS "previousPhotoId"`,
+      [id, changes.name ?? null, changes.photoId ?? null],
+    );
+    const row = rows[0];
+    if (row === undefined) {
+      return null;
+    }
+    const { previousPhotoId, ...equipment } = row;
+    return { equipment, previousPhotoId };
+  }
+
+  /**
+   * 장비명 검색 목록(백엔드 API 설계 5절). 검색어가 장비명에 들어 있으면 맞는다(대소문자 구분 없음).
+   * 대여 가능 여부는 DB 사본으로 계산한다. 최근 등록한 장비가 먼저다.
+   */
+  async search(search: EquipmentSearch): Promise<{ items: EquipmentListItem[]; total: number }> {
+    const pattern = search.q === undefined || search.q === "" ? null : `%${escapeLike(search.q)}%`;
+    const where = `($1::text IS NULL OR e.name ILIKE $1 ESCAPE '\\')`;
+    const [items, count] = await Promise.all([
+      this.pool.query<EquipmentListItem>(
+        `SELECT ${COLUMNS}, ${AVAILABLE} AS available
+         FROM equipment e WHERE ${where}
+         ORDER BY e.id DESC LIMIT $2 OFFSET $3`,
+        [pattern, search.limit, search.offset],
+      ),
+      this.pool.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM equipment e WHERE ${where}`,
+        [pattern],
+      ),
+    ]);
+    return { items: items.rows, total: count.rows[0]?.total ?? 0 };
+  }
+}

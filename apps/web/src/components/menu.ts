@@ -6,15 +6,18 @@ import type { MeResponse } from "../lib/api-schema.ts";
 export interface MenuItem {
   label: string;
   /** 이동할 경로. 화면이 아직 없으면(뒤 단계에서 만든다) null이다. */
-  to: "/" | null;
+  to: "/" | "/requests" | "/equipment/new" | null;
 }
 
 /** 가입한 사용자 모두에게 보이는 메뉴. */
-const commonItems: MenuItem[] = [{ label: "내 정보", to: "/" }];
+const commonItems: MenuItem[] = [
+  { label: "장비 목록", to: "/" },
+  { label: "신청 목록", to: "/requests" },
+];
 
-/** 관리자에게만 보이는 메뉴. 화면은 4단계(장비 등록)·6단계(통계)에서 만든다. */
+/** 관리자에게만 보이는 메뉴. 통계 화면은 6단계에서 만든다. */
 const adminItems: MenuItem[] = [
-  { label: "장비 등록", to: null },
+  { label: "장비 등록", to: "/equipment/new" },
   { label: "통계", to: null },
 ];
 

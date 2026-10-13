@@ -22,7 +22,10 @@ export const apiErrorMessages: Record<ErrorCode, string> = {
   "not-found": "대상을 찾을 수 없습니다.",
   "already-registered": "이미 가입한 지갑입니다.",
   "payload-too-large": "보낸 내용이 너무 큽니다.",
+  "photo-too-large": "사진 파일이 너무 큽니다. 더 작은 파일을 고르세요.",
   "unsupported-media-type": "지원하지 않는 형식의 요청입니다.",
+  "photo-type-unsupported": "사진은 JPEG, PNG, WebP 파일만 올릴 수 있습니다.",
+  "storage-unavailable": "사진 저장소에 연결할 수 없습니다. 잠시 뒤 다시 시도하세요.",
   "internal-error": "서버에서 오류가 났습니다. 잠시 뒤 다시 시도하세요.",
   "chain-unavailable":
     "노드 또는 컨트랙트를 읽을 수 없습니다. 로컬 노드가 켜져 있고 컨트랙트가 배포됐는지 확인하세요.",

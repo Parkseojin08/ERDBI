@@ -19,16 +19,20 @@ export const errorCodes = [
   "not-found",
   "already-registered",
   "payload-too-large",
+  "photo-too-large",
   "unsupported-media-type",
+  "photo-type-unsupported",
   "internal-error",
   "chain-unavailable",
+  "storage-unavailable",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
 
 /**
  * 스키마 서술. 필드 값은 종류를 뜻한다.
- * string·number·boolean, code(오류 코드), ref:<이름>(다른 스키마), ref:<이름>|null, array:<이름>.
+ * string·number·boolean, code(오류 코드), enum:<값>|<값>(문자열 열거), ref:<이름>(다른 스키마),
+ * ref:<이름>|null, array:<이름>. multipart 양식의 사진 파일은 string(binary)으로 적는다.
  */
 export const schemas = {
   ProblemFieldErrorResponse: {
@@ -74,9 +78,69 @@ export const schemas = {
     required: { address: "string", registered: "boolean" },
     optional: {},
   },
+  EquipmentListItem: {
+    required: { id: "string", name: "string", hasPhoto: "boolean", available: "boolean" },
+    optional: {},
+  },
+  EquipmentPage: {
+    required: {
+      items: "array:EquipmentListItem",
+      total: "number",
+      page: "number",
+      size: "number",
+    },
+    optional: {},
+  },
+  EquipmentCreateForm: {
+    required: { name: "string" },
+    optional: { photo: "string" },
+  },
+  Equipment: {
+    required: { id: "string", name: "string", hasPhoto: "boolean" },
+    optional: {},
+  },
+  EquipmentUpdateForm: {
+    required: {},
+    optional: { name: "string", photo: "string" },
+  },
+  RentalRequestCreate: {
+    required: { equipmentId: "string", reason: "string" },
+    optional: {},
+  },
+  RentalRequestEquipment: {
+    required: { id: "string", name: "string" },
+    optional: {},
+  },
+  RentalRequestRequester: {
+    required: { name: "string", department: "string", contact: "string", address: "string" },
+    optional: {},
+  },
+  RentalRequest: {
+    required: {
+      id: "string",
+      equipment: "ref:RentalRequestEquipment",
+      reason: "string",
+      status: "enum:REQUESTED|ISSUED|RENTED|RETURNED",
+      requester: "ref:RentalRequestRequester",
+    },
+    optional: {},
+  },
+  RentalRequestPage: {
+    required: {
+      items: "array:RentalRequest",
+      total: "number",
+      page: "number",
+      size: "number",
+    },
+    optional: {},
+  },
 } as const;
 
 export type SchemaName = keyof typeof schemas;
+
+type SplitUnion<S extends string> = S extends `${infer Head}|${infer Tail}`
+  ? Head | SplitUnion<Tail>
+  : S;
 
 type Resolve<K> = K extends "string"
   ? string
@@ -86,13 +150,15 @@ type Resolve<K> = K extends "string"
       ? boolean
       : K extends "code"
         ? ErrorCode
-        : K extends `array:${infer N extends SchemaName}`
-          ? Model<N>[]
-          : K extends `ref:${infer N extends SchemaName}|null`
-            ? Model<N> | null
-            : K extends `ref:${infer N extends SchemaName}`
-              ? Model<N>
-              : never;
+        : K extends `enum:${infer V}`
+          ? SplitUnion<V>
+          : K extends `array:${infer N extends SchemaName}`
+            ? Model<N>[]
+            : K extends `ref:${infer N extends SchemaName}|null`
+              ? Model<N> | null
+              : K extends `ref:${infer N extends SchemaName}`
+                ? Model<N>
+                : never;
 
 type Fields<F> = { -readonly [K in keyof F]: Resolve<F[K]> };
 
@@ -108,6 +174,24 @@ export type SignupRequest = Model<"SignupRequest">;
 export type NonceResponse = Model<"NonceResponse">;
 export type LoginRequest = Model<"LoginRequest">;
 export type LoginResponse = Model<"LoginResponse">;
+export type Equipment = Model<"Equipment">;
+export type EquipmentListItem = Model<"EquipmentListItem">;
+export type EquipmentPage = Model<"EquipmentPage">;
+export type RentalRequestCreate = Model<"RentalRequestCreate">;
+export type RentalRequest = Model<"RentalRequest">;
+export type RentalRequestPage = Model<"RentalRequestPage">;
+export type RequestStatus = RentalRequest["status"];
+
+/** 신청 상태 값(명세의 RentalRequest.status). 목록의 상태별 거름에도 쓴다. */
+export const requestStatuses = [
+  "REQUESTED",
+  "ISSUED",
+  "RENTED",
+  "RETURNED",
+] as const satisfies readonly RequestStatus[];
+
+/** 장비명 최대 글자 수(명세의 EquipmentCreateForm maxLength). */
+export const equipmentNameMaxLength = 100;
 
 /** 가입 입력의 최대 글자 수(명세의 SignupRequest maxLength). */
 export const signupMaxLength = { name: 50, department: 100, contact: 100 } as const;
@@ -153,10 +237,61 @@ export const endpoints = {
     request: "SignupRequest",
     response: "MeResponse",
   },
+  // 경로의 {id}는 장비 식별자로 바꾼다. 장비 등록·수정은 multipart/form-data라 request가 null이고,
+  // 사진은 이미지 바이트라 response가 null이다.
+  equipmentList: {
+    method: "GET",
+    path: "/api/equipment",
+    status: 200,
+    request: null,
+    response: "EquipmentPage",
+  },
+  equipmentCreate: {
+    method: "POST",
+    path: "/api/equipment",
+    status: 201,
+    request: null,
+    response: "Equipment",
+  },
+  equipmentGet: {
+    method: "GET",
+    path: "/api/equipment/{id}",
+    status: 200,
+    request: null,
+    response: "Equipment",
+  },
+  equipmentUpdate: {
+    method: "PATCH",
+    path: "/api/equipment/{id}",
+    status: 200,
+    request: null,
+    response: "Equipment",
+  },
+  equipmentPhoto: {
+    method: "GET",
+    path: "/api/equipment/{id}/photo",
+    status: 200,
+    request: null,
+    response: null,
+  },
+  requestCreate: {
+    method: "POST",
+    path: "/api/requests",
+    status: 201,
+    request: "RentalRequestCreate",
+    response: "RentalRequest",
+  },
+  requestList: {
+    method: "GET",
+    path: "/api/requests",
+    status: 200,
+    request: null,
+    response: "RentalRequestPage",
+  },
 } as const satisfies Record<
   string,
   {
-    method: "GET" | "POST";
+    method: "GET" | "POST" | "PATCH";
     path: `/api/${string}`;
     status: number;
     request: SchemaName | null;
@@ -177,6 +312,9 @@ function isSchemaName(value: string): value is SchemaName {
 function matchesKind(kind: string, value: unknown): boolean {
   if (kind === "string" || kind === "number" || kind === "boolean") return typeof value === kind;
   if (kind === "code") return isErrorCode(value);
+  if (kind.startsWith("enum:")) {
+    return typeof value === "string" && kind.slice("enum:".length).split("|").includes(value);
+  }
   const [prefix, rest = ""] = kind.split(":");
   const nullable = rest.endsWith("|null");
   const name = nullable ? rest.slice(0, -"|null".length) : rest;

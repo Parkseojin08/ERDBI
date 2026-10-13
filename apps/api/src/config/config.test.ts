@@ -6,11 +6,15 @@ const REQUIRED = {
   DATABASE_URL: "postgres://user:pw@127.0.0.1:5432/erbdi",
   JWT_ACCESS_SECRET: "a".repeat(32),
   JWT_REFRESH_SECRET: "b".repeat(32),
+  R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
+  R2_ACCESS_KEY_ID: "access-key-id",
+  R2_SECRET_ACCESS_KEY: "secret-access-key",
+  R2_BUCKET: "erbdi",
 };
 
 describe("loadConfig", () => {
   test("비밀값 외에는 구현 계획 4.1의 기본값을 쓴다", () => {
-    expect(loadConfig({ ...REQUIRED, NONCE_TTL: "" })).toEqual({
+    expect(loadConfig({ ...REQUIRED, NONCE_TTL: "", PHOTO_MAX_BYTES: "" })).toEqual({
       rpcHttpUrl: "http://127.0.0.1:8545",
       chainId: 31337,
       contractAddress: REQUIRED.CONTRACT_ADDRESS,
@@ -22,6 +26,13 @@ describe("loadConfig", () => {
       accessTokenTtlMs: 15 * 60_000,
       refreshTokenTtlMs: 7 * 86_400_000,
       nonceTtlMs: 5 * 60_000,
+      r2: {
+        accountId: REQUIRED.R2_ACCOUNT_ID,
+        accessKeyId: REQUIRED.R2_ACCESS_KEY_ID,
+        secretAccessKey: REQUIRED.R2_SECRET_ACCESS_KEY,
+        bucket: REQUIRED.R2_BUCKET,
+      },
+      photoMaxBytes: 5 * 1024 * 1024,
     });
   });
 
@@ -32,7 +43,9 @@ describe("loadConfig", () => {
       WEB_ORIGIN: "http://127.0.0.1:5173",
       ACCESS_TOKEN_TTL: "30s",
       NONCE_TTL: "2m",
+      PHOTO_MAX_BYTES: "1048576",
     });
+    expect(config.photoMaxBytes).toBe(1_048_576);
     expect(config.apiPort).toBe(3100);
     expect(config.webOrigin).toBe("http://127.0.0.1:5173");
     expect(config.accessTokenTtlMs).toBe(30_000);
@@ -52,6 +65,13 @@ describe("loadConfig", () => {
     ["웹 주소에 경로가 있음", { WEB_ORIGIN: "http://localhost:5173/" }],
     ["웹 주소가 URL이 아님", { WEB_ORIGIN: "localhost" }],
     ["기간 형식 오류", { ACCESS_TOKEN_TTL: "15" }],
+    ["R2 계정 ID 없음", { R2_ACCOUNT_ID: "" }],
+    ["R2 계정 ID가 URL", { R2_ACCOUNT_ID: "https://example.r2.cloudflarestorage.com" }],
+    ["R2 접근 키 없음", { R2_ACCESS_KEY_ID: undefined }],
+    ["R2 비밀 키 없음", { R2_SECRET_ACCESS_KEY: " " }],
+    ["R2 버킷 없음", { R2_BUCKET: "" }],
+    ["사진 크기 상한이 0", { PHOTO_MAX_BYTES: "0" }],
+    ["사진 크기 상한이 숫자가 아님", { PHOTO_MAX_BYTES: "5MB" }],
   ])("%s: ConfigError", (_name, override) => {
     expect(() => loadConfig({ ...REQUIRED, ...override })).toThrow(ConfigError);
   });

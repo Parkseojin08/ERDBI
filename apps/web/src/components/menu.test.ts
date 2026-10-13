@@ -37,12 +37,12 @@ test("로그인 전과 가입 전에는 메뉴가 없다", () => {
 });
 
 test("대여자에게는 관리자 메뉴가 보이지 않는다", () => {
-  expect(labels(me({ isAdmin: false }))).toEqual({ common: ["내 정보"], admin: [] });
+  expect(labels(me({ isAdmin: false }))).toEqual({ common: ["장비 목록", "신청 목록"], admin: [] });
 });
 
 test("관리자에게는 관리자 메뉴가 보인다", () => {
   expect(labels(me({ isAdmin: true }))).toEqual({
-    common: ["내 정보"],
+    common: ["장비 목록", "신청 목록"],
     admin: ["장비 등록", "통계"],
   });
 });

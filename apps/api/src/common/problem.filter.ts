@@ -6,6 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
+import { PhotoStorageError } from "../infra/r2/photo.key.ts";
 import {
   buildProblem,
   PROBLEM_CONTENT_TYPE,
@@ -41,6 +42,11 @@ export class ProblemFilter implements ExceptionFilter {
       if (code !== "internal-error") {
         return buildProblem(code, instance);
       }
+    }
+    if (exception instanceof PhotoStorageError) {
+      // R2 요청 실패. 원인은 응답에 넣지 않고 로그에만 남긴다.
+      this.logger.error(exception.message);
+      return buildProblem("storage-unavailable", instance);
     }
     // 내부 오류의 내용은 응답에 넣지 않고 로그에만 남긴다.
     this.logger.error(

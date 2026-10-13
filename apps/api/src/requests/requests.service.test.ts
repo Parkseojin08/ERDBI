@@ -1,0 +1,155 @@
+import "reflect-metadata";
+import { Test } from "@nestjs/testing";
+import { beforeEach, describe, expect, test } from "vitest";
+import { ChainService } from "../infra/chain/chain.service.ts";
+import { FakeChainService, InMemoryRequestsRepository } from "../testing/fakes.ts";
+import type { User } from "../users/users.repository.ts";
+import { type BadgeStatusCode, RequestsRepository } from "./requests.repository.ts";
+import { RequestsService } from "./requests.service.ts";
+
+function user(id: string, addressDigit: string): User {
+  return {
+    id,
+    name: `사용자 ${id}`,
+    department: "부서",
+    contact: "연락처",
+    walletAddress: `0x${addressDigit.repeat(40)}`,
+  };
+}
+
+const ADMIN = user("admin", "a");
+const ALICE = user("alice", "b");
+const BOB = user("bob", "c");
+const PAGE = { page: 1, size: 10 };
+
+describe("RequestsService", () => {
+  let repository: InMemoryRequestsRepository;
+  let chain: FakeChainService;
+  let service: RequestsService;
+
+  beforeEach(async () => {
+    repository = new InMemoryRequestsRepository();
+    repository.equipment.set("1", "노트북").set("2", "카메라");
+    for (const requester of [ADMIN, ALICE, BOB]) {
+      repository.users.set(requester.id, requester);
+    }
+    chain = new FakeChainService();
+    chain.admins.add(ADMIN.walletAddress);
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        RequestsService,
+        { provide: RequestsRepository, useValue: repository },
+        { provide: ChainService, useValue: chain },
+      ],
+    }).compile();
+    service = moduleRef.get(RequestsService);
+  });
+
+  describe("신청", () => {
+    test("등록한 직후에는 배지가 없다(상태 = 신청)", async () => {
+      const created = await service.create(ALICE, { equipmentId: "1", reason: "촬영" });
+
+      expect(created).toEqual({
+        id: "1",
+        equipmentId: "1",
+        equipmentName: "노트북",
+        reason: "촬영",
+        requester: {
+          id: "alice",
+          name: "사용자 alice",
+          department: "부서",
+          contact: "연락처",
+          walletAddress: ALICE.walletAddress,
+        },
+        badgeStatus: null,
+      });
+    });
+
+    test("없는 장비는 null이고 신청을 만들지 않는다", async () => {
+      expect(await service.create(ALICE, { equipmentId: "999", reason: "촬영" })).toBeNull();
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
+    });
+
+    test("같은 장비를 여러 번 신청할 수 있다", async () => {
+      await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
+      await service.create(ALICE, { equipmentId: "1", reason: "두 번째" });
+      await service.create(BOB, { equipmentId: "1", reason: "세 번째" });
+
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(3);
+    });
+  });
+
+  describe("목록", () => {
+    beforeEach(async () => {
+      await service.create(ALICE, { equipmentId: "1", reason: "a1" }); // 1
+      await service.create(BOB, { equipmentId: "1", reason: "b1" }); // 2
+      await service.create(ALICE, { equipmentId: "2", reason: "a2" }); // 3
+      await service.create(BOB, { equipmentId: "2", reason: "b2" }); // 4
+      repository.badges.set("1", "RENTED").set("2", "ISSUED").set("4", "RETURNED");
+    });
+
+    test("대여자는 본인 신청만 본다", async () => {
+      const page = await service.search(ALICE, {}, PAGE);
+
+      expect(page).toMatchObject({ total: 2, page: 1, size: 10 });
+      expect(page.items.map((item) => item.reason)).toEqual(["a2", "a1"]);
+      expect(page.items.every((item) => item.requester.id === "alice")).toBe(true);
+    });
+
+    test("관리자는 전체를 본다", async () => {
+      const page = await service.search(ADMIN, {}, PAGE);
+      expect(page.items.map((item) => item.reason)).toEqual(["b2", "a2", "b1", "a1"]);
+    });
+
+    test("상태는 배지 사본으로 계산한다", async () => {
+      const page = await service.search(ADMIN, {}, PAGE);
+      expect(page.items.map((item) => [item.id, item.badgeStatus])).toEqual([
+        ["4", "RETURNED"],
+        ["3", null],
+        ["2", "ISSUED"],
+        ["1", "RENTED"],
+      ]);
+    });
+
+    test("배지 상태로 거른다. null은 배지 없음(신청)", async () => {
+      const cases: [BadgeStatusCode | null, string][] = [
+        [null, "3"],
+        ["ISSUED", "2"],
+        ["RENTED", "1"],
+        ["RETURNED", "4"],
+      ];
+      for (const [badgeStatus, id] of cases) {
+        const page = await service.search(ADMIN, { badgeStatus }, PAGE);
+        expect(page.items.map((item) => item.id)).toEqual([id]);
+        expect(page.total).toBe(1);
+      }
+    });
+
+    test("대여자의 거름도 본인 신청 안에서만 한다", async () => {
+      expect((await service.search(ALICE, { badgeStatus: "ISSUED" }, PAGE)).items).toEqual([]);
+      expect((await service.search(BOB, { badgeStatus: "ISSUED" }, PAGE)).total).toBe(1);
+    });
+
+    test("관리자 여부는 요청마다 컨트랙트로 확인하고 해제가 바로 반영된다", async () => {
+      const calls = chain.calls;
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(4);
+
+      chain.admins.delete(ADMIN.walletAddress);
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
+      expect(chain.calls).toBe(calls + 2);
+    });
+
+    test("노드를 읽지 못하면 chain-unavailable이고 목록을 돌려주지 않는다", async () => {
+      chain.unavailable = true;
+      await expect(service.search(ADMIN, {}, PAGE)).rejects.toMatchObject({
+        code: "chain-unavailable",
+      });
+    });
+
+    test("페이지 번호와 크기로 나눈다", async () => {
+      const page = await service.search(ADMIN, {}, { page: 2, size: 3 });
+      expect(page).toMatchObject({ total: 4, page: 2, size: 3 });
+      expect(page.items.map((item) => item.id)).toEqual(["1"]);
+    });
+  });
+});

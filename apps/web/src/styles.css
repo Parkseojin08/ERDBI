@@ -82,7 +82,7 @@ body {
 }
 
 .app-main {
-  max-width: 640px;
+  max-width: 760px;
   margin: 24px auto;
   padding: 0 16px;
 }
@@ -196,4 +196,171 @@ dl.info dt {
 
 dl.info dd {
   margin: 0;
+}
+
+textarea,
+select {
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.title-row,
+.actions,
+.search-row,
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.title-row {
+  justify-content: space-between;
+}
+
+.title-row h1 {
+  margin: 0;
+}
+
+.search-row input {
+  flex: 1;
+  min-width: 10em;
+}
+
+.pager {
+  justify-content: center;
+}
+
+.button-link {
+  display: inline-block;
+  padding: 10px 16px;
+  color: #ffffff;
+  text-decoration: none;
+  background: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+}
+
+.button-link.secondary {
+  color: var(--primary);
+  background: var(--card);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.row-top {
+  align-items: flex-start;
+}
+
+.row-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.row-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.row-title {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.reason,
+.requester {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.requester {
+  font-size: 0.9rem;
+}
+
+.tag {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.tag-ok {
+  color: #1b6b33;
+  border-color: #1b6b33;
+}
+
+.tag-no {
+  color: var(--muted);
+}
+
+.photo {
+  object-fit: cover;
+  background: #e8ecf1;
+  border-radius: 6px;
+}
+
+.photo-small {
+  width: 64px;
+  height: 64px;
+  flex: none;
+}
+
+.photo-large {
+  width: 100%;
+  max-width: 420px;
+  max-height: 420px;
+  object-fit: contain;
+}
+
+.photo-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.photo-large.photo-empty {
+  height: 120px;
+}
+
+.inline-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint,
+.label-text {
+  font-weight: 400;
 }
