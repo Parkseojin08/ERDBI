@@ -17,6 +17,7 @@ export type RequestSubmitResult =
   | { kind: "ok"; request: RentalRequest }
   | { kind: "invalid"; reason: string }
   | { kind: "not-found" }
+  | { kind: "unavailable"; message: string }
   | { kind: "failed"; message: string };
 
 export async function submitRequest(
@@ -34,6 +35,9 @@ export async function submitRequest(
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.code === "not-found") return { kind: "not-found" };
+      if (error.code === "equipment-unavailable") {
+        return { kind: "unavailable", message: describeError(error) };
+      }
       if (error.code === "validation-failed") {
         const item = error.problem.errors?.find((entry) => entry.field === "reason");
         if (item) return { kind: "invalid", reason: item.message };

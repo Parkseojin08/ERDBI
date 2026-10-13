@@ -2,11 +2,12 @@
 // 실제 PostgreSQL·Hardhat 노드·R2에 붙은 API로 장비·신청 완료 조건을 확인한다.
 // - 관리자만 장비 등록·수정, 대여자 요청 거부 / 사진 R2 저장·조회, 교체 후 이전 객체 삭제, 사진 없는 장비
 // - 허용 외 형식·크기 상한 초과 거부 / 장비명 검색·대여 가능 여부 / 신청 상태 = 신청, 대여자는 본인 신청만
-// - 필수 항목의 빈 값·공백 거부 / 관리자 검사 응답 시간
+// - 필수 항목의 빈 값·공백 거부 / 대여 불가 장비 신청 거부 / 관리자 검사 응답 시간
 // - 0번 계정으로 관리자 해제 직후 관리자 기능 거부(노드에 해제 트랜잭션을 보내고, 확인 뒤 다시 등록한다.
 //   개발자 실행 예외. Hardhat 0번 계정 키는 공개된 키라 로컬에서만 쓴다)
 // 전제: npm run db:migrate, npm run node, npm run contract:deploy, npm run api
 // users에 Hardhat 1·3·4번 계정 행이 있으면 멈춘다. 만든 장비·신청·사용자·R2 객체는 끝에 지운다.
+import { randomBytes } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { DeleteObjectCommand, HeadObjectCommand, S3ServiceException } from "@aws-sdk/client-s3";
 import { erbdiBadgeAbi } from "@erbdi/contracts";
@@ -201,6 +202,7 @@ function stats(values: readonly number[]): string {
 }
 
 const createdEquipment: string[] = [];
+const badgeIds: string[] = [];
 const photoIds = new Set<string>();
 let revoked = false;
 
@@ -408,6 +410,42 @@ try {
     `total ${String(prop(adminList, "total"))}`,
   );
 
+  // 8-2. 대여 불가 장비 신청 거부(badge 사본에 유효 배지를 시험 데이터로 넣는다. 끝에 지운다)
+  const badgeId = BigInt(`0x${randomBytes(12).toString("hex")}`).toString();
+  badgeIds.push(badgeId);
+  await pool.query(
+    `INSERT INTO badge (id, request_id, equipment_id, borrower_address, status)
+     VALUES ($1, 900000000000000001, $2, $3, 'ISSUED')`,
+    [badgeId, equipmentId, renter.address],
+  );
+  const countRequests = async (): Promise<number | undefined> =>
+    (
+      await pool.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM request WHERE equipment_id = $1",
+        [equipmentId],
+      )
+    ).rows[0]?.n;
+  const requestsBefore = await countRequests();
+  const blocked = await send(renterApi, "POST", "/api/requests", {
+    equipmentId,
+    reason: "대여 중 신청",
+  });
+  check(
+    "대여 불가 장비(ISSUED 배지 사본) 신청은 equipment-unavailable(409), 신청이 늘지 않음",
+    isProblem(blocked, 409, "equipment-unavailable") && requestsBefore === (await countRequests()),
+    summary(blocked),
+  );
+  const listedBlocked = items(
+    await send(renterApi, "GET", `/api/equipment?q=${encodeURIComponent(marker)}`),
+  ).find((item) => item.id === equipmentId);
+  check("같은 장비의 목록 표시는 available false", listedBlocked?.available === false);
+  await pool.query("UPDATE badge SET status = 'RETURNED' WHERE id = $1", [badgeId]);
+  const reopened = await send(renterApi, "POST", "/api/requests", {
+    equipmentId,
+    reason: "반납 뒤 신청",
+  });
+  check("배지가 RETURNED가 되면 다시 신청 201", reopened.status === 201, summary(reopened));
+
   // 9. 관리자 검사 응답 시간: 관리자 경로(요청마다 isAdmin) vs 가입 경로
   const adminTimes: number[] = [];
   const registeredTimes: number[] = [];
@@ -476,6 +514,7 @@ try {
   for (const row of rows) {
     if (row.photoId !== null) photoIds.add(row.photoId);
   }
+  await pool.query("DELETE FROM badge WHERE id = ANY($1::numeric[])", [badgeIds]);
   await pool.query("DELETE FROM request WHERE equipment_id = ANY($1::bigint[])", [
     createdEquipment,
   ]);

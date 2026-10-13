@@ -46,10 +46,10 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 (대상 장비 + 사유)",
     description:
-      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 장비가 없으면 not-found다.",
+      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 장비가 없으면 not-found, 대여 불가 장비(유효 배지가 있음, DB 사본 기준)면 equipment-unavailable(409)이다. 최종 판단은 발급 때 컨트랙트가 한다.",
   })
   @ApiCreatedResponse({ type: RentalRequestResponse })
-  @ApiProblems("validation-failed", "origin-not-allowed", "not-found")
+  @ApiProblems("validation-failed", "origin-not-allowed", "not-found", "equipment-unavailable")
   async create(
     @CurrentUser() user: User,
     @Body() body: RentalRequestCreate,

@@ -4,6 +4,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Pool } from "pg";
 import { escapeLike, type PageWindow } from "../common/pagination.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
+import { availableSql } from "./availability.ts";
 
 export interface Equipment {
   /** 장비 식별자(BIGINT). 온체인에 기록하는 값이라 10진수 문자열로 다룬다 */
@@ -43,10 +44,8 @@ export interface EquipmentSearch extends PageWindow {
 
 const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId"`;
 
-/** 유효 배지가 없다 = 대여 가능. badge.equipment_id는 외래 키가 없는 사본 값이다 */
-const AVAILABLE = `NOT EXISTS (
-  SELECT 1 FROM badge b WHERE b.equipment_id = e.id AND b.status IN ('ISSUED', 'RENTED')
-)`;
+/** 유효 배지가 없다 = 대여 가능(신청 사전 검사와 같은 판정, availability.ts) */
+const AVAILABLE = availableSql("e.id");
 
 @Injectable()
 export class EquipmentRepository {

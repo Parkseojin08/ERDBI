@@ -104,13 +104,19 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                       {item.available ? "대여 가능" : "대여 불가"}
                     </span>
                   </div>
-                  <Link
-                    to="/equipment/$id/request"
-                    params={{ id: item.id }}
-                    className="button-link secondary"
-                  >
-                    신청
-                  </Link>
+                  {item.available ? (
+                    <Link
+                      to="/equipment/$id/request"
+                      params={{ id: item.id }}
+                      className="button-link secondary"
+                    >
+                      신청
+                    </Link>
+                  ) : (
+                    <button type="button" className="secondary" disabled>
+                      대여 불가
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

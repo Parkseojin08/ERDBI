@@ -44,6 +44,8 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
         setDone(true);
       } else if (result.kind === "invalid") {
         setReasonError(result.reason);
+      } else if (result.kind === "unavailable") {
+        setMessage(result.message);
       } else if (result.kind === "not-found") {
         setMessage("대상 장비를 찾을 수 없습니다. 장비 목록에서 다시 고르세요.");
       } else {
