@@ -1,4 +1,5 @@
-// /api 호출. 오류는 RFC 9457 problem details로 받는다.
+// /api 호출. 오류는 RFC 9457 problem details로 받고, 로그인이 풀렸으면(code가 unauthenticated)
+// Web Locks로 갱신을 하나씩 처리한다(웹 앱 설계 6절, 명세의 '토큰 갱신').
 // 토큰은 HttpOnly 쿠키라 여기서 읽지 않는다. 브라우저가 같은 출처 요청에 쿠키를 싣는다.
 
 import {
@@ -15,6 +16,9 @@ import {
   type SchemaName,
   type SignupRequest,
 } from "./api-schema.ts";
+
+/** 브라우저 안 모든 탭이 함께 쓰는 갱신 락 이름. */
+export const REFRESH_LOCK_NAME = "erbdi-auth-refresh";
 
 /** API가 problem details로 돌려준 오류. */
 export class ApiError extends Error {
@@ -40,11 +44,18 @@ export class ApiUnreachableError extends Error {
   override readonly name = "ApiUnreachableError";
 }
 
+/** 락 하나를 얻어 task를 실행한다. navigator.locks.request와 같은 모양이다. */
+export type LockRunner = <T>(name: string, task: () => Promise<T>) => Promise<T>;
+
 /** fetch 중 이 클라이언트가 쓰는 부분. */
 export type FetchLike = (path: string, init: RequestInit) => Promise<Response>;
 
 export interface ApiClientOptions {
   fetch?: FetchLike;
+  /** 없으면 navigator.locks를 쓰고, 그것도 없으면 이 탭 안에서만 순서를 지킨다. */
+  lock?: LockRunner;
+  /** 갱신까지 실패해 로그인이 풀렸을 때 불린다. 로그인 화면으로 보내는 데 쓴다. */
+  onSessionExpired?: () => void;
 }
 
 export interface ApiClient {
@@ -58,13 +69,38 @@ export interface ApiClient {
   me(): Promise<MeResponse>;
   /** POST /api/me */
   signup(body: SignupRequest): Promise<MeResponse>;
+  /** 로그인이 풀렸을 때 부를 함수를 정한다(화면 쪽에서 나중에 연결한다). */
+  setSessionExpiredHandler(handler: (() => void) | undefined): void;
 }
 
 type Outcome = { ok: true; data: unknown } | { ok: false; problem: Problem };
 
+/** 한 탭 안에서 task를 차례로 실행한다. Web Locks가 없는 환경의 대체 수단이다. */
+export function createInTabLock(): LockRunner {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (_name, task) => {
+    const run = tail.then(() => task());
+    tail = run.catch(() => undefined);
+    return run;
+  };
+}
+
+function defaultLock(): LockRunner {
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    const locks = navigator.locks;
+    return (name, task) => locks.request(name, task);
+  }
+  return createInTabLock();
+}
+
 function unwrap(outcome: Outcome): unknown {
   if (outcome.ok) return outcome.data;
   throw new ApiError(outcome.problem);
+}
+
+// 상태 코드가 아니라 code로 판단한다. 로그인 실패(nonce-invalid 등)도 401이지만 갱신 대상이 아니다.
+function needsRefresh(outcome: Outcome): boolean {
+  return !outcome.ok && outcome.problem.code === "unauthenticated";
 }
 
 function expectModel<N extends SchemaName>(name: N, value: unknown): Model<N> {
@@ -74,6 +110,8 @@ function expectModel<N extends SchemaName>(name: N, value: unknown): Model<N> {
 
 export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const doFetch: FetchLike = options.fetch ?? ((path, init) => globalThis.fetch(path, init));
+  const lock = options.lock ?? defaultLock();
+  let onSessionExpired = options.onSessionExpired;
 
   async function send(endpoint: EndpointName, body: unknown): Promise<Outcome> {
     const { method, path } = endpoints[endpoint];
@@ -104,7 +142,24 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   }
 
   async function request(endpoint: EndpointName, body?: unknown): Promise<unknown> {
-    return unwrap(await send(endpoint, body));
+    const first = await send(endpoint, body);
+    if (!needsRefresh(first)) return unwrap(first);
+
+    return lock(REFRESH_LOCK_NAME, async () => {
+      // 락을 기다리는 동안 다른 요청·다른 탭이 이미 갱신했을 수 있으므로 원 요청을 먼저 다시 보낸다.
+      const second = await send(endpoint, body);
+      if (!needsRefresh(second)) return unwrap(second);
+
+      const refreshed = await send("refresh", undefined);
+      if (!refreshed.ok) {
+        if (refreshed.problem.code === "refresh-token-invalid") onSessionExpired?.();
+        throw new ApiError(refreshed.problem);
+      }
+
+      const third = await send(endpoint, body);
+      if (needsRefresh(third)) onSessionExpired?.();
+      return unwrap(third);
+    });
   }
 
   return {
@@ -115,6 +170,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     me: async () => expectModel("MeResponse", await request("me")),
     signup: async (body) => expectModel("MeResponse", await request("signup", body)),
+    setSessionExpiredHandler(handler) {
+      onSessionExpired = handler;
+    },
   };
 }
 
