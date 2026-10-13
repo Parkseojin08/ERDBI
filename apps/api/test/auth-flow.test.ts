@@ -1,0 +1,251 @@
+// 3단계 완료 조건(API 담당)을 실제 PostgreSQL·Hardhat 노드에 붙은 앱으로 확인한다.
+// 앱을 실제 HTTP 포트에 띄우고 fetch로 부른다. Hardhat 기본 계정으로 로그인 메시지에 서명한다
+// (메시지 서명은 트랜잭션이 아니다). 전제: npm run db:migrate, npm run node, npm run contract:deploy
+import "reflect-metadata";
+import type { AddressInfo } from "node:net";
+import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { Pool } from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { createAppModule } from "../src/app.module.ts";
+import { configureApp } from "../src/app.setup.ts";
+import { hashRefreshToken } from "../src/auth/token.service.ts";
+import type { AppConfig } from "../src/config/config.ts";
+import { ApiClient } from "./api-client.ts";
+import { deleteUsers, hardhatAccount, loadTestConfig } from "./support.ts";
+
+const SIGNUP = { name: "시험 사용자", department: "시험 부서", contact: "010-0000-0000" };
+
+describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () => {
+  const config: AppConfig = loadTestConfig();
+  const admin = hardhatAccount(1);
+  const renter = hardhatAccount(3);
+  const wallets = [admin, renter];
+
+  let app: NestExpressApplication;
+  let baseUrl: string;
+  let pool: Pool;
+
+  const client = () => new ApiClient(baseUrl, config);
+
+  async function storedRefresh(address: string) {
+    const { rows } = await pool.query<{ hash: string | null; expires: Date | null }>(
+      `SELECT refresh_token_hash AS hash, refresh_expires_at AS expires
+       FROM users WHERE wallet_address = $1`,
+      [address],
+    );
+    return rows[0];
+  }
+
+  beforeAll(async () => {
+    pool = new Pool({ connectionString: config.databaseUrl });
+    const existing = await pool.query(
+      "SELECT wallet_address FROM users WHERE wallet_address = ANY($1)",
+      [wallets.map((wallet) => wallet.address)],
+    );
+    if (existing.rowCount !== 0) {
+      // 개발 중에 가입해 둔 계정을 시험이 지우지 않게 멈춘다.
+      throw new Error("Hardhat 1번·3번 계정이 이미 users에 있다. 지운 뒤 다시 실행한다.");
+    }
+    app = await NestFactory.create<NestExpressApplication>(createAppModule(config), {
+      logger: false,
+    });
+    configureApp(app);
+    await app.listen(0, "127.0.0.1");
+    const address: AddressInfo | string | null = app.getHttpServer().address();
+    if (address === null || typeof address === "string") {
+      throw new Error("포트를 열지 못했다");
+    }
+    baseUrl = `http://127.0.0.1:${address.port}`;
+  });
+
+  afterEach(async () => {
+    await deleteUsers(
+      pool,
+      wallets.map((wallet) => wallet.address),
+    );
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await pool.end();
+  });
+
+  test("로그인 → 미가입이면 가입 → refresh 쿠키 설정", async () => {
+    const api = client();
+    const loggedIn = await api.login(renter);
+    expect(loggedIn.status).toBe(200);
+    expect(loggedIn.body).toEqual({ address: renter.address, registered: false });
+    expect(api.cookies.erbdi_access).toBeDefined();
+    expect(api.cookies.erbdi_refresh).toBeUndefined();
+    expect(await storedRefresh(renter.address)).toBeUndefined();
+
+    const signedUp = await api.post("/api/me", SIGNUP);
+    expect(signedUp.status).toBe(201);
+    expect(signedUp.body).toEqual({
+      address: renter.address,
+      registered: true,
+      isAdmin: false,
+      user: { id: expect.any(String), ...SIGNUP },
+    });
+    expect(signedUp.setCookies.erbdi_refresh).toMatch(
+      /; Max-Age=604800; Path=\/api\/auth; Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$/,
+    );
+
+    // DB에는 소문자 주소와 refresh의 SHA-256 해시만 있다.
+    const { rows } = await pool.query(
+      "SELECT name, department, contact, wallet_address FROM users WHERE wallet_address = $1",
+      [renter.address],
+    );
+    expect(rows).toEqual([{ ...SIGNUP, wallet_address: renter.address }]);
+    const stored = await storedRefresh(renter.address);
+    expect(stored?.hash).toBe(hashRefreshToken(api.cookies.erbdi_refresh ?? ""));
+    expect(stored?.expires?.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+
+    // 다시 로그인하면 가입한 사용자로 refresh까지 받는다.
+    const again = client();
+    expect((await again.login(renter)).body).toEqual({ address: renter.address, registered: true });
+    expect(again.cookies.erbdi_refresh).toBeDefined();
+  });
+
+  test("로그인 쿠키 속성: HttpOnly, Secure, SameSite=Strict, Path, Max-Age", async () => {
+    const api = client();
+    await api.login(admin);
+    await api.post("/api/me", SIGNUP);
+    const relogin = await client().login(admin);
+    expect(relogin.setCookies.erbdi_access).toMatch(
+      /; Max-Age=900; Path=\/api; Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$/,
+    );
+    expect(relogin.setCookies.erbdi_refresh).toMatch(
+      /; Max-Age=604800; Path=\/api\/auth; Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$/,
+    );
+  });
+
+  test("GET /me: 1번 계정은 관리자, 3번 계정은 아님 (컨트랙트 isAdmin)", async () => {
+    const adminApi = client();
+    await adminApi.login(admin);
+    const adminMe = await adminApi.get("/api/me");
+    expect(adminMe.status).toBe(200);
+    expect(adminMe.body).toMatchObject({ address: admin.address, isAdmin: true });
+
+    const renterApi = client();
+    await renterApi.login(renter);
+    const renterMe = await renterApi.get("/api/me");
+    expect(renterMe.body).toMatchObject({ address: renter.address, isAdmin: false });
+  });
+
+  test("갱신은 refresh를 회전하고, 이전 refresh 재사용은 해시를 비운다(다시 로그인)", async () => {
+    const api = client();
+    await api.login(renter);
+    await api.post("/api/me", SIGNUP);
+    const first = api.cookies.erbdi_refresh ?? "";
+
+    const refreshed = await api.post("/api/auth/refresh");
+    expect(refreshed.status).toBe(204);
+    const second = api.cookies.erbdi_refresh ?? "";
+    expect(second).not.toBe(first);
+    expect((await storedRefresh(renter.address))?.hash).toBe(hashRefreshToken(second));
+    expect((await api.get("/api/me")).status).toBe(200);
+
+    // 이전 refresh를 다시 쓴다(탈취된 토큰의 재사용).
+    const attacker = client();
+    attacker.cookies.erbdi_refresh = first;
+    const reused = await attacker.post("/api/auth/refresh");
+    expect(reused.status).toBe(401);
+    expect(reused.body).toMatchObject({ code: "refresh-token-invalid" });
+    expect(await storedRefresh(renter.address)).toEqual({ hash: null, expires: null });
+
+    // 정상 사용자의 새 refresh도 더는 쓸 수 없고 쿠키가 지워진다.
+    const afterReuse = await api.post("/api/auth/refresh");
+    expect(afterReuse.status).toBe(401);
+    expect(api.cookies.erbdi_refresh).toBeUndefined();
+    expect(api.cookies.erbdi_access).toBeUndefined();
+
+    // 다시 로그인하면 된다.
+    await api.login(renter);
+    expect((await api.post("/api/auth/refresh")).status).toBe(204);
+  });
+
+  test("같은 refresh로 동시에 갱신하면 한 번만 성공한다(UPDATE … WHERE)", async () => {
+    const api = client();
+    await api.login(renter);
+    await api.post("/api/me", SIGNUP);
+    const refresh = api.cookies.erbdi_refresh ?? "";
+
+    const tabs = [client(), client()];
+    for (const tab of tabs) {
+      tab.cookies.erbdi_refresh = refresh;
+    }
+    const results = await Promise.all(tabs.map((tab) => tab.post("/api/auth/refresh")));
+    expect(results.map((result) => result.status).toSorted((a, b) => a - b)).toEqual([204, 401]);
+  });
+
+  test("로그아웃은 해시를 비우고 쿠키를 지운다", async () => {
+    const api = client();
+    await api.login(renter);
+    await api.post("/api/me", SIGNUP);
+    const refresh = api.cookies.erbdi_refresh ?? "";
+
+    const loggedOut = await api.post("/api/auth/logout");
+    expect(loggedOut.status).toBe(204);
+    expect(api.cookies).toEqual({});
+    expect(await storedRefresh(renter.address)).toEqual({ hash: null, expires: null });
+    expect((await api.get("/api/me")).status).toBe(401);
+
+    const stale = client();
+    stale.cookies.erbdi_refresh = refresh;
+    expect((await stale.post("/api/auth/refresh")).status).toBe(401);
+  });
+
+  test("잘못된 서명·재사용 nonce는 거부한다", async () => {
+    const api = client();
+    const signed = await api.signLogin(renter);
+    const wrongSignature = await admin.account.signMessage({ message: signed.message });
+    const forged = await api.post("/api/auth/login", {
+      message: signed.message,
+      signature: wrongSignature,
+    });
+    expect(forged.status).toBe(401);
+    expect(forged.body).toMatchObject({ code: "signature-invalid" });
+    expect(api.cookies).toEqual({});
+
+    const valid = await api.signLogin(renter);
+    expect((await api.post("/api/auth/login", valid)).status).toBe(200);
+    const replay = await client().post("/api/auth/login", valid);
+    expect(replay.status).toBe(401);
+    expect(replay.body).toMatchObject({ code: "nonce-invalid" });
+  });
+
+  test("Origin이 다른 상태 변경 요청은 거부한다", async () => {
+    const api = client();
+    await api.login(renter);
+    const rejected = await api.post("/api/me", SIGNUP, { origin: "http://evil.example" });
+    expect(rejected.status).toBe(403);
+    expect(rejected.contentType).toContain("application/problem+json");
+    expect(rejected.body).toMatchObject({ code: "origin-not-allowed" });
+    expect(await storedRefresh(renter.address)).toBeUndefined();
+  });
+
+  test("가입 값의 빈 값·공백만 값은 거부한다", async () => {
+    const api = client();
+    await api.login(renter);
+    for (const name of ["", "   ", "\t\n"]) {
+      const rejected = await api.post("/api/me", { ...SIGNUP, name });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body).toMatchObject({
+        code: "validation-failed",
+        errors: [{ field: "name" }],
+      });
+    }
+    expect(await storedRefresh(renter.address)).toBeUndefined();
+  });
+
+  test("같은 지갑으로 두 번 가입할 수 없다(DB 고유 제약)", async () => {
+    const api = client();
+    await api.login(renter);
+    expect((await api.post("/api/me", SIGNUP)).status).toBe(201);
+    const second = await api.post("/api/me", { ...SIGNUP, name: "다른 이름" });
+    expect(second.status).toBe(409);
+    expect(second.body).toMatchObject({ code: "already-registered" });
+  });
+});
