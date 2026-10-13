@@ -1,0 +1,40 @@
+// 오류를 화면 안내 문구로 바꾼다. API 오류는 code로 구분한다(명세의 오류 표).
+
+import { ApiError, ApiUnreachableError } from "./api-client.ts";
+import type { ErrorCode } from "./api-schema.ts";
+
+const WEB_ADDRESS_HINT = "웹을 http://localhost:5173 주소로 열었는지 확인하세요.";
+
+export const apiErrorMessages: Record<ErrorCode, string> = {
+  "validation-failed": "입력값이 올바르지 않습니다.",
+  "malformed-request": "요청 형식이 올바르지 않습니다.",
+  "siwe-message-invalid": "로그인 메시지가 올바르지 않습니다. 다시 시도하세요.",
+  "siwe-domain-mismatch": `로그인 메시지의 웹 주소가 API 설정과 다릅니다. ${WEB_ADDRESS_HINT}`,
+  "siwe-chain-mismatch":
+    "로그인 메시지의 체인이 다릅니다. 지갑 네트워크를 로컬 네트워크로 맞추세요.",
+  "nonce-invalid": "로그인 요청이 만료됐거나 이미 쓰였습니다. 다시 시도하세요.",
+  "signature-invalid": "서명이 지갑 주소와 맞지 않습니다. 다시 시도하세요.",
+  unauthenticated: "로그인이 필요합니다. 다시 로그인하세요.",
+  "refresh-token-invalid": "로그인이 만료됐습니다. 다시 로그인하세요.",
+  "origin-not-allowed": `허용되지 않은 주소에서 보낸 요청입니다. ${WEB_ADDRESS_HINT}`,
+  "not-registered": "가입을 마쳐야 쓸 수 있습니다.",
+  "admin-required": "관리자만 쓸 수 있습니다.",
+  "not-found": "대상을 찾을 수 없습니다.",
+  "already-registered": "이미 가입한 지갑입니다.",
+  "payload-too-large": "보낸 내용이 너무 큽니다.",
+  "unsupported-media-type": "지원하지 않는 형식의 요청입니다.",
+  "internal-error": "서버에서 오류가 났습니다. 잠시 뒤 다시 시도하세요.",
+  "chain-unavailable":
+    "노드 또는 컨트랙트를 읽을 수 없습니다. 로컬 노드가 켜져 있고 컨트랙트가 배포됐는지 확인하세요.",
+};
+
+export function describeError(error: unknown): string {
+  if (error instanceof ApiError) return apiErrorMessages[error.code];
+  if (error instanceof ApiUnreachableError) {
+    return "API에 연결할 수 없습니다. API 서버가 켜져 있는지 확인하세요.";
+  }
+  if (typeof error === "object" && error !== null && "shortMessage" in error) {
+    return String(error.shortMessage);
+  }
+  return error instanceof Error ? error.message : String(error);
+}
