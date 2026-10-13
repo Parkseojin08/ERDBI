@@ -42,6 +42,8 @@ export function badgeStatusCodeToContract(code: BadgeStatusCode): number {
       return badgeStatus.Rented;
     case "RETURNED":
       return badgeStatus.Returned;
+    default:
+      throw new Error("모르는 배지 상태 코드다");
   }
 }
 
@@ -60,6 +62,8 @@ export function isValidTransition(
       return current === "ISSUED";
     case "RETURNED":
       return current === "RENTED";
+    default:
+      throw new Error("모르는 이벤트 종류 코드다");
   }
 }
 

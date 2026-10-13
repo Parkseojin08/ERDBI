@@ -3,25 +3,18 @@
 // 서명하지 않고 키를 보관하지 않는다. 노드에서는 읽기(조회·구독)만 한다.
 import { Client, Pool } from "pg";
 import type { PublicClient } from "viem";
-import { applyChainLog, RunTokenMismatchError } from "./apply/apply-event.ts";
 import { restoreBadgeFromChain } from "./apply/restore-state.ts";
-import {
-  type ChainLog,
-  createHttpChainClient,
-  getBlockTime,
-  getChainId,
-  readBadgeView,
-} from "./chain/client.ts";
+import { type ChainLog, createHttpChainClient, getChainId, readBadgeView } from "./chain/client.ts";
 import { type LogSubscription, subscribeLogs } from "./chain/subscribe.ts";
-import { hasManualOptions, parseArgs, type ManualOptions } from "./cli.ts";
-import { loadCollectorConfig, type CollectorConfig } from "./config.ts";
+import { hasManualOptions, type ManualOptions, parseArgs } from "./cli.ts";
+import { type CollectorConfig, loadCollectorConfig } from "./config.ts";
 import { createCollectorPool } from "./db/pool.ts";
-import { updateRunToken } from "./db/sync-state.ts";
+import { RunTokenMismatchError, updateRunToken } from "./db/sync-state.ts";
 import { newRunToken, tryAdvisoryLock, unlockAdvisory } from "./lock/lock.ts";
 import { PendingQueue, SerialPipeline } from "./pipeline/queue.ts";
 import { runConsistencyCheck } from "./sync/consistency.ts";
 import type { CollectorContext } from "./sync/context.ts";
-import { recoverToConfirmed } from "./sync/recovery.ts";
+import { applyLiveLog, recoverToConfirmed } from "./sync/recovery.ts";
 import { rescanHistory } from "./sync/rescan-history.ts";
 import { beginRun, checkAndResetIfNeeded } from "./sync/startup.ts";
 
@@ -47,23 +40,7 @@ interface Collector {
 }
 
 async function applySubscriptionLog(collector: Collector, log: ChainLog): Promise<void> {
-  const blockTime =
-    log.blockTimestamp ?? (await getBlockTime(collector.http, log.blockNumber));
-  if (blockTime === null) {
-    throw new Error(`블록이 없다: ${log.blockNumber}`);
-  }
-  const outcome = await applyChainLog(collector.pool, collector.runToken, log, blockTime);
-  if (outcome.result === "applied-needs-restore") {
-    await restoreBadgeFromChain(
-      collector.pool,
-      {
-        readBadge: (badgeId) =>
-          readBadgeView(collector.http, collector.config.contractAddress, badgeId),
-      },
-      outcome.badgeId,
-      collector.runToken,
-    );
-  }
+  await applyLiveLog(collector.ctx, log);
 }
 
 /** 구독 알림 처리. 다른 경로가 도는 동안에는 대기 큐에 쌓는다. */

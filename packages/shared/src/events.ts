@@ -2,7 +2,7 @@
 // 3개 외의 로그(Transfer·Locked·AdminRegistered·AdminRevoked 등)는 무시한다.
 // `removed: true` 알림은 반영하지 않으므로 호출 전에 걸러낸다(수집기 문서 3.3).
 import { erbdiBadgeAbi } from "@erbdi/contracts";
-import { type Hex, decodeEventLog } from "viem";
+import { decodeEventLog, type Hex } from "viem";
 import { type LowercaseAddress, normalizeAddress } from "./normalize.ts";
 
 /** 해석된 배지 이벤트. 주소는 소문자로 바꾼 값이다. */
@@ -38,13 +38,13 @@ export interface BadgeLogInput {
  * 서명자(`badge_event.signer_address`): 발급 admin, 수령 renter, 반납 admin.
  */
 export function decodeBadgeLog(log: BadgeLogInput): DecodedBadgeEvent {
-  let decoded: { eventName: string; args: Record<string, unknown> };
+  const [head, ...rest] = log.topics;
+  if (head === undefined) {
+    return { kind: "ignored" };
+  }
+  let decoded: ReturnType<typeof decodeEventLog<typeof erbdiBadgeAbi>>;
   try {
-    decoded = decodeEventLog({
-      abi: erbdiBadgeAbi,
-      topics: log.topics as [Hex, ...Hex[]],
-      data: log.data,
-    }) as { eventName: string; args: Record<string, unknown> };
+    decoded = decodeEventLog({ abi: erbdiBadgeAbi, topics: [head, ...rest], data: log.data });
   } catch {
     return { kind: "ignored" };
   }
@@ -52,23 +52,23 @@ export function decodeBadgeLog(log: BadgeLogInput): DecodedBadgeEvent {
     case "BadgeIssued":
       return {
         kind: "issued",
-        badgeId: decoded.args["badgeId"] as bigint,
-        requestId: decoded.args["requestId"] as bigint,
-        equipmentId: decoded.args["equipmentId"] as bigint,
-        renter: normalizeAddress(decoded.args["renter"] as string),
-        admin: normalizeAddress(decoded.args["admin"] as string),
+        badgeId: decoded.args.badgeId,
+        requestId: decoded.args.requestId,
+        equipmentId: decoded.args.equipmentId,
+        renter: normalizeAddress(decoded.args.renter),
+        admin: normalizeAddress(decoded.args.admin),
       };
     case "BadgeReceived":
       return {
         kind: "received",
-        badgeId: decoded.args["badgeId"] as bigint,
-        renter: normalizeAddress(decoded.args["renter"] as string),
+        badgeId: decoded.args.badgeId,
+        renter: normalizeAddress(decoded.args.renter),
       };
     case "BadgeReturned":
       return {
         kind: "returned",
-        badgeId: decoded.args["badgeId"] as bigint,
-        admin: normalizeAddress(decoded.args["admin"] as string),
+        badgeId: decoded.args.badgeId,
+        admin: normalizeAddress(decoded.args.admin),
       };
     default:
       return { kind: "ignored" };
@@ -88,6 +88,8 @@ export function badgeEventTypeOf(
       return "RETURNED";
     case "ignored":
       return null;
+    default:
+      throw new Error("모르는 이벤트 종류다");
   }
 }
 
@@ -102,5 +104,7 @@ export function signerOf(decoded: DecodedBadgeEvent): LowercaseAddress | null {
       return decoded.admin;
     case "ignored":
       return null;
+    default:
+      throw new Error("모르는 이벤트 종류다");
   }
 }

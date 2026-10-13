@@ -5,6 +5,8 @@
 // 4. DB의 유효 배지 중 대기 큐에 알림이 없는 배지를 끝 블록 기준 컨트랙트 상태와 비교해 복구한다.
 // 5. 누락을 찾았으면(구독이 제대로 동작하지 않은 것) 4까지 끝낸 뒤 재연결한다.
 import { badgeStatusCodeFromContract, decodeBadgeLog } from "@erbdi/shared";
+import { storeFoundEvent } from "../apply/apply-event.ts";
+import { restoreBadgeFromChain } from "../apply/restore-state.ts";
 import type { ChainLog } from "../chain/client.ts";
 import {
   confirmedBlockNumber,
@@ -13,15 +15,13 @@ import {
   readBadgeView,
   resolveBlockTimes,
 } from "../chain/client.ts";
-import { storeFoundEvent } from "../apply/apply-event.ts";
-import { restoreBadgeFromChain } from "../apply/restore-state.ts";
 import { listActiveBadges } from "../db/badge.ts";
 import { hasBadgeEvent } from "../db/badge-event.ts";
 import { getSyncState } from "../db/sync-state.ts";
 import { type PendingQueue, sortChainLogs } from "../pipeline/queue.ts";
-import { advanceCheckedTo, checkAndResetIfNeeded } from "./startup.ts";
-import { recoverToConfirmed } from "./recovery.ts";
 import type { CollectorContext } from "./context.ts";
+import { recoverToConfirmed } from "./recovery.ts";
+import { advanceCheckedTo, checkAndResetIfNeeded } from "./startup.ts";
 
 export interface ConsistencyOutcome {
   /** 초기화 감지로 비우고 다시 읽었다. */
@@ -72,7 +72,10 @@ export async function runConsistencyCheck(
     const checkClient = await ctx.pool.connect();
     try {
       for (const log of sortChainLogs(logs)) {
-        if (log.removed || decodeBadgeLog({ topics: log.topics, data: log.data }).kind === "ignored") {
+        if (
+          log.removed ||
+          decodeBadgeLog({ topics: log.topics, data: log.data }).kind === "ignored"
+        ) {
           continue;
         }
         const key = `${log.transactionHash}:${log.logIndex}`;

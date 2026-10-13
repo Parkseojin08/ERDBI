@@ -2,13 +2,18 @@
 // 구독 시작·대기 큐 처리는 main.ts가 맡는다(3을 4보다 먼저 해야 빠짐이 없다).
 import { detectChainReset } from "@erbdi/shared";
 import type { Client } from "pg";
-import type { CollectorConfig } from "../config.ts";
 import { getBlockHash } from "../chain/client.ts";
-import { assertRunToken, getSyncState } from "../db/sync-state.ts";
-import { insertSyncStateInitial, updateCheckedBlock, updateRunToken } from "../db/sync-state.ts";
+import type { CollectorConfig } from "../config.ts";
+import {
+  assertRunToken,
+  getSyncState,
+  insertSyncStateInitial,
+  updateCheckedBlock,
+  updateRunToken,
+} from "../db/sync-state.ts";
 import { newRunToken, tryAdvisoryLock } from "../lock/lock.ts";
-import { resetCollectorData } from "./reset.ts";
 import type { CollectorContext } from "./context.ts";
+import { resetCollectorData } from "./reset.ts";
 
 export type BeginRun =
   | { readonly locked: true; readonly runToken: string; readonly firstRun: boolean }
@@ -19,10 +24,7 @@ export type BeginRun =
  * 못 얻으면 다른 수집기가 실행 중이므로 종료한다.
  * 행이 없으면(첫 실행) 설정값의 체인 ID·컨트랙트 주소로 만들고 두 블록은 비운다.
  */
-export async function beginRun(
-  lockClient: Client,
-  config: CollectorConfig,
-): Promise<BeginRun> {
+export async function beginRun(lockClient: Client, config: CollectorConfig): Promise<BeginRun> {
   const locked = await tryAdvisoryLock(lockClient, config.advisoryLockKey);
   if (!locked) {
     return { locked: false };
@@ -73,10 +75,7 @@ export async function checkAndResetIfNeeded(
 }
 
 /** 확인 완료 블록을 끝 블록의 번호·해시로 옮긴다(이벤트가 없는 블록도 해시가 있다). */
-export async function advanceCheckedTo(
-  ctx: CollectorContext,
-  blockNumber: number,
-): Promise<void> {
+export async function advanceCheckedTo(ctx: CollectorContext, blockNumber: number): Promise<void> {
   const hash = await getBlockHash(ctx.http, blockNumber);
   if (hash === null) {
     throw new Error(`확인 완료 블록으로 옮길 블록이 없다: ${blockNumber}`);

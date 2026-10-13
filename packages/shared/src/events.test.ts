@@ -1,13 +1,8 @@
 // 발급·수령·반납 로그 해석을 확인한다(DB·노드 없이 돈다).
 // 시험 로그는 ABI 기준으로 topics·data를 만든다(기준은 packages/contracts/src/abi.ts).
 import { erbdiBadgeAbi } from "@erbdi/contracts";
+import { type AbiEvent, encodeAbiParameters, encodeEventTopics, type Hex } from "viem";
 import { describe, expect, test } from "vitest";
-import {
-  type AbiEvent,
-  type Hex,
-  encodeAbiParameters,
-  encodeEventTopics,
-} from "viem";
 import { badgeEventTypeOf, decodeBadgeLog, signerOf } from "./events.ts";
 
 const RENTER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
@@ -24,12 +19,13 @@ type TestEventName =
   | "AdminRegistered";
 
 function eventFragment(name: TestEventName): AbiEvent {
-  for (const item of erbdiBadgeAbi) {
-    if (item.type === "event" && "name" in item && item.name === name) {
-      return item as unknown as AbiEvent;
-    }
+  const found = erbdiBadgeAbi.find(
+    (item) => item.type === "event" && "name" in item && item.name === name,
+  );
+  if (found === undefined || found.type !== "event") {
+    throw new Error(`ABI에 이벤트가 없다: ${name}`);
   }
-  throw new Error(`ABI에 이벤트가 없다: ${name}`);
+  return found;
 }
 
 /** ABI 기준으로 시험 로그의 topics·data를 만든다(수집기가 받는 viem 로그와 같은 형식). */
@@ -38,16 +34,22 @@ function topicsAndData(
   args: Record<string, bigint | string>,
 ): { topics: readonly Hex[]; data: Hex } {
   const fragment = eventFragment(eventName);
-  const rawTopics = encodeEventTopics({
-    abi: [fragment],
-    eventName,
-    args: args as Record<string, unknown>,
-  });
-  const topics = rawTopics.filter((topic): topic is Hex => topic !== null).flat();
+  const topics = encodeEventTopics({ abi: [fragment], eventName, args })
+    .flat()
+    .filter((topic): topic is Hex => topic !== null);
   const nonIndexed = fragment.inputs.filter((input) => !input.indexed);
+  const values: (bigint | string)[] = [];
+  for (const input of nonIndexed) {
+    const name = input.name ?? "";
+    const value = args[name];
+    if (value === undefined) {
+      throw new Error(`시험 인자가 없다: ${name}`);
+    }
+    values.push(value);
+  }
   const data = encodeAbiParameters(
     nonIndexed.map((input) => ({ name: input.name ?? "", type: input.type })),
-    nonIndexed.map((input) => args[input.name ?? ""] as bigint | string),
+    values,
   );
   return { topics, data };
 }
@@ -74,12 +76,14 @@ describe("decodeBadgeLog", () => {
   });
 
   test("수령·반납 로그를 해석한다", () => {
-    expect(
-      decodeBadgeLog(topicsAndData("BadgeReceived", { badgeId: 2n, renter: RENTER })),
-    ).toEqual({ kind: "received", badgeId: 2n, renter: RENTER_LOWER });
-    expect(
-      decodeBadgeLog(topicsAndData("BadgeReturned", { badgeId: 2n, admin: ADMIN })),
-    ).toEqual({ kind: "returned", badgeId: 2n, admin: ADMIN_LOWER });
+    expect(decodeBadgeLog(topicsAndData("BadgeReceived", { badgeId: 2n, renter: RENTER }))).toEqual(
+      { kind: "received", badgeId: 2n, renter: RENTER_LOWER },
+    );
+    expect(decodeBadgeLog(topicsAndData("BadgeReturned", { badgeId: 2n, admin: ADMIN }))).toEqual({
+      kind: "returned",
+      badgeId: 2n,
+      admin: ADMIN_LOWER,
+    });
   });
 
   test("표준 Transfer 로그를 무시한다", () => {
@@ -98,9 +102,9 @@ describe("decodeBadgeLog", () => {
     expect(decodeBadgeLog(topicsAndData("Locked", { tokenId: 1n }))).toEqual({
       kind: "ignored",
     });
-    expect(
-      decodeBadgeLog(topicsAndData("AdminRegistered", { admin: ADMIN })),
-    ).toEqual({ kind: "ignored" });
+    expect(decodeBadgeLog(topicsAndData("AdminRegistered", { admin: ADMIN }))).toEqual({
+      kind: "ignored",
+    });
   });
 
   test("형식이 맞지 않는 로그를 무시한다", () => {

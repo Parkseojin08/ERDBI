@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadEnvFile } from "node:process";
 import { network } from "hardhat";
-import { type Address, encodeFunctionData, isAddress } from "viem";
+import { encodeFunctionData, isAddress } from "viem";
 import { erbdiBadgeAbi } from "../src/index.ts";
 
 for (const file of [join(import.meta.dirname, "..", "..", "..", ".env")]) {
@@ -59,8 +59,8 @@ function optionalId(name: string): bigint | null {
 
 try {
   const action = required("SEND_TX_ACTION");
-  const contractAddress = required("CONTRACT_ADDRESS") as Address;
-  if (!isAddress(contractAddress, { strict: false })) {
+  const contractAddress = required("CONTRACT_ADDRESS");
+  if (!isAddress(contractAddress)) {
     throw new Error("CONTRACT_ADDRESS: 주소 형식이 아니다");
   }
   const gas = optionalId("SEND_TX_GAS");
@@ -77,9 +77,11 @@ try {
       return wallet;
     };
 
-    let callerAddress = "";
-    let data: Address | `0x${string}` | null = null;
-    let label = "";
+    const feeOverrides =
+      gas === null
+        ? {}
+        : { gas, maxFeePerGas: 10_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n };
+
     if (action === "issue") {
       const requestId = optionalId("SEND_TX_REQUEST_ID");
       const equipmentId = optionalId("SEND_TX_EQUIPMENT_ID");
@@ -88,23 +90,21 @@ try {
       }
       const admin = walletAt(optionalIndex("SEND_TX_ADMIN_INDEX", 1));
       const renterAddress = walletAt(optionalIndex("SEND_TX_RENTER_INDEX", 3)).account.address;
-      callerAddress = admin.account.address;
-      data = encodeFunctionData({
+      const data = encodeFunctionData({
         abi: erbdiBadgeAbi,
         functionName: "issueBadge",
         args: [requestId, equipmentId, renterAddress],
       });
-      label = `issue (호출 ${callerAddress}, 대여자 ${renterAddress}, 신청 ${requestId}, 장비 ${equipmentId})`;
       const hash = await admin.sendTransaction({
         to: contractAddress,
         data,
         account: admin.account,
-        ...(gas === null
-          ? {}
-          : { gas, maxFeePerGas: 10_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n }),
+        ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(`동작 ${label}`);
+      console.log(
+        `동작 issue (호출 ${admin.account.address}, 대여자 ${renterAddress}, 신청 ${requestId}, 장비 ${equipmentId})`,
+      );
       console.log(
         `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
       );
@@ -114,23 +114,19 @@ try {
         throw new Error("receive에는 SEND_TX_BADGE_ID가 필요하다");
       }
       const renter = walletAt(optionalIndex("SEND_TX_RENTER_INDEX", 3));
-      callerAddress = renter.account.address;
-      data = encodeFunctionData({
+      const data = encodeFunctionData({
         abi: erbdiBadgeAbi,
         functionName: "receiveBadge",
         args: [badgeId],
       });
-      label = `receive (호출 ${callerAddress}, 배지 ${badgeId})`;
       const hash = await renter.sendTransaction({
         to: contractAddress,
         data,
         account: renter.account,
-        ...(gas === null
-          ? {}
-          : { gas, maxFeePerGas: 10_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n }),
+        ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(`동작 ${label}`);
+      console.log(`동작 receive (호출 ${renter.account.address}, 배지 ${badgeId})`);
       console.log(
         `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
       );
@@ -140,23 +136,19 @@ try {
         throw new Error("return에는 SEND_TX_BADGE_ID가 필요하다");
       }
       const admin = walletAt(optionalIndex("SEND_TX_ADMIN_INDEX", 1));
-      callerAddress = admin.account.address;
-      data = encodeFunctionData({
+      const data = encodeFunctionData({
         abi: erbdiBadgeAbi,
         functionName: "returnBadge",
         args: [badgeId],
       });
-      label = `return (호출 ${callerAddress}, 배지 ${badgeId})`;
       const hash = await admin.sendTransaction({
         to: contractAddress,
         data,
         account: admin.account,
-        ...(gas === null
-          ? {}
-          : { gas, maxFeePerGas: 10_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n }),
+        ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(`동작 ${label}`);
+      console.log(`동작 return (호출 ${admin.account.address}, 배지 ${badgeId})`);
       console.log(
         `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
       );

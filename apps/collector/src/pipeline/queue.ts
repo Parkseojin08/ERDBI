@@ -45,11 +45,9 @@ export interface OrderedLog {
   readonly blockNumber: number;
   readonly logIndex: number;
 }
-
 /** 블록 번호, 로그 인덱스 순으로 정렬한다(구독 알림은 도착 순 유지). */
 export function sortChainLogs<T extends OrderedLog>(logs: readonly T[]): T[] {
-  return [...logs].sort(
-    (left, right) =>
-      left.blockNumber - right.blockNumber || left.logIndex - right.logIndex,
+  return logs.toSorted(
+    (left, right) => left.blockNumber - right.blockNumber || left.logIndex - right.logIndex,
   );
 }

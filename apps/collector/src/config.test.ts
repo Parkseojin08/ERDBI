@@ -40,9 +40,9 @@ describe("loadCollectorConfig", () => {
 
   test("필수값이 없으면 실패한다", () => {
     expect(() => loadCollectorConfig({})).toThrow(CollectorConfigError);
-    expect(() =>
-      loadCollectorConfig({ CONTRACT_ADDRESS: BASE_ENV.CONTRACT_ADDRESS }),
-    ).toThrow(/DATABASE_URL/);
+    expect(() => loadCollectorConfig({ CONTRACT_ADDRESS: BASE_ENV.CONTRACT_ADDRESS })).toThrow(
+      /DATABASE_URL/,
+    );
   });
 
   test("대문자 컨트랙트 주소는 거부한다", () => {
@@ -55,11 +55,11 @@ describe("loadCollectorConfig", () => {
   });
 
   test("기간 형식이 아니면 실패한다", () => {
-    expect(() =>
-      loadCollectorConfig({ ...BASE_ENV, CONSISTENCY_CHECK_INTERVAL: "60" }),
-    ).toThrow(CollectorConfigError);
-    expect(() =>
-      loadCollectorConfig({ ...BASE_ENV, RPC_REQUEST_TIMEOUT: "0s" }),
-    ).toThrow(CollectorConfigError);
+    expect(() => loadCollectorConfig({ ...BASE_ENV, CONSISTENCY_CHECK_INTERVAL: "60" })).toThrow(
+      CollectorConfigError,
+    );
+    expect(() => loadCollectorConfig({ ...BASE_ENV, RPC_REQUEST_TIMEOUT: "0s" })).toThrow(
+      CollectorConfigError,
+    );
   });
 });

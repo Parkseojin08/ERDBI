@@ -19,8 +19,7 @@ function stored(overrides: Partial<StoredChainState> = {}): StoredChainState {
 }
 
 function lookup(hashes: Record<number, string | null>) {
-  return async (blockNumber: number): Promise<string | null> =>
-    hashes[blockNumber] ?? null;
+  return async (blockNumber: number): Promise<string | null> => hashes[blockNumber] ?? null;
 }
 
 describe("detectChainReset", () => {
@@ -73,11 +72,7 @@ describe("detectChainReset", () => {
 
   test("저장한 블록이 노드에 없으면 초기화다", async () => {
     expect(
-      await detectChainReset(
-        stored(),
-        { chainId: 31337, contractAddress: ADDRESS },
-        lookup({}),
-      ),
+      await detectChainReset(stored(), { chainId: 31337, contractAddress: ADDRESS }, lookup({})),
     ).not.toBeNull();
   });
 

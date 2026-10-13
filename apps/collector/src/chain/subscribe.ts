@@ -1,17 +1,16 @@
 // WebSocket logs 구독. 자동 재연결은 하지 않는다.
 // close·오류를 받으면 끊김으로 알리고, 호출자가 7.3 순서(초기화 확인 → 재구독 → 누락 복구)로
 // 다시 연결한다. 재연결 때 쌓아 둔 알림과 진행 중이던 경로는 버린다.
-import type { LowercaseAddress } from "@erbdi/shared";
-import type { Hex } from "viem";
+import { type LowercaseAddress, normalizeAddress, normalizeHash } from "@erbdi/shared";
+import { type Hex, isHex } from "viem";
 import type { ChainLog } from "./client.ts";
-import { normalizeAddress, normalizeHash } from "@erbdi/shared";
 
 /** 전역 WebSocket의 최소 모양(DOM lib 없이 쓴다. 실행은 Node 24 전역을 쓴다). */
 interface WsSocket {
-  onopen: ((event: unknown) => void) | null;
-  onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: ((event: { code: number; reason: unknown }) => void) | null;
-  onerror: ((event: unknown) => void) | null;
+  addEventListener(type: "open", listener: () => void): void;
+  addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
+  addEventListener(type: "close", listener: () => void): void;
+  addEventListener(type: "error", listener: () => void): void;
   readonly readyState: number;
   send(data: string): void;
   close(): void;
@@ -36,61 +35,64 @@ export interface LogSubscription {
   readonly stop: () => void;
 }
 
-interface RpcMessage {
-  readonly id?: number;
-  readonly result?: unknown;
-  readonly error?: unknown;
-  readonly method?: string;
-  readonly params?: {
-    readonly subscription?: unknown;
-    readonly result?: unknown;
-  };
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function hexNumber(value: unknown): number | null {
+  if (typeof value !== "string" || !isHex(value)) {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function parseLog(value: unknown): ChainLog | null {
   if (!isRecord(value)) {
     return null;
   }
-  const blockNumber = value["blockNumber"];
-  const logIndex = value["logIndex"];
+  const address = value["address"];
   const blockHash = value["blockHash"];
   const transactionHash = value["transactionHash"];
-  const address = value["address"];
-  const topics = value["topics"];
   const data = value["data"];
+  const topics = value["topics"];
   if (
-    typeof blockNumber !== "string" ||
-    typeof logIndex !== "string" ||
+    typeof address !== "string" ||
     typeof blockHash !== "string" ||
     typeof transactionHash !== "string" ||
-    typeof address !== "string" ||
+    !isHex(data) ||
     !Array.isArray(topics) ||
-    typeof data !== "string"
+    !topics.every((topic): topic is Hex => isHex(topic))
   ) {
     return null;
   }
+  const blockNumber = hexNumber(value["blockNumber"]);
+  const logIndex = hexNumber(value["logIndex"]);
+  if (blockNumber === null || logIndex === null) {
+    return null;
+  }
   let blockTimestamp: Date | null = null;
-  if (typeof value["blockTimestamp"] === "string") {
+  if (typeof value["blockTimestamp"] === "string" && isHex(value["blockTimestamp"])) {
     const parsed = Number(value["blockTimestamp"]);
     if (Number.isFinite(parsed)) {
       blockTimestamp = new Date(parsed * 1000);
     }
   }
-  return {
-    address: normalizeAddress(address),
-    blockHash: normalizeHash(blockHash),
-    blockNumber: Number(blockNumber),
-    transactionHash: normalizeHash(transactionHash),
-    logIndex: Number(logIndex),
-    topics: topics as Hex[],
-    data: data as Hex,
-    removed: value["removed"] === true,
-    blockTimestamp,
-  };
+  try {
+    return {
+      address: normalizeAddress(address),
+      blockHash: normalizeHash(blockHash),
+      blockNumber,
+      transactionHash: normalizeHash(transactionHash),
+      logIndex,
+      topics,
+      data,
+      removed: value["removed"] === true,
+      blockTimestamp,
+    };
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -130,7 +132,7 @@ export function subscribeLogs(
     }
   }
 
-  socket.onopen = () => {
+  socket.addEventListener("open", () => {
     if (stopped) {
       return;
     }
@@ -142,52 +144,55 @@ export function subscribeLogs(
         params: ["logs", { address: contractAddress }],
       }),
     );
-  };
+  });
 
-  socket.onmessage = (event: { data: unknown }) => {
+  socket.addEventListener("message", (event: { data: unknown }) => {
     if (stopped || typeof event.data !== "string") {
       return;
     }
-    let message: RpcMessage;
+    let message: unknown;
     try {
-      message = JSON.parse(event.data) as RpcMessage;
+      message = JSON.parse(event.data);
     } catch {
       return;
     }
-    if (message.id === 1 && !settled) {
+    if (!isRecord(message)) {
+      return;
+    }
+    if (message["id"] === 1 && !settled) {
       settled = true;
       clearTimeout(timer);
-      if (typeof message.result === "string") {
-        subscriptionId = message.result;
+      if (typeof message["result"] === "string") {
+        subscriptionId = message["result"];
         callbacks.onSubscribed?.();
       } else {
         callbacks.onDisconnect("구독 요청이 거부됐다");
       }
       return;
     }
-    if (message.method === "eth_subscription") {
-      const id = message.params?.subscription;
-      if (id !== subscriptionId) {
+    if (message["method"] === "eth_subscription") {
+      const params = message["params"];
+      if (!isRecord(params) || params["subscription"] !== subscriptionId) {
         return;
       }
-      const log = parseLog(message.params?.result);
+      const log = parseLog(params["result"]);
       if (log !== null) {
         callbacks.onLog(log);
       }
     }
-  };
+  });
 
-  socket.onerror = () => {
+  socket.addEventListener("error", () => {
     if (!stopped) {
       disconnect("WebSocket 오류로 연결이 끊겼다");
     }
-  };
+  });
 
-  socket.onclose = () => {
+  socket.addEventListener("close", () => {
     if (!stopped) {
       disconnect("WebSocket 연결이 닫혔다");
     }
-  };
+  });
 
   return {
     stop: () => {

@@ -2,7 +2,7 @@
 // 배지 1건의 badge를 컨트랙트 조회값으로 덮어쓴다. 행이 없으면 생성한다.
 // 시각·발급 주체는 badge_event에서 가져오고 badge_event는 유지한다.
 // 이력 재수집과는 섞지 않는다(오래된 이벤트가 현재 상태를 되돌리면 안 된다).
-import { badgeStatusCodeFromContract, type BadgeStatusCode } from "@erbdi/shared";
+import { type BadgeStatusCode, badgeStatusCodeFromContract } from "@erbdi/shared";
 import type { Pool } from "pg";
 import { fillBadgeGaps, overwriteBadgeFromChain } from "../db/badge.ts";
 import { listBadgeEventsForBadge } from "../db/badge-event.ts";

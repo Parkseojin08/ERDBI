@@ -2,20 +2,25 @@
 // 트랜잭션의 첫 문장은 실행 토큰 확인이다. 0행이면 취소하고 처리를 멈춘다.
 import {
   badgeEventTypeOf,
+  type DecodedBadgeEvent,
   decodeBadgeLog,
   isValidTransition,
   signerOf,
-  type DecodedBadgeEvent,
 } from "@erbdi/shared";
 import type { Pool } from "pg";
 import type { ChainLog } from "../chain/client.ts";
-import { fillBadgeGaps, getBadge, insertIssuedBadge } from "../db/badge.ts";
-import { markBadgeReceived, markBadgeReturned } from "../db/badge.ts";
+import {
+  fillBadgeGaps,
+  getBadge,
+  insertIssuedBadge,
+  markBadgeReceived,
+  markBadgeReturned,
+} from "../db/badge.ts";
 import { insertBadgeEvent } from "../db/badge-event.ts";
 import {
-  RunTokenMismatchError,
   assertRunToken,
   getSyncState,
+  RunTokenMismatchError,
   updateLastAppliedBlock,
 } from "../db/sync-state.ts";
 
@@ -157,14 +162,13 @@ function badgeIdOf(decoded: DecodedBadgeEvent): bigint {
       return decoded.badgeId;
     case "ignored":
       throw new Error("무시한 로그에 배지가 없다");
+    default:
+      throw new Error("모르는 이벤트 종류다");
   }
 }
 
 /** 전환 검사 실패 때 빈 칸만 채운다. 복구는 상태 복구 절차가 한다. */
-function gapsOf(
-  decoded: DecodedBadgeEvent,
-  blockTime: Date,
-): Parameters<typeof fillBadgeGaps>[2] {
+function gapsOf(decoded: DecodedBadgeEvent, blockTime: Date): Parameters<typeof fillBadgeGaps>[2] {
   switch (decoded.kind) {
     case "issued":
       return { issuedAt: blockTime, issuerAddress: decoded.admin };
@@ -174,6 +178,8 @@ function gapsOf(
       return { returnedAt: blockTime };
     case "ignored":
       throw new Error("무시한 로그에 빈 칸이 없다");
+    default:
+      throw new Error("모르는 이벤트 종류다");
   }
 }
 
@@ -208,11 +214,7 @@ async function applyValidTransition(
  * 3개 외 로그는 반영할 것이 없지만 마지막 반영 블록만 앞으로 옮긴다.
  * 되돌린 범위를 다시 읽을 때 뒤로 가지 않게 단조 증가만 한다.
  */
-async function advanceLastAppliedOnly(
-  pool: Pool,
-  runToken: string,
-  log: ChainLog,
-): Promise<void> {
+async function advanceLastAppliedOnly(pool: Pool, runToken: string, log: ChainLog): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");

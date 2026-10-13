@@ -10,10 +10,10 @@ import {
 import {
   BlockNotFoundError,
   ContractFunctionExecutionError,
-  type Hex,
-  type PublicClient,
   createPublicClient,
+  type Hex,
   http,
+  type PublicClient,
 } from "viem";
 
 /** HTTP 읽기 클라이언트. 시간 제한을 넘기면 실패하고 다시 시도하지 않는다. */

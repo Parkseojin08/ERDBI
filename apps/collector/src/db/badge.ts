@@ -30,10 +30,7 @@ function toBadgeRow(row: BadgeDbRow): BadgeRow {
 }
 
 /** 배지 1건을 읽는다. 없으면 null이다. */
-export async function getBadge(
-  client: DbClient,
-  badgeId: bigint,
-): Promise<BadgeRow | null> {
+export async function getBadge(client: DbClient, badgeId: bigint): Promise<BadgeRow | null> {
   const { rows } = await client.query<BadgeDbRow>("SELECT * FROM badge WHERE id = $1", [
     badgeId.toString(),
   ]);

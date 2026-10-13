@@ -1,30 +1,23 @@
 // @erbdi/shared의 입구. API·수집기·웹이 같아야 하는 규칙만 둔다(구현 계획 4.2).
 export {
-  badgeEventTypes,
-  badgeStatusCodeFromContract,
-  badgeStatusCodeToContract,
-  badgeStatusCodes,
-  isValidTransition,
-  type BadgeEventType,
   type BadgeEventRow,
+  type BadgeEventType,
   type BadgeRow,
   type BadgeStatusCode,
+  badgeEventTypes,
+  badgeStatusCodeFromContract,
+  badgeStatusCodes,
+  badgeStatusCodeToContract,
+  isValidTransition,
   type SyncStateRow,
 } from "./badge.ts";
 export {
+  type BadgeLogInput,
   badgeEventTypeOf,
+  type DecodedBadgeEvent,
   decodeBadgeLog,
   signerOf,
-  type BadgeLogInput,
-  type DecodedBadgeEvent,
 } from "./events.ts";
-export {
-  detectChainReset,
-  type BlockHashLookup,
-  type ExpectedChainState,
-  type ResetReason,
-  type StoredChainState,
-} from "./reset-check.ts";
 export {
   isLowercaseAddress,
   isLowercaseHash,
@@ -33,3 +26,10 @@ export {
   normalizeAddress,
   normalizeHash,
 } from "./normalize.ts";
+export {
+  type BlockHashLookup,
+  detectChainReset,
+  type ExpectedChainState,
+  type ResetReason,
+  type StoredChainState,
+} from "./reset-check.ts";

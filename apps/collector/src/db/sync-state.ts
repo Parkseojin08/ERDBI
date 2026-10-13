@@ -42,7 +42,11 @@ export async function getSyncState(client: DbClient): Promise<SyncStateRow | nul
 /** 첫 실행 행을 만든다. 두 블록은 비운다(0번 블록부터 복구). */
 export async function insertSyncStateInitial(
   client: DbClient,
-  initial: { readonly chainId: number; readonly contractAddress: string; readonly runToken: string },
+  initial: {
+    readonly chainId: number;
+    readonly contractAddress: string;
+    readonly runToken: string;
+  },
 ): Promise<void> {
   await client.query(
     "INSERT INTO sync_state (id, chain_id, contract_address, run_token) VALUES (1, $1, $2, $3)",
@@ -54,10 +58,7 @@ export async function insertSyncStateInitial(
  * 실행 토큰 확인. 트랜잭션의 첫 문장으로 실행한다.
  * 0행이면 다른 수집기가 토큰을 바꿨으므로 RunTokenMismatchError를 던진다.
  */
-export async function assertRunToken(
-  client: DbClient,
-  runToken: string,
-): Promise<void> {
+export async function assertRunToken(client: DbClient, runToken: string): Promise<void> {
   const { rowCount } = await client.query(
     "UPDATE sync_state SET run_token = run_token WHERE id = 1 AND run_token = $1",
     [runToken],
