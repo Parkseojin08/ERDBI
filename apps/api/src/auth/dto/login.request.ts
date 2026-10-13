@@ -19,6 +19,8 @@ export class LoginRequest {
   message!: string;
 
   @ApiProperty({
+    // Hex(템플릿 리터럴 타입)는 컴파일러마다 메타데이터가 달라 형식을 직접 적는다.
+    type: String,
     description: "personal_sign(EIP-191)으로 메시지에 서명한 값. 0x + 16진수 130자(65바이트).",
     pattern: "^0x[0-9a-fA-F]{130}$",
     example: `0x${"ab".repeat(64)}1b`,
