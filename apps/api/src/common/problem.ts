@@ -21,6 +21,7 @@ export const PROBLEMS = {
   "admin-required": { status: 403, title: "관리자만 쓸 수 있다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "already-registered": { status: 409, title: "이미 가입한 지갑이다" },
+  "equipment-unavailable": { status: 409, title: "대여 불가 장비라 신청할 수 없다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
   "photo-too-large": { status: 413, title: "사진이 크기 상한을 넘는다" },
   "unsupported-media-type": { status: 415, title: "지원하지 않는 본문 형식이다" },

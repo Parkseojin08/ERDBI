@@ -263,6 +263,26 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
       expect(await requests.findById("9223372036854775807")).toBeNull();
     });
 
+    test("isEquipmentAvailable: 유효 배지 사본이 없을 때만 가능, 목록의 대여 가능 표시와 같다", async () => {
+      const [none, issued, rented, returned, reissued] = await Promise.all(
+        ["없음", "발급", "대여", "반납", "반납 뒤 재발급"].map((name) => createEquipment(name)),
+      );
+      await insertBadge("900000000000000011", issued?.id ?? "", "ISSUED");
+      await insertBadge("900000000000000012", rented?.id ?? "", "RENTED");
+      await insertBadge("900000000000000013", returned?.id ?? "", "RETURNED");
+      await insertBadge("900000000000000014", reissued?.id ?? "", "RETURNED");
+      await insertBadge("900000000000000015", reissued?.id ?? "", "ISSUED");
+
+      const ids = [none, issued, rented, returned, reissued].map((item) => item?.id ?? "");
+      const decided = await Promise.all(ids.map((id) => requests.isEquipmentAvailable(id)));
+      expect(decided).toEqual([true, false, false, true, false]);
+      expect(await requests.isEquipmentAvailable("9223372036854775807")).toBeNull();
+
+      const listed = await equipment.search({ ...PAGE, q: marker });
+      const byId = new Map(listed.items.map((item) => [item.id, item.available]));
+      expect(ids.map((id) => byId.get(id))).toEqual(decided);
+    });
+
     test("같은 장비를 여러 번 신청할 수 있다", async () => {
       const user = await createUser();
       const target = await createEquipment("노트북");

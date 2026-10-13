@@ -179,6 +179,15 @@ export class InMemoryRequestsRepository
   readonly users = new Map<string, RentalRequest["requester"]>();
   /** 시험용: 배지 사본의 상태(신청 식별자 → 상태) */
   readonly badges = new Map<string, BadgeStatusCode>();
+  /** 시험용: 유효 배지가 있는(대여 불가) 장비 식별자 */
+  readonly unavailableEquipment = new Set<string>();
+
+  isEquipmentAvailable(equipmentId: string): Promise<boolean | null> {
+    if (!this.equipment.has(equipmentId)) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(!this.unavailableEquipment.has(equipmentId));
+  }
 
   create(request: NewRentalRequest): Promise<string | null> {
     const equipmentName = this.equipment.get(request.equipmentId);

@@ -5,6 +5,7 @@ import type { LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseError, type Pool } from "pg";
 import type { PageWindow } from "../common/pagination.ts";
+import { availableSql } from "../equipment/availability.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
 
 /** badge.status(DB 배지 상태 코드). 5단계에서 packages/shared/src/badge.ts로 옮긴다 */
@@ -118,6 +119,18 @@ export class RequestsRepository {
       }
       throw error;
     }
+  }
+
+  /**
+   * 장비가 대여 가능한지(유효 배지 사본이 없는지). 장비가 없으면 null.
+   * 장비 목록의 대여 가능 표시와 같은 판정이다(equipment/availability.ts).
+   */
+  async isEquipmentAvailable(equipmentId: string): Promise<boolean | null> {
+    const { rows } = await this.pool.query<{ available: boolean }>(
+      `SELECT ${availableSql("e.id")} AS available FROM equipment e WHERE e.id = $1`,
+      [equipmentId],
+    );
+    return rows[0]?.available ?? null;
   }
 
   async findById(id: string): Promise<RentalRequest | null> {

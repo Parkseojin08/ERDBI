@@ -2,6 +2,7 @@
 // 조회 범위: 관리자는 전체, 대여자는 본인 신청만. 관리자 여부는 요청마다 컨트랙트로 확인한다.
 import { Injectable } from "@nestjs/common";
 import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
+import { ProblemException } from "../common/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { User } from "../users/users.repository.ts";
 import {
@@ -32,8 +33,19 @@ export class RequestsService {
     this.chain = chain;
   }
 
-  /** 신청. 만든 직후에는 배지가 없어 상태가 신청이다. 장비가 없으면 null. */
+  /**
+   * 신청. 만든 직후에는 배지가 없어 상태가 신청이다. 장비가 없으면 null.
+   * 대여 불가 장비(유효 배지 사본이 있음)면 equipment-unavailable(409)로 거부한다.
+   * 이 검사는 DB 사본 기준의 사전 검사이고, 최종 판단은 발급 때 컨트랙트가 한다.
+   */
   async create(user: User, input: NewRequestInput): Promise<RentalRequest | null> {
+    const available = await this.requests.isEquipmentAvailable(input.equipmentId);
+    if (available === null) {
+      return null;
+    }
+    if (!available) {
+      throw new ProblemException("equipment-unavailable");
+    }
     const id = await this.requests.create({
       userId: user.id,
       equipmentId: input.equipmentId,

@@ -70,6 +70,30 @@ describe("RequestsService", () => {
       expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
     });
 
+    test("대여 불가 장비는 equipment-unavailable로 거부하고 신청을 만들지 않는다", async () => {
+      repository.unavailableEquipment.add("1");
+
+      await expect(
+        service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
+      ).rejects.toMatchObject({ code: "equipment-unavailable" });
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
+      // 다른 장비는 신청할 수 있다.
+      expect(await service.create(ALICE, { equipmentId: "2", reason: "촬영" })).not.toBeNull();
+    });
+
+    test("대여 가능해지면(반납 등) 다시 신청할 수 있다", async () => {
+      repository.unavailableEquipment.add("1");
+      await expect(service.create(ALICE, { equipmentId: "1", reason: "a" })).rejects.toThrow();
+
+      repository.unavailableEquipment.delete("1");
+      expect(await service.create(ALICE, { equipmentId: "1", reason: "a" })).not.toBeNull();
+    });
+
+    test("없는 장비는 대여 불가 검사 전에 null이다", async () => {
+      repository.unavailableEquipment.add("999");
+      expect(await service.create(ALICE, { equipmentId: "999", reason: "a" })).toBeNull();
+    });
+
     test("같은 장비를 여러 번 신청할 수 있다", async () => {
       await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
       await service.create(ALICE, { equipmentId: "1", reason: "두 번째" });
