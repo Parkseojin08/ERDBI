@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadEnvFile } from "node:process";
 import { network } from "hardhat";
-import { encodeFunctionData, isAddress } from "viem";
+import { encodeFunctionData, isAddress, type TransactionReceipt } from "viem";
 import { erbdiBadgeAbi } from "../src/index.ts";
 
 for (const file of [join(import.meta.dirname, "..", "..", "..", ".env")]) {
@@ -55,6 +55,17 @@ function optionalId(name: string): bigint | null {
     throw new Error(`${name}: 0 이상의 정수가 아니다`);
   }
   return BigInt(value);
+}
+
+/**
+ * 채굴된 트랜잭션을 보고한다. 상태가 실패(0)여도 영수증의 상태와 로그 수를 출력하고
+ * 종료 코드 0으로 끝낸다. 전송 자체가 안 된 경우만 바깥 catch에서 종료 코드 1이다.
+ */
+function reportMinedTransaction(label: string, hash: string, receipt: TransactionReceipt): void {
+  console.log(`동작 ${label}`);
+  console.log(
+    `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
+  );
 }
 
 try {
@@ -102,11 +113,10 @@ try {
         ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(
-        `동작 issue (호출 ${admin.account.address}, 대여자 ${renterAddress}, 신청 ${requestId}, 장비 ${equipmentId})`,
-      );
-      console.log(
-        `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
+      reportMinedTransaction(
+        `issue (호출 ${admin.account.address}, 대여자 ${renterAddress}, 신청 ${requestId}, 장비 ${equipmentId})`,
+        hash,
+        receipt,
       );
     } else if (action === "receive") {
       const badgeId = optionalId("SEND_TX_BADGE_ID");
@@ -126,9 +136,10 @@ try {
         ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(`동작 receive (호출 ${renter.account.address}, 배지 ${badgeId})`);
-      console.log(
-        `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
+      reportMinedTransaction(
+        `receive (호출 ${renter.account.address}, 배지 ${badgeId})`,
+        hash,
+        receipt,
       );
     } else if (action === "return") {
       const badgeId = optionalId("SEND_TX_BADGE_ID");
@@ -148,9 +159,10 @@ try {
         ...feeOverrides,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      console.log(`동작 return (호출 ${admin.account.address}, 배지 ${badgeId})`);
-      console.log(
-        `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
+      reportMinedTransaction(
+        `return (호출 ${admin.account.address}, 배지 ${badgeId})`,
+        hash,
+        receipt,
       );
     } else {
       throw new Error(`SEND_TX_ACTION: issue·receive·return 중 하나가 아니다: ${action}`);
