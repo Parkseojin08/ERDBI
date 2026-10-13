@@ -14,8 +14,32 @@
     {
       "files": ["apps/api/**/*.ts"],
       "rules": {
-        "typescript/no-extraneous-class": ["warn", { "allowWithDecorator": true }],
-        "import/no-unassigned-import": ["warn", { "allow": ["reflect-metadata"] }]
+        "typescript/no-extraneous-class": [
+          "warn",
+          {
+            "allowWithDecorator": true
+          }
+        ],
+        "import/no-unassigned-import": [
+          "warn",
+          {
+            "allow": ["reflect-metadata"]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/**/*.ts", "apps/web/**/*.tsx"],
+      "env": {
+        "browser": true
+      },
+      "rules": {
+        "import/no-unassigned-import": [
+          "warn",
+          {
+            "allow": ["**/*.css"]
+          }
+        ]
       }
     }
   ]
