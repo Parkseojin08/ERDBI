@@ -50,16 +50,38 @@ statement를 넣지 않으므로 주소 다음에 빈 줄이 2개다. Nonce 자�
 | 항목 | 값 | 틀리면 |
 |---|---|---|
 | 첫 줄의 도메인 | 웹 주소의 호스트(포트 포함), 예: \`localhost:5173\` (\`window.location.host\`) | \`siwe-domain-mismatch\` |
-| 주소 | 서명하는 지갑 주소(EIP-55 대소문자) | \`signature-invalid\` |
-| statement(선택) | 아무 문장이나 가능. 없어도 된다 | - |
+| 주소 | 서명하는 지갑 주소. EIP-55 대소문자로 적는다 | \`signature-invalid\` |
+| statement(선택) | 넣는다면 EIP-4361이 허용하는 ASCII 문자만 쓴다. 웹은 넣지 않는다 | - |
 | URI | 출처가 웹 주소와 같은 URL, 예: \`http://localhost:5173\` (\`window.location.origin\`) | \`siwe-domain-mismatch\` |
 | Version | \`1\` | \`siwe-message-invalid\` |
 | Chain ID | \`31337\`(설정값 \`CHAIN_ID\`) | \`siwe-chain-mismatch\` |
 | Nonce | \`POST /api/auth/nonce\`의 nonce. 1회용, 수명은 설정값 \`NONCE_TTL\`(기본 5분) | \`nonce-invalid\` |
-| Issued At | 필수(ISO 8601) | \`siwe-message-invalid\` |
-| Expiration Time·Not Before(선택) | 있으면 지금이 그 범위 안이어야 한다 | \`siwe-message-invalid\` |
+| Issued At | 필수. RFC 3339 날짜·시각, 예: \`2026-10-12T00:00:00.000Z\` | \`siwe-message-invalid\` |
+| Expiration Time·Not Before(선택) | RFC 3339 날짜·시각. 있으면 지금이 그 범위 안이어야 한다 | \`siwe-message-invalid\` |
 
-절차: \`POST /api/auth/nonce\` → 메시지 작성 → 지갑 서명 → \`POST /api/auth/login\`에 메시지 원문과 서명 전송. nonce는 로그인 요청에 한 번 쓰면 성공·실패와 관계없이 사라진다. API를 재시작하면 발급해 둔 nonce도 사라진다.
+절차: \`POST /api/auth/nonce\` → 메시지 작성 → 지갑 서명 → \`POST /api/auth/login\`에 메시지 원문과 서명 전송. API를 재시작하면 발급해 둔 nonce도 사라진다.
+
+### 서버가 검증하는 것
+
+클라이언트는 EIP-4361의 ABNF에 맞는 메시지를 보내야 한다. 서버는 아래 항목만 이 순서로 검사하고, 처음 걸린 항목의 code로 거부한다. ABNF 전체 적합성은 검사하지 않는다.
+
+1. 본문 형식: \`message\`는 1~2000자 문자열, \`signature\`는 \`0x\` + 16진수 130자. 아니면 \`validation-failed\`.
+2. 필수 항목을 읽을 수 있는지(\`siwe-message-invalid\`): 줄바꿈은 LF. 첫 줄이 \`<도메인> wants you to sign in with your Ethereum account:\`이고, 다음 줄이 \`0x\` + 16진수 40자인 주소이며, \`URI\`·\`Version\`·\`Chain ID\`(숫자)·\`Nonce\`(영문자·숫자)·\`Issued At\` 줄이 이 순서로 이어진다. Version은 \`1\`, Issued At은 RFC 3339 날짜·시각(\`T\`와 \`Z\` 또는 \`+09:00\` 꼴의 시간대 필수)이어야 한다.
+3. Nonce(\`nonce-invalid\`): 이 API 프로세스가 발급했고, 만료 전이며, 아직 쓰지 않은 값. 2번을 통과한 요청의 nonce는 이 검사에서 지워지므로 그 뒤 검사에서 거부돼도 다시 쓸 수 없다.
+4. 도메인·URI(\`siwe-domain-mismatch\`): 첫 줄의 도메인이 웹 주소의 호스트(포트 포함)와 글자 그대로 같다. 첫 줄에 스킴(\`http://\`)이 있으면 웹 주소의 스킴과 같다. URI의 출처(스킴·호스트·포트)가 웹 주소와 같다(경로·쿼리는 보지 않는다).
+5. Chain ID(\`siwe-chain-mismatch\`): 설정값 \`CHAIN_ID\`와 같다.
+6. Expiration Time·Not Before(\`siwe-message-invalid\`): 있으면 RFC 3339 날짜·시각이어야 하고, 지금이 Expiration Time 이전이며 Not Before 이후(같은 시각 포함)다.
+7. 서명(\`signature-invalid\`): 서명에서 복구한 주소가 메시지의 주소와 같다(EIP-191 \`personal_sign\`, 대소문자 구분 없이 비교). 컨트랙트 지갑 서명(ERC-1271)은 확인하지 않는다.
+
+### 서버가 검증하지 않는 것
+
+아래는 EIP-4361에 어긋나도 서버가 거부하지 않는다. 받아들인다는 뜻이지 보내도 된다는 뜻이 아니다.
+
+- 주소의 EIP-55 대소문자: 모두 소문자·모두 대문자이거나 체크섬이 틀린 주소도 통과한다. 서버는 주소를 소문자로 바꿔 토큰·DB·응답에 쓴다.
+- statement의 문자 범위: ASCII가 아닌 문자가 있어도 통과한다. statement 내용은 쓰지 않는다.
+- 정의되지 않은 줄: statement 자리나 메시지 끝에 다른 줄이 더 있어도 통과한다.
+- Request ID·Resources의 값, URI에 쓴 문자(출처만 본다).
+- Issued At의 값이 지금과 가까운지(형식만 본다). 로그인 메시지의 유효 시간은 nonce의 수명으로 정해진다.
 
 ## 쿠키
 

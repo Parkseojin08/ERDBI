@@ -3,9 +3,15 @@ import { decodeJwt } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { issueNonce, login, parseSetCookies, postLogin, prepareLogin } from "../testing/http.ts";
-import { createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
+import { buildSiweMessage, createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
 import { hashRefreshToken } from "./token.service.ts";
+
+/** 주소의 첫 영문자 대소문자를 뒤집어 EIP-55 체크섬을 틀리게 한다. */
+const flipFirstLetterCase = (address: string) =>
+  address.replace(/[a-fA-F]/, (letter) =>
+    letter === letter.toLowerCase() ? letter.toUpperCase() : letter.toLowerCase(),
+  );
 
 describe("POST /api/auth/login", () => {
   let ctx: TestApp;
@@ -30,6 +36,15 @@ describe("POST /api/auth/login", () => {
     chainId: ctx.config.chainId,
     nonce: await issueNonce(ctx),
   });
+
+  /** 정상 메시지를 고친 뒤 그 원문에 서명한다. */
+  async function signAltered(
+    wallet: TestWallet,
+    alter: (message: string) => string,
+  ): Promise<{ message: string; signature: string }> {
+    const message = alter(buildSiweMessage(wallet, await siweContext()));
+    return { message, signature: await wallet.account.signMessage({ message }) };
+  }
 
   async function expectProblem(body: object, status: number, code: string): Promise<void> {
     const response = await postLogin(ctx, body).expect(status);
@@ -245,6 +260,84 @@ describe("POST /api/auth/login", () => {
       await postLogin(ctx, await signLogin(wallet, context, { chainId: 1 })).expect(400);
       const response = await postLogin(ctx, await signLogin(wallet, context)).expect(401);
       expect(response.body.code).toBe("nonce-invalid");
+    });
+  });
+
+  // 서버는 EIP-4361의 ABNF 전체를 검사하지 않는다(명세 설명 "서버가 검증하지 않는 것").
+  // 검증을 넓히거나 좁히면 이 테스트와 명세 설명을 함께 고친다.
+  describe("받아들이는 범위", () => {
+    test("주소가 소문자인 메시지도 통과하고, 토큰·저장·응답의 주소는 소문자다", async () => {
+      const wallet = createTestWallet();
+      await register(wallet);
+      const body = await signAltered(wallet, (message) =>
+        message.replace(wallet.account.address, wallet.address),
+      );
+      expect(body.message).toContain(`\n${wallet.address}\n`);
+      expect(body.message).not.toContain(wallet.account.address);
+
+      const response = await postLogin(ctx, body).expect(200);
+      expect(response.body).toEqual({ address: wallet.address, registered: true });
+      expect(response.body.address).toMatch(/^0x[0-9a-f]{40}$/);
+
+      const cookies = parseSetCookies(response);
+      expect(decodeJwt(cookies.erbdi_access?.value ?? "").sub).toBe(wallet.address);
+      const refresh = cookies.erbdi_refresh?.value ?? "";
+      expect(decodeJwt(refresh).sub).toBe(wallet.address);
+      // 소문자 주소로 저장한 사용자 행에 refresh 해시가 들어간다.
+      expect(ctx.users.storedRefresh(wallet.address)?.hash).toBe(hashRefreshToken(refresh));
+    });
+
+    test.each([
+      ["주소가 모두 대문자", (address: string) => `0x${address.slice(2).toUpperCase()}`],
+      ["주소의 EIP-55 체크섬이 틀림", flipFirstLetterCase],
+    ])("%s: 통과하고 응답 주소는 소문자다", async (_name, rewrite) => {
+      const wallet = createTestWallet();
+      const body = await signAltered(wallet, (message) =>
+        message.replace(wallet.account.address, rewrite(wallet.account.address)),
+      );
+      const response = await postLogin(ctx, body).expect(200);
+      expect(response.body).toEqual({ address: wallet.address, registered: false });
+    });
+
+    test.each([
+      ["statement에 ASCII가 아닌 문자", (m: string) => m.replace("\n\n\n", "\n\nERBDI 로그인\n\n")],
+      [
+        "statement 자리에 정의되지 않은 줄",
+        (m: string) => m.replace("\n\n\n", "\n\n\n줄 1\n줄 2\n"),
+      ],
+      ["메시지 끝에 정의되지 않은 줄", (m: string) => `${m}\n정의되지 않은 줄`],
+      [
+        "Request ID·Resources 값이 형식에 맞지 않음",
+        (m: string) => `${m}\nRequest ID: 요청 1\nResources:\n- URI 아님`,
+      ],
+      ["URI에 허용되지 않는 문자", (m: string) => m.replace(/^URI: (.+)$/m, "URI: $1/a b<>")],
+      ["Issued At이 먼 미래", (m: string) => m.replace(/^Issued At: \d{4}/m, "Issued At: 2099")],
+    ])("%s: 통과한다", async (_name, alter) => {
+      const wallet = createTestWallet();
+      const body = await signAltered(wallet, alter);
+      const response = await postLogin(ctx, body).expect(200);
+      expect(response.body).toEqual({ address: wallet.address, registered: false });
+    });
+
+    test.each([
+      ["줄바꿈이 CRLF", (m: string) => m.replaceAll("\n", "\r\n")],
+      ["Version이 1이 아님", (m: string) => m.replace("Version: 1", "Version: 2")],
+      ["주소가 16진수 40자가 아님", (m: string) => m.replace(/^0x.{4}/m, "0x")],
+      ["Issued At에 시간대가 없음", (m: string) => m.replace(/^(Issued At: .+)Z$/m, "$1")],
+      ["Issued At이 날짜뿐", (m: string) => m.replace(/^(Issued At: [^T]+)T.+$/m, "$1")],
+      ["Expiration Time이 날짜·시각이 아님", (m: string) => `${m}\nExpiration Time: tomorrow`],
+    ])("%s: siwe-message-invalid", async (_name, alter) => {
+      const body = await signAltered(createTestWallet(), alter);
+      await expectProblem(body, 400, "siwe-message-invalid");
+    });
+
+    test("필수 항목을 읽지 못해 거부한 요청의 nonce는 지워지지 않는다", async () => {
+      const wallet = createTestWallet();
+      const context = await siweContext();
+      const message = buildSiweMessage(wallet, context).replace("Version: 1", "Version: 2");
+      const signature = await wallet.account.signMessage({ message });
+      await expectProblem({ message, signature }, 400, "siwe-message-invalid");
+      await postLogin(ctx, await signLogin(wallet, context)).expect(200);
     });
   });
 

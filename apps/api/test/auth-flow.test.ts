@@ -108,6 +108,28 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(again.cookies.erbdi_refresh).toBeDefined();
   });
 
+  test("주소를 소문자로 적은 로그인 메시지도 통과하고 users에는 소문자 주소로 가입된다", async () => {
+    // 서버는 주소의 EIP-55 대소문자를 검사하지 않는다(명세 설명 "서버가 검증하지 않는 것").
+    const api = client();
+    const signed = await api.signLogin(renter);
+    const message = signed.message.replace(renter.account.address, renter.address);
+    expect(message).not.toBe(signed.message);
+    const signature = await renter.account.signMessage({ message });
+
+    const loggedIn = await api.post("/api/auth/login", { message, signature });
+    expect(loggedIn.status).toBe(200);
+    expect(loggedIn.body).toEqual({ address: renter.address, registered: false });
+
+    const signedUp = await api.post("/api/me", SIGNUP);
+    expect(signedUp.status).toBe(201);
+    expect(signedUp.body).toMatchObject({ address: renter.address, registered: true });
+    const { rows } = await pool.query(
+      "SELECT wallet_address FROM users WHERE lower(wallet_address) = $1",
+      [renter.address],
+    );
+    expect(rows).toEqual([{ wallet_address: renter.address }]);
+  });
+
   test("로그인 쿠키 속성: HttpOnly, Secure, SameSite=Strict, Path, Max-Age", async () => {
     const api = client();
     await api.login(admin);
