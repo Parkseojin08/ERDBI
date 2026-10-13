@@ -17,6 +17,8 @@ export const PROBLEMS = {
     title: "refresh token이 없거나 만료·재사용·로그아웃됐다. 다시 로그인한다",
   },
   "origin-not-allowed": { status: 403, title: "허용하지 않는 출처의 요청이다" },
+  "not-registered": { status: 403, title: "가입을 마쳐야 쓸 수 있다" },
+  "admin-required": { status: 403, title: "관리자만 쓸 수 있다" },
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "already-registered": { status: 409, title: "이미 가입한 지갑이다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },

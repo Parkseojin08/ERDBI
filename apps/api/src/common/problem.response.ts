@@ -55,23 +55,48 @@ export class ProblemResponse {
   errors?: ProblemFieldErrorResponse[];
 }
 
-/** 이 경로가 돌려줄 수 있는 오류 코드를 명세에 적는다. 상태 코드별로 묶는다. */
+const PROBLEM_CODES_KEY = Symbol("erbdi:problem-codes");
+
+function describeCodes(codes: readonly ProblemCode[]): string {
+  return codes
+    .toSorted((a, b) => a.localeCompare(b))
+    .map((code) => `\`${code}\`: ${PROBLEMS[code].title}`)
+    .join("<br>");
+}
+
+/**
+ * 이 경로가 돌려줄 수 있는 오류 코드를 명세에 적는다. 상태 코드별로 묶는다.
+ * 한 메서드에 여러 번 붙이면(권한 데코레이터 + 경로별 코드) 코드를 합친다.
+ */
 export function ApiProblems(...codes: ProblemCode[]): MethodDecorator {
-  const byStatus = new Map<number, ProblemCode[]>();
-  for (const code of codes) {
-    const { status } = PROBLEMS[code];
-    byStatus.set(status, [...(byStatus.get(status) ?? []), code]);
-  }
-  return applyDecorators(
-    ApiExtraModels(ProblemResponse),
-    ...Array.from(byStatus, ([status, statusCodes]) =>
-      ApiResponse({
-        status,
-        description: statusCodes.map((code) => `\`${code}\`: ${PROBLEMS[code].title}`).join("<br>"),
-        content: {
-          [PROBLEM_CONTENT_TYPE]: { schema: { $ref: getSchemaPath(ProblemResponse) } },
-        },
-      }),
-    ),
-  );
+  return (target, propertyKey, descriptor) => {
+    const handler: unknown = descriptor.value;
+    if (typeof handler !== "function") {
+      throw new TypeError("ApiProblems는 메서드에만 붙인다");
+    }
+    const previous: unknown = Reflect.getMetadata(PROBLEM_CODES_KEY, handler);
+    const all = new Set<ProblemCode>(Array.isArray(previous) ? previous : []);
+    for (const code of codes) {
+      all.add(code);
+    }
+    Reflect.defineMetadata(PROBLEM_CODES_KEY, [...all], handler);
+
+    const byStatus = new Map<number, ProblemCode[]>();
+    for (const code of all) {
+      const { status } = PROBLEMS[code];
+      byStatus.set(status, [...(byStatus.get(status) ?? []), code]);
+    }
+    applyDecorators(
+      ApiExtraModels(ProblemResponse),
+      ...Array.from(byStatus, ([status, statusCodes]) =>
+        ApiResponse({
+          status,
+          description: describeCodes(statusCodes),
+          content: {
+            [PROBLEM_CONTENT_TYPE]: { schema: { $ref: getSchemaPath(ProblemResponse) } },
+          },
+        }),
+      ),
+    )(target, propertyKey, descriptor);
+  };
 }

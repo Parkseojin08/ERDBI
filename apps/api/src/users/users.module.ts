@@ -8,6 +8,7 @@ import { UsersService } from "./users.service.ts";
   imports: [TokenModule],
   controllers: [MeController],
   providers: [UsersRepository, UsersService],
-  exports: [UsersRepository],
+  // 권한 데코레이터(auth/guards/require.ts)를 쓰는 모듈이 이 모듈만 가져오면 되게 함께 내보낸다.
+  exports: [UsersRepository, TokenModule],
 })
 export class UsersModule {}
