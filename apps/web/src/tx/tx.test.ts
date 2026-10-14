@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { contractAddress, txStatusIntervalMs } from "./config.ts";
-import { addTxHash, clearTxHashes, loadTxHashes, removeTxHash } from "./storage.ts";
+import { addTxHash, clearTxHashes, loadTxHashes, removeTxHash, txStorage } from "./storage.ts";
 
 const HASH = `0x${"a1".repeat(32)}`;
 
@@ -51,6 +51,35 @@ describe("tx storage", () => {
     addTxHash(HASH);
     clearTxHashes();
     expect(loadTxHashes()).toEqual([]);
+  });
+});
+
+describe("tx storage snapshot", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  // useSyncExternalStore는 getSnapshot이 같은 저장 상태에서 같은 참조를 돌려줘야 한다.
+  // 매번 새 배열을 만들면 React가 무한 갱신(Maximum update depth exceeded)을 낸다.
+  test("저장 상태가 같으면 같은 참조를 돌려준다", () => {
+    vi.stubGlobal("sessionStorage", fakeStorage());
+    addTxHash(HASH);
+    const first = txStorage.getSnapshot();
+    expect(txStorage.getSnapshot()).toBe(first);
+    expect(txStorage.getSnapshot()).toBe(first);
+    expect(first).toEqual([HASH]);
+  });
+
+  test("저장 상태가 바뀌면 새 참조를 돌려주고 알린다", () => {
+    vi.stubGlobal("sessionStorage", fakeStorage());
+    const listener = vi.fn();
+    const unsubscribe = txStorage.subscribe(listener);
+    const before = txStorage.getSnapshot();
+    addTxHash(HASH);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(txStorage.getSnapshot()).not.toBe(before);
+    expect(txStorage.getSnapshot()).toEqual([HASH]);
+    unsubscribe();
   });
 });
 

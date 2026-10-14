@@ -19,16 +19,41 @@ function storage(): Storage | null {
   }
 }
 
-function read(): string[] {
+function readRaw(): string | null {
   const store = storage();
-  if (store === null) return [];
+  if (store === null) return null;
   try {
-    const parsed: unknown = JSON.parse(store.getItem(KEY) ?? "[]");
+    return store.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+function parse(raw: string | null): string[] {
+  if (raw === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return [...new Set(parsed.filter((item): item is string => isLowercaseHash(item)))];
   } catch {
     return [];
   }
+}
+
+function read(): string[] {
+  return parse(readRaw());
+}
+
+// useSyncExternalStore의 getSnapshot은 저장 내용이 같으면 같은 참조를 돌려줘야 한다.
+// 매번 새 배열을 만들면 React가 무한 갱신을 일으키므로, 저장된 원문이 바뀔 때만 다시 만든다.
+let snapshotCache: { raw: string | null; hashes: string[] } | null = null;
+
+function getSnapshot(): string[] {
+  const raw = readRaw();
+  if (snapshotCache === null || snapshotCache.raw !== raw) {
+    snapshotCache = { raw, hashes: parse(raw) };
+  }
+  return snapshotCache.hashes;
 }
 
 function write(hashes: readonly string[]): void {
@@ -81,4 +106,4 @@ if (typeof window !== "undefined") {
   });
 }
 
-export const txStorage = { subscribe, getSnapshot: read };
+export const txStorage = { subscribe, getSnapshot };
