@@ -134,15 +134,19 @@ contract ErbdiBadgeTest {
         badge.returnBadge(badgeId);
     }
 
-    function test_Return_RevertsIfCallerIsRenter() public {
-        // 관리자 ADMIN이 대여자인 배지(ADMIN_2가 발급)
-        vm.prank(ADMIN_2);
+    function test_Return_SucceedsWhenCallerIsRenter() public {
+        // 관리자가 자기 신청으로 발급하고 수령한 뒤 자기 배지를 반납 확인한다(2026-10-14 결정).
+        vm.prank(ADMIN);
         uint256 badgeId = badge.issueBadge(REQ_1, EQ_1, ADMIN);
         vm.prank(ADMIN);
         badge.receiveBadge(badgeId);
-        vm.expectRevert(abi.encodeWithSelector(ErbdiBadge.CallerIsRenter.selector, ADMIN));
         vm.prank(ADMIN);
         badge.returnBadge(badgeId);
+        require(
+            badge.getBadge(badgeId).status == ErbdiBadge.BadgeStatus.Returned,
+            "status returned"
+        );
+        require(badge.activeBadgeByEquipment(EQ_1) == 0, "active badge cleared");
     }
 
     function test_Return_RevertsIfNotRented() public {

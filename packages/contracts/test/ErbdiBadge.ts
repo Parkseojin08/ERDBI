@@ -414,20 +414,14 @@ describe("ErbdiBadge", async () => {
       assert.equal((await contract.read.getBadge([badgeId])).status, badgeStatus.Rented);
     });
 
-    it("실패 3/4 호출자 = 대여자: 관리자가 자기 배지를 반납할 수 없다", async () => {
+    it("성공 호출자 = 대여자: 관리자가 자기 신청으로 발급하고 자기 배지를 반납 확인할 수 있다", async () => {
       const { contract } = await networkHelpers.loadFixture(deployFixture);
-      // 관리자 1번이 대여자인 배지(2번 관리자가 발급)
-      const badgeId = await issue(contract, REQ_1, EQ_1, admin1Address, admin2);
+      // 관리자 1번이 자기 신청으로 발급하고 본인이 수령한 뒤 직접 반납 확인한다(2026-10-14 결정).
+      const badgeId = await issue(contract, REQ_1, EQ_1, admin1Address, admin1);
       await receive(contract, badgeId, admin1);
-      await viem.assertions.revertWithCustomErrorWithArgs(
-        contract.write.returnBadge([badgeId], { account: admin1.account }),
-        contract,
-        "CallerIsRenter",
-        [admin1Address],
-      );
-      // 다른 관리자는 반납할 수 있다.
-      await giveBack(contract, badgeId, admin2);
+      await giveBack(contract, badgeId, admin1);
       assert.equal((await contract.read.getBadge([badgeId])).status, badgeStatus.Returned);
+      assert.equal(await contract.read.activeBadgeByEquipment([EQ_1]), 0n);
     });
 
     it("실패 4/4 대여 중 아님: 수령 전 승인(회수 없음)·이미 반납", async () => {

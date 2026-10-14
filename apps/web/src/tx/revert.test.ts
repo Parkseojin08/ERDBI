@@ -58,7 +58,7 @@ describe("txFailureMessage", () => {
     );
   });
 
-  test("규칙 단위 5개는 단위 문구, 나머지 13개는 트랜잭션 실패다", () => {
+  test("규칙 단위 4개는 단위 문구, 나머지 14개는 트랜잭션 실패다", () => {
     expect(txFailureMessage(walletError(revertDataOf("NotAdmin")), "issue")).toBe(
       revertUnitMessages.admin,
     );
@@ -71,14 +71,8 @@ describe("txFailureMessage", () => {
     expect(txFailureMessage(walletError(revertDataOf("BadgeNotRented")), "return")).toBe(
       revertUnitMessages.transitionReturn,
     );
-    // 발급은 본인 신청을 막지 않으므로 CallerIsRenter가 나와도 규칙 단위 문구가 없다(트랜잭션 실패).
-    expect(txFailureMessage(walletError(revertDataOf("CallerIsRenter")), "issue")).toBe(
-      TX_FAILED_MESSAGE,
-    );
-    expect(txFailureMessage(walletError(revertDataOf("CallerIsRenter")), "return")).toBe(
-      revertUnitMessages.selfReturn,
-    );
     for (const name of [
+      "CallerIsRenter",
       "RequestAlreadyIssued",
       "ZeroRenterAddress",
       "BadgeNotFound",
