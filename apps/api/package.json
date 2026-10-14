@@ -13,7 +13,8 @@
     "auth:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/auth-check.ts",
     "r2:check": "node --env-file-if-exists=.env scripts/r2-check.ts",
     "r2:cleanup": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/r2-cleanup.ts",
-    "stage4:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/stage4-check.ts"
+    "stage4:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/stage4-check.ts",
+    "stage6:check": "node --env-file-if-exists=../../.env --env-file-if-exists=.env scripts/stage6-check.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1147.0",
