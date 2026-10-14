@@ -5,7 +5,7 @@ import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { decodeErrorResult, type Hex } from "viem";
 import { isUserRejection } from "../wallet/errors.ts";
 
-/** 웹이 요청한 전환 동작. CallerIsRenter 문구를 고르는 데 쓴다. */
+/** 웹이 요청한 전환 동작. */
 export type TxAction = "issue" | "receive" | "return";
 
 /** 해석 실패·단위 밖 에러·그 밖의 지갑 오류의 문구. */
@@ -15,8 +15,8 @@ export const TX_FAILED_MESSAGE = "트랜잭션이 실패했습니다.";
 export const SIGN_REJECTED_MESSAGE = "서명을 거부했습니다.";
 
 /**
- * 규칙 단위 문구. CallerIsRenter는 반납 확인에서만 규칙 단위 문구가 있다.
- * 발급은 본인 신청도 허용하므로(관리자가 자기 신청에 발급) 발급에서 CallerIsRenter는 나오지 않는다.
+ * 규칙 단위 문구: 관리자 권한 없음, 장비 중복 대여, 상태 전환 불가.
+ * 관리자는 자기 신청에 발급하고 자기 배지를 반납 확인할 수 있어 자기 배지 문구는 없다.
  */
 export const revertUnitMessages = {
   admin: "관리자 권한이 없어 처리할 수 없습니다.",
@@ -25,11 +25,10 @@ export const revertUnitMessages = {
     "수령 확인을 할 수 없는 상태입니다. 수령 전 승인 상태의 대여권만 수령 확인을 할 수 있습니다.",
   transitionReturn:
     "반납 확인을 할 수 없는 상태입니다. 대여 중인 대여권만 반납 확인을 할 수 있습니다.",
-  selfReturn: "본인이 대여자인 대여권은 반납 확인을 할 수 없습니다.",
 } as const;
 
-/** 규칙 단위에 드는 에러 5개. 나머지 13개는 트랜잭션 실패다. */
-function unitOf(errorName: string, action: TxAction): string | null {
+/** 규칙 단위에 드는 에러 4개. 나머지 14개는 트랜잭션 실패다. */
+function unitOf(errorName: string): string | null {
   switch (errorName) {
     case "NotAdmin":
       return revertUnitMessages.admin;
@@ -39,9 +38,6 @@ function unitOf(errorName: string, action: TxAction): string | null {
       return revertUnitMessages.transitionReceive;
     case "BadgeNotRented":
       return revertUnitMessages.transitionReturn;
-    case "CallerIsRenter":
-      // 발급에서는 나오지 않는다. 나오면 규칙 단위 문구가 없으므로 null(트랜잭션 실패)로 둔다.
-      return action === "return" ? revertUnitMessages.selfReturn : null;
     default:
       return null;
   }
@@ -80,11 +76,11 @@ export function revertErrorName(error: unknown): string | null {
 }
 
 /** 트랜잭션 요청 실패를 화면 문구로 바꾼다. 해시가 없어 해시 없이 보인다. */
-export function txFailureMessage(error: unknown, action: TxAction): string {
+export function txFailureMessage(error: unknown, _action: TxAction): string {
   if (isUserRejection(error)) return SIGN_REJECTED_MESSAGE;
   const name = revertErrorName(error);
   if (name !== null) {
-    const message = unitOf(name, action);
+    const message = unitOf(name);
     if (message !== null) return message;
   }
   return TX_FAILED_MESSAGE;
