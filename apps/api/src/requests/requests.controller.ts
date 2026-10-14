@@ -1,11 +1,19 @@
-import { Body, Controller, Get, Header, Post, Query } from "@nestjs/common";
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Get, Header, Param, Post, Query } from "@nestjs/common";
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+} from "@nestjs/swagger";
 import { CurrentUser } from "../auth/guards/registered.guard.ts";
-import { RequireRegistered } from "../auth/guards/require.ts";
+import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
+import { ROW_ID_PATTERN } from "../common/page.query.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import type { User } from "../users/users.repository.ts";
+import { IssueInputResponse, RentalRequestDetailResponse } from "./dto/request-detail.dto.ts";
 import {
   RentalRequestCreate,
   RentalRequestListQuery,
@@ -13,9 +21,10 @@ import {
   RentalRequestResponse,
 } from "./dto/requests.dto.ts";
 import type { RentalRequest } from "./requests.repository.ts";
+import type { RentalRequestListItem } from "./requests.service.ts";
 import { RequestsService } from "./requests.service.ts";
 
-function toResponse(request: RentalRequest): RentalRequestResponse {
+function toResponse(request: RentalRequestListItem): RentalRequestResponse {
   return {
     id: request.id,
     equipment: { id: request.equipmentId, name: request.equipmentName },
@@ -28,6 +37,35 @@ function toResponse(request: RentalRequest): RentalRequestResponse {
       contact: request.requester.contact,
       address: request.requester.walletAddress,
     },
+    pending: request.pending,
+  };
+}
+
+function toDetailResponse(detail: {
+  readonly id: string;
+  readonly equipmentId: string;
+  readonly equipmentName: string;
+  readonly reason: string;
+  readonly requester: RentalRequest["requester"];
+  readonly status: RentalRequestDetailResponse["status"];
+  readonly pending: boolean;
+  readonly badge: RentalRequestDetailResponse["badge"];
+  readonly history: RentalRequestDetailResponse["history"];
+}): RentalRequestDetailResponse {
+  return {
+    id: detail.id,
+    equipment: { id: detail.equipmentId, name: detail.equipmentName },
+    reason: detail.reason,
+    status: detail.status,
+    requester: {
+      name: detail.requester.name,
+      department: detail.requester.department,
+      contact: detail.requester.contact,
+      address: detail.requester.walletAddress,
+    },
+    pending: detail.pending,
+    badge: detail.badge,
+    history: detail.history,
   };
 }
 
@@ -62,7 +100,8 @@ export class RequestsController {
     if (created === null) {
       throw new ProblemException("not-found");
     }
-    return toResponse(created);
+    // 만든 직후에는 배지가 없어 처리 중이 아니다.
+    return toResponse({ ...created, pending: false });
   }
 
   @Get()
@@ -71,7 +110,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 목록",
     description:
-      "관리자는 전체, 대여자는 본인 신청만 본다. 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 최근 신청이 먼저다.",
+      "관리자는 전체, 대여자는 본인 신청만 본다. 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 반영 대기면 그 신청 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 최근 신청이 먼저다.",
   })
   @ApiOkResponse({ type: RentalRequestPageResponse })
   @ApiProblems("validation-failed", "chain-unavailable")
@@ -89,6 +128,48 @@ export class RequestsController {
       total: page.total,
       page: page.page,
       size: page.size,
+      syncPending: page.syncPending,
     };
+  }
+
+  @Get(":id/issue-input")
+  @RequireAdmin()
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "발급 입력값 (관리자)",
+    description:
+      "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 관리자가 본인 신청에도 발급할 수 있다. 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
+  })
+  @ApiParam({
+    name: "id",
+    description: "신청 식별자(10진수 문자열). 형식이 아니면 not-found다.",
+    schema: { type: "string", pattern: ROW_ID_PATTERN },
+  })
+  @ApiOkResponse({ type: IssueInputResponse })
+  @ApiProblems("not-found", "request-already-issued", "equipment-badge-active")
+  async issueInput(@Param("id") id: string): Promise<IssueInputResponse> {
+    return this.requests.issueInput(id);
+  }
+
+  @Get(":id")
+  @RequireRegistered()
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "신청 상세",
+    description:
+      "관리자·본인만 본다. 남의 신청도 없는 신청과 같은 not-found다. 상태·처리 중은 최상위 한 벌로 둔다(상태는 컨트랙트 기준). 배지 이력은 badge_event에서 읽는다. 반영 대기 중인 전환은 아직 이력에 없다.",
+  })
+  @ApiParam({
+    name: "id",
+    description: "신청 식별자(10진수 문자열). 형식이 아니면 not-found다.",
+    schema: { type: "string", pattern: ROW_ID_PATTERN },
+  })
+  @ApiOkResponse({ type: RentalRequestDetailResponse })
+  @ApiProblems("not-found")
+  async get(
+    @CurrentUser() user: User,
+    @Param("id") id: string,
+  ): Promise<RentalRequestDetailResponse> {
+    return toDetailResponse(await this.requests.getDetail(user, id));
   }
 }

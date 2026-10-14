@@ -4,11 +4,15 @@
 // 토큰은 HttpOnly 쿠키라 여기서 읽지 않는다. 브라우저가 같은 출처 요청에 쿠키를 싣는다.
 
 import {
+  type BadgeHistoryPage,
   type EndpointName,
   type Equipment,
+  type EquipmentAdminDetail,
+  type EquipmentDetail,
   type EquipmentPage,
   type ErrorCode,
   endpoints,
+  type IssueInput,
   isModel,
   type LoginRequest,
   type LoginResponse,
@@ -18,10 +22,13 @@ import {
   type Problem,
   type RentalRequest,
   type RentalRequestCreate,
+  type RentalRequestDetail,
   type RentalRequestPage,
   type RequestStatus,
   type SchemaName,
   type SignupRequest,
+  type Statistics,
+  type TransactionStatus,
 } from "./api-schema.ts";
 
 /** 브라우저 안 모든 탭이 함께 쓰는 갱신 락 이름. */
@@ -91,7 +98,7 @@ export interface ApiClient {
   /** GET /api/equipment */
   listEquipment(query?: PageQuery & { q?: string }): Promise<EquipmentPage>;
   /** GET /api/equipment/{id} */
-  getEquipment(id: string): Promise<Equipment>;
+  getEquipment(id: string): Promise<EquipmentDetail | EquipmentAdminDetail>;
   /** POST /api/equipment (multipart/form-data) */
   createEquipment(input: EquipmentInput & { name: string }): Promise<Equipment>;
   /** PATCH /api/equipment/{id} (multipart/form-data) */
@@ -100,6 +107,16 @@ export interface ApiClient {
   createRequest(body: RentalRequestCreate): Promise<RentalRequest>;
   /** GET /api/requests */
   listRequests(query?: PageQuery & { status?: RequestStatus }): Promise<RentalRequestPage>;
+  /** GET /api/requests/{id} */
+  getRequest(id: string): Promise<RentalRequestDetail>;
+  /** GET /api/requests/{id}/issue-input */
+  getIssueInput(id: string): Promise<IssueInput>;
+  /** GET /api/transactions/{hash} */
+  getTransaction(hash: string): Promise<TransactionStatus>;
+  /** GET /api/equipment/{id}/badges */
+  listEquipmentBadges(id: string, query?: PageQuery): Promise<BadgeHistoryPage>;
+  /** GET /api/statistics */
+  getStatistics(): Promise<Statistics>;
   /** 로그인이 풀렸을 때 부를 함수를 정한다(화면 쪽에서 나중에 연결한다). */
   setSessionExpiredHandler(handler: (() => void) | undefined): void;
 }
@@ -110,6 +127,8 @@ interface RequestInput {
   form?: FormData;
   /** 경로의 {id}를 바꿀 값. */
   id?: string;
+  /** 경로의 {hash}를 바꿀 값. */
+  hash?: string;
   query?: Record<string, string | number | undefined>;
 }
 
@@ -170,6 +189,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     const { method } = endpoints[endpoint];
     let path: string = endpoints[endpoint].path;
     if (input.id !== undefined) path = path.replace("{id}", encodeURIComponent(input.id));
+    if (input.hash !== undefined) path = path.replace("{hash}", encodeURIComponent(input.hash));
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(input.query ?? {})) {
       if (value !== undefined) params.set(key, String(value));
@@ -253,7 +273,14 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     signup: async (body) => expectModel("MeResponse", await requestInLock("signup", { body })),
     listEquipment: async (query = {}) =>
       expectModel("EquipmentPage", await request("equipmentList", { query })),
-    getEquipment: async (id) => expectModel("Equipment", await request("equipmentGet", { id })),
+    getEquipment: async (id): Promise<EquipmentDetail | EquipmentAdminDetail> => {
+      const value: unknown = await request("equipmentGet", { id });
+      // holder 필드가 있으면 관리자 응답이다(대여자 응답에는 필드 자체가 없다).
+      if (typeof value === "object" && value !== null && "holder" in value) {
+        return expectModel("EquipmentAdminDetail", value);
+      }
+      return expectModel("EquipmentDetail", value);
+    },
     // 쿠키를 바꾸지 않는 요청이므로 일반 요청처럼 401일 때만 갱신 락을 쓴다.
     createEquipment: async (input) =>
       expectModel(
@@ -269,6 +296,14 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       expectModel("RentalRequest", await request("requestCreate", { body })),
     listRequests: async (query = {}) =>
       expectModel("RentalRequestPage", await request("requestList", { query })),
+    getRequest: async (id) =>
+      expectModel("RentalRequestDetail", await request("requestDetail", { id })),
+    getIssueInput: async (id) => expectModel("IssueInput", await request("issueInput", { id })),
+    getTransaction: async (hash) =>
+      expectModel("TransactionStatus", await request("transactionStatus", { hash })),
+    listEquipmentBadges: async (id, query = {}) =>
+      expectModel("BadgeHistoryPage", await request("equipmentBadges", { id, query })),
+    getStatistics: async () => expectModel("Statistics", await request("statistics")),
     setSessionExpiredHandler(handler) {
       onSessionExpired = handler;
     },

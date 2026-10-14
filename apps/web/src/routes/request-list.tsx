@@ -71,21 +71,23 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
           </p>
         ) : (
           <>
+            {list.data.syncPending && (
+              <p className="notice" role="status">
+                전체 처리 중
+              </p>
+            )}
             <ul className="rows">
               {list.data.items.map((item) => (
                 <li key={item.id} className="row row-top">
                   <div className="row-body">
                     <div className="row-line">
-                      <Link
-                        to="/equipment/$id"
-                        params={{ id: item.equipment.id }}
-                        className="row-title"
-                      >
+                      <Link to="/requests/$id" params={{ id: item.id }} className="row-title">
                         {item.equipment.name}
                       </Link>
                       <span className={`tag tag-${item.status.toLowerCase()}`}>
                         {statusLabels[item.status]}
                       </span>
+                      {item.pending && <span className="tag">처리 중</span>}
                     </div>
                     <p className="reason">{item.reason}</p>
                     {isAdmin && (

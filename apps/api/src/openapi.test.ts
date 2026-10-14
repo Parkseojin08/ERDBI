@@ -77,16 +77,21 @@ describe("OpenAPI 명세", () => {
     expect(committed, "npm run openapi -w @erbdi/api 로 다시 만든다").toEqual(document);
   });
 
-  test("경로는 백엔드 API 설계 5절·4.1의 3·4단계 엔드포인트뿐이다", () => {
+  test("경로는 백엔드 API 설계 5절·4.1의 엔드포인트뿐이다", () => {
     const operations = Object.entries(document.paths).flatMap(([path, item]) =>
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     );
     expect(operations.toSorted()).toEqual([
       "GET /api/equipment",
       "GET /api/equipment/{id}",
+      "GET /api/equipment/{id}/badges",
       "GET /api/equipment/{id}/photo",
       "GET /api/me",
       "GET /api/requests",
+      "GET /api/requests/{id}",
+      "GET /api/requests/{id}/issue-input",
+      "GET /api/statistics",
+      "GET /api/transactions/{hash}",
       "PATCH /api/equipment/{id}",
       "POST /api/auth/login",
       "POST /api/auth/logout",
@@ -147,9 +152,14 @@ describe("OpenAPI 명세", () => {
       ["/api/equipment", "post"],
       ["/api/equipment/{id}", "get"],
       ["/api/equipment/{id}", "patch"],
+      ["/api/equipment/{id}/badges", "get"],
       ["/api/equipment/{id}/photo", "get"],
       ["/api/requests", "get"],
       ["/api/requests", "post"],
+      ["/api/requests/{id}", "get"],
+      ["/api/requests/{id}/issue-input", "get"],
+      ["/api/statistics", "get"],
+      ["/api/transactions/{hash}", "get"],
     ] as const) {
       expect(security(path, method), `${method} ${path}`).toEqual([{ erbdi_access: [] }]);
     }
@@ -268,7 +278,8 @@ describe("OpenAPI 명세", () => {
       const updated = await send("patch", `/api/equipment/${id}`).field("name", "새 이름");
       expectMatchesSchema(updated.body, "Equipment");
       const detail = await request(ctx.server).get(`/api/equipment/${id}`).set("Cookie", cookie);
-      expectMatchesSchema(detail.body, "Equipment");
+      // 시험 지갑이 관리자라 관리자 상세(권한자 정보 포함, 유효 대여권 없음)가 온다.
+      expectMatchesSchema(detail.body, "EquipmentAdminDetail");
 
       const equipmentPage = await request(ctx.server)
         .get("/api/equipment")

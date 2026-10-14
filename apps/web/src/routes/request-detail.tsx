@@ -1,0 +1,209 @@
+// 신청 상세. 배지 상태·이력·불일치를 보이고, 대여자는 수령 확인에,
+// 관리자는 발급에 서명한다. 버튼 조건은 API 응답으로 정한다.
+
+import { normalizeAddress } from "@erbdi/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { useConfig } from "wagmi";
+import { RegisteredGate } from "../components/registered-gate.tsx";
+import { SignGuardNotice } from "../components/sign-guard-notice.tsx";
+import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
+import { ApiError, api } from "../lib/api-client.ts";
+import type { RentalRequestDetail } from "../lib/api-schema.ts";
+import { describeError } from "../lib/error-messages.ts";
+import { requestIssue, requestReceive, type TxRequestResult } from "../tx/actions.ts";
+import { logTxFailure } from "../tx/diagnostics.ts";
+
+const route = getRouteApi("/requests/$id");
+
+const mismatchReasonLabels: Record<string, string> = {
+  equipment: "장비 다름",
+  renter: "대여자 다름",
+};
+
+export function RequestDetailPage() {
+  return <RegisteredGate>{(me) => <RequestDetail isAdmin={me.isAdmin} />}</RegisteredGate>;
+}
+
+function RequestDetail({ isAdmin }: { isAdmin: boolean }) {
+  const { id } = route.useParams();
+  const config = useConfig();
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const detail = useQuery({
+    queryKey: ["requests", "detail", id],
+    queryFn: () => api.getRequest(id),
+    retry: false,
+  });
+
+  async function run(action: () => Promise<TxRequestResult>) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await action();
+      if (result.kind === "sent") {
+        // 처리 중 표시는 공통 자리에서 보인다. 상세는 다시 받아 처리 중을 보인다.
+        await queryClient.invalidateQueries({ queryKey: ["requests", "detail", id] });
+      } else {
+        setMessage(result.message);
+      }
+    } catch (error) {
+      // 지갑 단계 밖(입력 조회 등)의 오류도 개발 모드에서 콘솔에 남긴다. 화면 문구는 그대로다.
+      logTxFailure("request-detail", error);
+      setMessage(
+        error instanceof ApiError
+          ? describeError(error)
+          : error instanceof Error
+            ? error.message
+            : String(error),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleIssue() {
+    void run(async () => {
+      const input = await api.getIssueInput(id);
+      return requestIssue(config, { ...input, renter: normalizeAddress(input.renter) });
+    });
+  }
+
+  function handleReceive(badgeId: string) {
+    void run(() => requestReceive(config, badgeId));
+  }
+
+  if (detail.isPending) {
+    return (
+      <section className="card">
+        <p>신청을 불러오는 중입니다.</p>
+      </section>
+    );
+  }
+
+  if (detail.isError) {
+    return (
+      <section className="card stack">
+        <p className="error" role="alert">
+          신청을 불러오지 못했습니다. {describeError(detail.error)}
+        </p>
+        <Link to="/requests">신청 목록으로</Link>
+      </section>
+    );
+  }
+
+  const data = detail.data;
+  // 발급은 관리자이고 배지가 없는 신청, 수령 확인은 수령 전 승인인 배지의 대여자다.
+  // 대여 여부는 배지의 대여자 불일치가 없음으로 본다(API 응답 기준).
+  const badgeId = data.badge?.id;
+  const canIssue = isAdmin && !data.badge;
+  const canReceive =
+    !isAdmin && data.badge?.status === "ISSUED" && !data.badge.mismatchReasons.includes("renter");
+
+  return (
+    <section className="card stack">
+      <h1>신청 상세</h1>
+      <dl className="info">
+        <dt>장비</dt>
+        <dd>
+          <Link to="/equipment/$id" params={{ id: data.equipment.id }}>
+            {data.equipment.name}
+          </Link>
+        </dd>
+        <dt>사유</dt>
+        <dd className="reason">{data.reason}</dd>
+        <dt>상태</dt>
+        <dd>
+          <span className={`tag tag-${data.status.toLowerCase()}`}>
+            {statusLabels[data.status]}
+          </span>{" "}
+          {data.status === "RETURNED" && <span className="muted">{returnedNote}</span>}{" "}
+          {data.pending && <span className="tag">처리 중</span>}
+        </dd>
+        {isAdmin && (
+          <>
+            <dt>신청자</dt>
+            <dd>
+              {data.requester.name} · {data.requester.department} · {data.requester.contact}
+              <br />
+              <span className="address" title={data.requester.address}>
+                {data.requester.address}
+              </span>
+            </dd>
+          </>
+        )}
+      </dl>
+      {data.badge && <BadgeBlock badge={data.badge} />}
+      <HistoryBlock history={data.history} />
+      {message && (
+        <p className="error" role="alert">
+          {message}
+        </p>
+      )}
+      <SignGuardNotice />
+      <div className="actions">
+        {canIssue && (
+          <button type="button" disabled={busy} onClick={handleIssue}>
+            발급
+          </button>
+        )}
+        {canReceive && badgeId && (
+          <button type="button" disabled={busy} onClick={() => handleReceive(badgeId)}>
+            수령 확인
+          </button>
+        )}
+        <Link to="/requests">신청 목록으로</Link>
+      </div>
+    </section>
+  );
+}
+
+function BadgeBlock({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]> }) {
+  return (
+    <dl className="info">
+      <dt>대여권</dt>
+      <dd>
+        {statusLabels[badge.status]} (배지 {badge.id})
+        {badge.mismatch && (
+          <p className="error" role="alert">
+            기록이 신청과 다릅니다(사유:{" "}
+            {badge.mismatchReasons
+              .map((reason) => mismatchReasonLabels[reason] ?? reason)
+              .join("· ")}
+            )
+          </p>
+        )}
+      </dd>
+    </dl>
+  );
+}
+
+function HistoryBlock({ history }: { history: RentalRequestDetail["history"] }) {
+  if (history.length === 0) return null;
+  return (
+    <div className="stack">
+      <h2>이력</h2>
+      <ul className="rows">
+        {history.map((item) => (
+          <li key={`${item.txHash}-${item.type}`} className="row row-top">
+            <div className="row-body">
+              <div className="row-line">
+                <span className="row-title">{historyTypeLabels[item.type]}</span>
+                <span className="muted">{new Date(item.blockTime).toLocaleString()}</span>
+              </div>
+              <span className="address" title={item.signer}>
+                서명자 {item.signer}
+              </span>
+              <span className="address" title={item.txHash}>
+                트랜잭션 {item.txHash}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

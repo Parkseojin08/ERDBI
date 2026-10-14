@@ -6,8 +6,10 @@ import { EquipmentDetailPage } from "./routes/equipment-detail.tsx";
 import { EquipmentEditPage, EquipmentNewPage } from "./routes/equipment-edit.tsx";
 import { EquipmentListPage } from "./routes/equipment-list.tsx";
 import { LoginPage } from "./routes/login.tsx";
+import { RequestDetailPage } from "./routes/request-detail.tsx";
 import { RequestListPage } from "./routes/request-list.tsx";
 import { RequestNewPage } from "./routes/request-new.tsx";
+import { StatisticsPage } from "./routes/statistics.tsx";
 
 // 경로는 코드로 등록한다. 장비 목록이 로그인 뒤 첫 화면이다.
 const rootRoute = createRootRoute({ component: RootLayout });
@@ -57,6 +59,18 @@ const requestNewRoute = createRoute({
   component: RequestNewPage,
 });
 
+const requestDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/requests/$id",
+  component: RequestDetailPage,
+});
+
+const statisticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/statistics",
+  component: StatisticsPage,
+});
+
 const routeTree = rootRoute.addChildren([
   equipmentListRoute,
   loginRoute,
@@ -65,6 +79,8 @@ const routeTree = rootRoute.addChildren([
   equipmentEditRoute,
   requestListRoute,
   requestNewRoute,
+  requestDetailRoute,
+  statisticsRoute,
 ]);
 
 export const router = createRouter({ routeTree });

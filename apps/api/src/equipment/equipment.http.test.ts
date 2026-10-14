@@ -138,12 +138,14 @@ describe("장비 경로", () => {
       await call("get", `/${id}`, admin).expect(200);
     });
 
-    test("노드를 읽지 못하면 등록은 chain-unavailable(503), 조회는 된다", async () => {
+    test("노드를 읽지 못하면 등록·목록·상세는 chain-unavailable(503)", async () => {
+      const id = await register("기존 장비");
       ctx.chain.unavailable = true;
       expect((await call("post", "", admin).field("name", "x").expect(503)).body.code).toBe(
         "chain-unavailable",
       );
-      await call("get", "", admin).expect(200);
+      expect((await call("get", "", admin).expect(503)).body.code).toBe("chain-unavailable");
+      expect((await call("get", `/${id}`, admin).expect(503)).body.code).toBe("chain-unavailable");
     });
 
     test("Origin이 없거나 다르면 등록·수정은 origin-not-allowed(403)", async () => {
@@ -418,13 +420,14 @@ describe("장비 경로", () => {
       expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.body).toEqual({
         items: [
-          { id: "3", name: "Canon 카메라", hasPhoto: false, available: true },
-          { id: "2", name: "노트북 B", hasPhoto: false, available: false },
-          { id: "1", name: "노트북 A", hasPhoto: false, available: true },
+          { id: "3", name: "Canon 카메라", hasPhoto: false, available: true, pending: false },
+          { id: "2", name: "노트북 B", hasPhoto: false, available: false, pending: false },
+          { id: "1", name: "노트북 A", hasPhoto: false, available: true, pending: false },
         ],
         total: 3,
         page: 1,
         size: 20,
+        syncPending: false,
       });
     });
 
@@ -459,9 +462,15 @@ describe("장비 경로", () => {
       expect((await list("?size=100").expect(200)).body.size).toBe(100);
     });
 
-    test("상세: 장비명과 사진 유무", async () => {
+    test("상세: 장비명과 사진 유무, 대여 가능 여부와 처리 중", async () => {
       const response = await list("/1").expect(200);
-      expect(response.body).toEqual({ id: "1", name: "노트북 A", hasPhoto: false });
+      expect(response.body).toEqual({
+        id: "1",
+        name: "노트북 A",
+        hasPhoto: false,
+        available: true,
+        pending: false,
+      });
     });
 
     test.each(["/999", "/0", "/abc", "/-1"])("상세 %s: not-found(404)", async (path) => {

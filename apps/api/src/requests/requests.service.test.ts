@@ -1,8 +1,15 @@
 import "reflect-metadata";
 import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, test } from "vitest";
+import { BadgesRepository } from "../badges/badges.repository.ts";
+import { BadgesService } from "../badges/badges.service.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
-import { FakeChainService, InMemoryRequestsRepository } from "../testing/fakes.ts";
+import {
+  FakeChainService,
+  InMemoryBadgesRepository,
+  InMemoryRequestsRepository,
+} from "../testing/fakes.ts";
+import { TEST_CONFIG } from "../testing/test-app.ts";
 import type { User } from "../users/users.repository.ts";
 import { type BadgeStatusCode, RequestsRepository } from "./requests.repository.ts";
 import { RequestsService } from "./requests.service.ts";
@@ -25,6 +32,7 @@ const PAGE = { page: 1, size: 10 };
 describe("RequestsService", () => {
   let repository: InMemoryRequestsRepository;
   let chain: FakeChainService;
+  let badges: InMemoryBadgesRepository;
   let service: RequestsService;
 
   beforeEach(async () => {
@@ -35,11 +43,14 @@ describe("RequestsService", () => {
     }
     chain = new FakeChainService();
     chain.admins.add(ADMIN.walletAddress);
+    badges = new InMemoryBadgesRepository();
     const moduleRef = await Test.createTestingModule({
       providers: [
         RequestsService,
         { provide: RequestsRepository, useValue: repository },
         { provide: ChainService, useValue: chain },
+        { provide: BadgesRepository, useValue: badges },
+        { provide: BadgesService, useValue: new BadgesService(badges, chain, TEST_CONFIG) },
       ],
     }).compile();
     service = moduleRef.get(RequestsService);

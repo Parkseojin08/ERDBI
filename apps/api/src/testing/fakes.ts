@@ -1,7 +1,20 @@
 // 단위 테스트용 대역: DB(users·equipment·request 테이블), 노드(관리자 확인 조회), R2를 메모리로 바꾼다.
 // 실제 SQL과 컨트랙트 조회는 통합 테스트(test/)가 확인한다.
 import { randomUUID } from "node:crypto";
-import type { LowercaseAddress } from "@erbdi/shared";
+import type {
+  BadgeEventRow,
+  BadgeRow,
+  LowercaseAddress,
+  LowercaseHash,
+  BadgeStatusCode as SharedBadgeStatusCode,
+  SyncStateRow,
+} from "@erbdi/shared";
+import type {
+  BadgeEventSearch,
+  BadgesRepository,
+  EquipmentStats,
+  RequestStatusCounts,
+} from "../badges/badges.repository.ts";
 import type { PageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import type {
@@ -13,7 +26,7 @@ import type {
   NewEquipment,
   UpdatedEquipment,
 } from "../equipment/equipment.repository.ts";
-import type { ChainService } from "../infra/chain/chain.service.ts";
+import type { BadgeLogEntry, ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorageError } from "../infra/r2/photo.key.ts";
 import type { PhotoStorage, StoredPhoto } from "../infra/r2/photo.storage.ts";
 import type {
@@ -97,13 +110,31 @@ function toUser({ refresh: _refresh, ...user }: StoredUser): User {
   return user;
 }
 
-/** ChainService 대역: 관리자 목록을 메모리에 둔다. */
-export class FakeChainService implements Pick<ChainService, "isAdmin"> {
+/** ChainService 대역: 관리자·배지·트랜잭션·블록을 메모리에 둔다. */
+export class FakeChainService implements Pick<ChainService, keyof ChainService> {
   readonly admins = new Set<LowercaseAddress>();
   /** true면 노드에 연결하지 못한 것처럼 동작한다 */
   unavailable = false;
   /** isAdmin 호출 횟수(요청마다 조회하는지 확인) */
   calls = 0;
+  /** 배지 식별자 → 컨트랙트 값 */
+  readonly badges = new Map<
+    string,
+    { requestId: string; equipmentId: string; renter: LowercaseAddress; status: number }
+  >();
+  /** 트랜잭션 해시 → 노드 보관 여부 */
+  readonly transactions = new Map<LowercaseHash, { mined: boolean }>();
+  /** 트랜잭션 해시 → 영수증(성공·실패)과 그 영수증의 배지 로그 */
+  readonly receipts = new Map<
+    LowercaseHash,
+    { status: "success" | "reverted"; logs: BadgeLogEntry[] }
+  >();
+  /** 최신 블록 번호 */
+  latestBlock = 0n;
+  /** 블록 번호 → 블록 해시 */
+  readonly blockHashes = new Map<string, LowercaseHash>();
+  /** badgeLogs가 돌려줄 로그 */
+  presetLogs: BadgeLogEntry[] = [];
 
   isAdmin(account: LowercaseAddress): Promise<boolean> {
     this.calls += 1;
@@ -111,6 +142,84 @@ export class FakeChainService implements Pick<ChainService, "isAdmin"> {
       return Promise.reject(new ProblemException("chain-unavailable"));
     }
     return Promise.resolve(this.admins.has(account));
+  }
+
+  private guard(): void {
+    if (this.unavailable) {
+      throw new ProblemException("chain-unavailable");
+    }
+  }
+
+  badgeIdByRequest(requestId: bigint): Promise<bigint> {
+    this.guard();
+    for (const [id, badge] of this.badges) {
+      if (badge.requestId === requestId.toString()) {
+        return Promise.resolve(BigInt(id));
+      }
+    }
+    return Promise.resolve(0n);
+  }
+
+  activeBadgeIdByEquipment(equipmentId: bigint): Promise<bigint> {
+    this.guard();
+    for (const [id, badge] of this.badges) {
+      if (
+        badge.equipmentId === equipmentId.toString() &&
+        (badge.status === 1 || badge.status === 2)
+      ) {
+        return Promise.resolve(BigInt(id));
+      }
+    }
+    return Promise.resolve(0n);
+  }
+
+  badgeOf(badgeId: bigint): Promise<{
+    requestId: string;
+    equipmentId: string;
+    renter: LowercaseAddress;
+    status: number;
+  } | null> {
+    this.guard();
+    return Promise.resolve(this.badges.get(badgeId.toString()) ?? null);
+  }
+
+  transactionOf(hash: LowercaseHash): Promise<{ blockNumber: bigint | null } | null> {
+    this.guard();
+    const found = this.transactions.get(hash);
+    if (found === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({ blockNumber: found.mined ? this.latestBlock : null });
+  }
+
+  receiptOf(
+    hash: LowercaseHash,
+  ): Promise<{ status: "success" | "reverted"; logs: readonly BadgeLogEntry[] } | null> {
+    this.guard();
+    const found = this.receipts.get(hash);
+    if (found === undefined) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve({ status: found.status, logs: found.logs });
+  }
+
+  blockNumber(): Promise<bigint> {
+    this.guard();
+    return Promise.resolve(this.latestBlock);
+  }
+
+  blockHashOf(blockNumber: bigint): Promise<LowercaseHash | null> {
+    this.guard();
+    return Promise.resolve(this.blockHashes.get(blockNumber.toString()) ?? null);
+  }
+
+  badgeLogs(_fromBlock: bigint, _toBlock: bigint): Promise<readonly BadgeLogEntry[]> {
+    this.guard();
+    return Promise.resolve(this.presetLogs);
+  }
+
+  logStatus(): Promise<void> {
+    return Promise.resolve();
   }
 }
 
@@ -226,6 +335,118 @@ export class InMemoryRequestsRepository
 
   private withBadge(row: RentalRequest): RentalRequest {
     return { ...row, badgeStatus: this.badges.get(row.id) ?? null };
+  }
+}
+
+/** BadgesRepository 대역. badge·badge_event·sync_state를 메모리로 읽는다. */
+export class InMemoryBadgesRepository implements Pick<BadgesRepository, keyof BadgesRepository> {
+  readonly badges = new Map<string, BadgeRow>();
+  readonly events: BadgeEventRow[] = [];
+  syncState: SyncStateRow | null = null;
+  /** 시험용: 장비(식별자 → 장비명). 통계 집계에 쓴다 */
+  readonly equipment = new Map<string, string>();
+  /** 시험용: 신청(식별자). 통계 집계에 쓴다 */
+  readonly requestIds = new Set<string>();
+
+  findBadgeById(id: string): Promise<BadgeRow | null> {
+    return Promise.resolve(this.badges.get(id) ?? null);
+  }
+
+  findBadgeByRequestId(requestId: string): Promise<BadgeRow | null> {
+    const matched = [...this.badges.values()]
+      .filter((row) => row.requestId === requestId)
+      .toSorted((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
+    return Promise.resolve(matched[0] ?? null);
+  }
+
+  findEffectiveBadgeByEquipment(equipmentId: string): Promise<BadgeRow | null> {
+    const matched = [...this.badges.values()]
+      .filter(
+        (row) =>
+          row.equipmentId === equipmentId && (row.status === "ISSUED" || row.status === "RENTED"),
+      )
+      .toSorted((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
+    return Promise.resolve(matched[0] ?? null);
+  }
+
+  findEventsByBadgeId(badgeId: string): Promise<BadgeEventRow[]> {
+    return Promise.resolve(
+      this.events
+        .filter((event) => event.badgeId === badgeId)
+        .toSorted((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex),
+    );
+  }
+
+  findEventsPage(search: BadgeEventSearch): Promise<{ items: BadgeEventRow[]; total: number }> {
+    const matched = this.events
+      .filter((event) => {
+        const badge = this.badges.get(event.badgeId);
+        if (badge === undefined) {
+          return false;
+        }
+        // 배지 행의 장비와 대여자로 거른다(이벤트에 장비 식별자가 없다).
+        const badgeEquipment = this.badgeEquipmentOf(event.badgeId);
+        return (
+          badgeEquipment === search.equipmentId &&
+          (search.borrowerAddress === undefined || badge.borrowerAddress === search.borrowerAddress)
+        );
+      })
+      .toSorted((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
+    const { limit, offset } = search;
+    return Promise.resolve({
+      items: matched.slice(offset, offset + limit),
+      total: matched.length,
+    });
+  }
+
+  /** 시험용: 이벤트의 배지가 속한 장비. 배지 행에서 읽는다 */
+  private badgeEquipmentOf(badgeId: string): string | undefined {
+    return this.badges.get(badgeId)?.equipmentId;
+  }
+
+  hasTxHash(txHash: string): Promise<boolean> {
+    return Promise.resolve(this.events.some((event) => event.txHash === txHash));
+  }
+
+  hasEventLog(txHash: string, logIndex: number): Promise<boolean> {
+    return Promise.resolve(
+      this.events.some((event) => event.txHash === txHash && event.logIndex === logIndex),
+    );
+  }
+
+  getSyncState(): Promise<SyncStateRow | null> {
+    return Promise.resolve(this.syncState);
+  }
+
+  equipmentStats(): Promise<EquipmentStats[]> {
+    const stats = [...this.equipment.entries()]
+      .toSorted(([a], [b]) => Number(BigInt(b) - BigInt(a)))
+      .map(([equipmentId, equipmentName]) => {
+        const rows = [...this.badges.values()].filter((row) => row.equipmentId === equipmentId);
+        return {
+          equipmentId,
+          equipmentName,
+          issuedCount: rows.length,
+          rented: rows.some((row) => row.status === "RENTED"),
+        };
+      });
+    return Promise.resolve(stats);
+  }
+
+  requestStatusCounts(): Promise<RequestStatusCounts> {
+    const counts: RequestStatusCounts = { REQUESTED: 0, ISSUED: 0, RENTED: 0, RETURNED: 0 };
+    for (const requestId of this.requestIds) {
+      const matched = [...this.badges.values()]
+        .filter((row) => row.requestId === requestId)
+        .toSorted((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
+      const status: SharedBadgeStatusCode | null = matched[0]?.status ?? null;
+      if (status === null) {
+        counts.REQUESTED += 1;
+      } else {
+        counts[status] += 1;
+      }
+    }
+    return Promise.resolve(counts);
   }
 }
 

@@ -11,14 +11,14 @@ interface SpecProperty {
   maxLength?: number;
   $ref?: string;
   allOf?: { $ref: string }[];
-  items?: { $ref: string };
+  items?: { $ref?: string; type?: string; enum?: string[] };
 }
 interface SpecSchema {
-  properties: Record<string, SpecProperty>;
+  properties?: Record<string, SpecProperty>;
   required?: string[];
 }
 interface SpecContent {
-  content?: Record<string, { schema?: { $ref?: string } }>;
+  content?: Record<string, { schema?: { $ref?: string; anyOf?: { $ref?: string }[] } }>;
 }
 interface SpecOperation {
   requestBody?: SpecContent;
@@ -40,9 +40,14 @@ function refName(ref: string | undefined): string | null {
 /** 명세의 속성을 서술의 종류 문자열로 바꾼다. */
 function kindOf(property: SpecProperty, isErrorCode: boolean): string {
   if (property.enum) return isErrorCode ? "code" : `enum:${property.enum.join("|")}`;
-  if (property.type === "array") return `array:${refName(property.items?.$ref)}`;
+  if (property.type === "array") {
+    if (property.items?.$ref) return `array:${refName(property.items.$ref)}`;
+    if (property.items?.enum) return `array-enum:${property.items.enum.join("|")}`;
+    return `array:${property.items?.type ?? "unknown"}`;
+  }
   const ref = refName(property.$ref ?? property.allOf?.[0]?.$ref);
   if (ref) return property.nullable ? `ref:${ref}|null` : `ref:${ref}`;
+  if (property.nullable) return `${property.type ?? "unknown"}|null`;
   return property.type ?? "unknown";
 }
 
@@ -63,7 +68,7 @@ describe("스키마 서술", () => {
         required: {},
         optional: {},
       };
-      for (const [field, property] of Object.entries(specSchema.properties)) {
+      for (const [field, property] of Object.entries(specSchema.properties ?? {})) {
         expected[required.has(field) ? "required" : "optional"][field] = kindOf(
           property,
           name === "ProblemResponse" && field === "code",
@@ -74,7 +79,7 @@ describe("스키마 서술", () => {
   );
 
   test("오류 코드 목록이 명세와 같다", () => {
-    const specCodes = spec.components.schemas.ProblemResponse?.properties.code?.enum ?? [];
+    const specCodes = spec.components.schemas.ProblemResponse?.properties?.code?.enum ?? [];
     expect([...errorCodes].toSorted()).toEqual([...specCodes].toSorted());
   });
 
@@ -96,7 +101,16 @@ describe("엔드포인트", () => {
       if (!operation) throw new Error(`명세에 ${endpoint.method} ${endpoint.path}가 없다`);
       const success = operation.responses[String(endpoint.status)];
       expect(success).toBeDefined();
-      expect(refName(success?.content?.["application/json"]?.schema?.$ref)).toBe(endpoint.response);
+      const schema = success?.content?.["application/json"]?.schema;
+      const responseAnyOf = "responseAnyOf" in endpoint ? endpoint.responseAnyOf : undefined;
+      if (responseAnyOf) {
+        // 역할별 응답(anyOf). 순서와 상관없이 같은 스키마 집합이다.
+        expect(schema?.anyOf?.map((item) => refName(item.$ref)).toSorted()).toEqual(
+          [...responseAnyOf].toSorted(),
+        );
+      } else {
+        expect(refName(schema?.$ref)).toBe(endpoint.response);
+      }
       expect(refName(operation.requestBody?.content?.["application/json"]?.schema?.$ref)).toBe(
         endpoint.request,
       );

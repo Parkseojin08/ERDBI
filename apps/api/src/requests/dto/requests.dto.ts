@@ -86,6 +86,9 @@ export class RentalRequestResponse {
     type: RentalRequestRequester,
   })
   requester!: RentalRequestRequester;
+
+  @ApiProperty({ description: "반영 대기 이벤트가 이 신청에 걸려 있으면 true." })
+  pending!: boolean;
 }
 
 @ApiSchema({ name: "RentalRequestPage" })
@@ -101,4 +104,10 @@ export class RentalRequestPageResponse {
 
   @ApiProperty(PAGE_FIELDS.size)
   size!: number;
+
+  @ApiProperty({
+    description:
+      "이 응답 전체가 아직 반영 전일 수 있으면 true(초기화 미반영). 값은 DB 사본 그대로 보인다.",
+  })
+  syncPending!: boolean;
 }

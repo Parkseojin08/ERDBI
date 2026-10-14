@@ -10,6 +10,7 @@ import {
 } from "../features/auth/session.ts";
 import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
 import { type MenuItem, visibleMenu } from "./menu.ts";
+import { PendingTransactions } from "./pending-transactions.tsx";
 
 function MenuEntry({ item }: { item: MenuItem }) {
   if (item.to) return <Link to={item.to}>{item.label}</Link>;
@@ -96,6 +97,7 @@ export function RootLayout() {
           {signBlockMessages[blocked]}
         </p>
       )}
+      <PendingTransactions />
       <main className="app-main">
         <Outlet />
       </main>

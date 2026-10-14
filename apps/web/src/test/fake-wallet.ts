@@ -1,5 +1,6 @@
 // 시험 전용 가짜 지갑(EIP-1193 공급자). 서비스 코드에서 가져다 쓰지 않는다.
 // MetaMask가 하는 일 중 웹이 쓰는 것만 흉내 낸다: 계정 요청, 체인 전환·추가(4902), personal_sign,
+// 트랜잭션 전송(eth_sendTransaction, 가스 추정 실패의 revert 데이터 포함),
 // accountsChanged·chainChanged·disconnect 이벤트, 사용자 거부(4001).
 // 서명은 Hardhat 기본 계정(공개된 시험용 니모닉)으로 메시지에만 한다.
 
@@ -60,6 +61,9 @@ export function createFakeWallet(options: FakeWalletOptions) {
   const listeners = new Map<string, Set<Listener>>();
   const failOnce = new Map<string, number>();
   const calls: RequestArguments[] = [];
+  // 다음 eth_sendTransaction의 동작. 성공이면 돌려줄 해시, 실패면 revert 데이터.
+  let nextTxHash: Hex = numberToHex(999999999999n, { size: 32 });
+  let nextRevertData: Hex | null = null;
 
   function emit(event: string, payload: unknown): void {
     for (const listener of listeners.get(event) ?? []) {
@@ -113,6 +117,23 @@ export function createFakeWallet(options: FakeWalletOptions) {
         if (!signer) throw rpcError(4100, "The requested account has not been authorized.");
         return signer.signMessage({ message: { raw: hexParam(params) } });
       }
+      // wagmi 쓰기 요청이 전송 전에 부르는 읽기들. 값은 고정이다.
+      case "eth_estimateGas":
+        return numberToHex(30000);
+      case "eth_gasPrice":
+      case "eth_maxPriorityFeePerGas":
+        return numberToHex(1_000_000_000);
+      case "eth_getTransactionCount":
+        return numberToHex(0);
+      case "eth_sendTransaction": {
+        // 가스 추정 실패 때는 revert 데이터를 담아 던진다(채굴되지 않아 해시 없음).
+        if (nextRevertData !== null) {
+          const data = nextRevertData;
+          nextRevertData = null;
+          throw Object.assign(new Error("gas estimation failed"), { cause: { data } });
+        }
+        return nextTxHash;
+      }
       default:
         throw rpcError(4200, `가짜 지갑이 지원하지 않는 메서드: ${method}`);
     }
@@ -142,6 +163,14 @@ export function createFakeWallet(options: FakeWalletOptions) {
     /** 다음 번 이 메서드 요청을 사용자가 거부한 것(4001)으로 만든다. */
     rejectNext(method: string): void {
       failOnce.set(method, 4001);
+    },
+    /** 다음 번 eth_sendTransaction을 revert 데이터와 함께 실패시킨다. */
+    revertNext(data: Hex): void {
+      nextRevertData = data;
+    },
+    /** 다음 성공 전송이 돌려줄 해시. */
+    sendHash(hash: Hex): void {
+      nextTxHash = hash;
     },
     /** 다음 번 이 메서드 요청을 주어진 오류 코드로 실패시킨다. */
     failNext(method: string, code: number): void {

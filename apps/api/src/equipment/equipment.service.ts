@@ -1,8 +1,18 @@
 // 장비 처리(백엔드 API 설계 4절 장비 사진, 5절). 권한 확인은 경로의 가드가 한다
 // (등록·수정은 RequireAdmin, 조회는 RequireRegistered).
+import { badgeStatusCodeFromContract, type LowercaseAddress } from "@erbdi/shared";
 import { Injectable, Logger } from "@nestjs/common";
+import { BadgesRepository } from "../badges/badges.repository.ts";
+import { BadgesService } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
+import { ProblemException } from "../common/problem.ts";
+import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage, type StoredPhoto } from "../infra/r2/photo.storage.ts";
+import type { BadgeHistoryItemResponse } from "../requests/dto/request-detail.dto.ts";
+import { RequestsRepository } from "../requests/requests.repository.ts";
+import type { User } from "../users/users.repository.ts";
+import { UsersRepository } from "../users/users.repository.ts";
+import type { HolderMismatchReason } from "./dto/equipment-detail.dto.ts";
 import {
   type Equipment,
   type EquipmentListItem,
@@ -23,15 +33,59 @@ export interface EquipmentChangesInput {
   readonly photo?: ValidPhoto;
 }
 
+/** 목록의 한 행: 처리 중 표시를 더한다 */
+export interface EquipmentListItemWithPending extends EquipmentListItem {
+  readonly pending: boolean;
+}
+
+/** 장비 상세. holder는 관리자 응답에만 있다(대여자 응답에는 필드 자체를 두지 않는다) */
+export interface EquipmentDetail {
+  readonly id: string;
+  readonly name: string;
+  readonly photoId: string | null;
+  readonly available: boolean;
+  readonly pending: boolean;
+  readonly holder?: {
+    readonly badgeId: string;
+    readonly borrower: {
+      readonly address: LowercaseAddress;
+      readonly name: string | null;
+      readonly department: string | null;
+      readonly contact: string | null;
+    };
+    readonly badgeStatus: "ISSUED" | "RENTED";
+    readonly mismatch: boolean;
+    readonly mismatchReasons: HolderMismatchReason[];
+  } | null;
+}
+
 @Injectable()
 export class EquipmentService {
   private readonly logger = new Logger(EquipmentService.name);
   private readonly equipment: EquipmentRepository;
   private readonly photos: PhotoStorage;
+  private readonly badges: BadgesRepository;
+  private readonly pending: BadgesService;
+  private readonly chain: ChainService;
+  private readonly users: UsersRepository;
+  private readonly requests: RequestsRepository;
 
-  constructor(equipment: EquipmentRepository, photos: PhotoStorage) {
+  constructor(
+    equipment: EquipmentRepository,
+    photos: PhotoStorage,
+    badges: BadgesRepository,
+    pending: BadgesService,
+    chain: ChainService,
+    users: UsersRepository,
+    requests: RequestsRepository,
+  ) {
     this.equipment = equipment;
     this.photos = photos;
+    this.badges = badges;
+    this.pending = pending;
+    this.chain = chain;
+    this.users = users;
+    this.requests = requests;
   }
 
   /** 등록. 사진이 있으면 R2에 먼저 저장하고 DB에는 식별자만 둔다. */
@@ -103,14 +157,128 @@ export class EquipmentService {
     return photo;
   }
 
-  /** 장비명 검색 목록. 대여 가능 여부는 DB 사본이다. */
-  async search(q: string | undefined, page: PageRequest): Promise<Page<EquipmentListItem>> {
+  /** 장비명 검색 목록. 대여 가능 여부는 DB 사본이다. 노드를 읽지 못하면 503이다. */
+  async search(
+    q: string | undefined,
+    page: PageRequest,
+  ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean }> {
+    const overview = await this.pending.overview();
     const keyword = q?.trim();
     const { items, total } = await this.equipment.search({
       ...toPageWindow(page),
       ...(keyword === undefined || keyword === "" ? {} : { q: keyword }),
     });
-    return { items, total, page: page.page, size: page.size };
+    return {
+      items: items.map((item) => ({
+        ...item,
+        pending: overview.reset || overview.equipmentIds.has(item.id),
+      })),
+      total,
+      page: page.page,
+      size: page.size,
+      syncPending: overview.reset,
+    };
+  }
+
+  /**
+   * 장비 상세(7.4·7.5절). 값의 원천은 컨트랙트다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다.
+   * 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다.
+   */
+  async getDetail(user: User, id: string): Promise<EquipmentDetail> {
+    const equipment = await this.equipment.findById(id);
+    if (equipment === null) {
+      throw new ProblemException("not-found");
+    }
+    const isAdmin = await this.chain.isAdmin(user.walletAddress);
+    const activeId = await this.chain.activeBadgeIdByEquipment(BigInt(id));
+    if (activeId === 0n) {
+      // 컨트랙트에 유효 대여권 없음. 사본이 있으면 수집기가 아직 지우지 않은 것이므로 처리 중이다.
+      const copy = await this.badges.findEffectiveBadgeByEquipment(id);
+      const base = {
+        id: equipment.id,
+        name: equipment.name,
+        photoId: equipment.photoId,
+        available: true,
+        pending: copy !== null,
+      };
+      return isAdmin ? { ...base, holder: null } : base;
+    }
+    const view = await this.chain.badgeOf(activeId);
+    if (view === null) {
+      throw new ProblemException("internal-error");
+    }
+    const status = badgeStatusCodeFromContract(view.status);
+    if (status !== "ISSUED" && status !== "RENTED") {
+      // 유효 대여권인데 상태가 유효 범위가 아니다. 정상 노드에서는 있을 수 없다.
+      throw new ProblemException("internal-error");
+    }
+    const copy = await this.badges.findBadgeById(activeId.toString());
+    const pending =
+      copy === null ||
+      copy.status !== status ||
+      copy.requestId !== view.requestId ||
+      copy.equipmentId !== id ||
+      copy.borrowerAddress !== view.renter;
+    const base = {
+      id: equipment.id,
+      name: equipment.name,
+      photoId: equipment.photoId,
+      available: false,
+      pending,
+    };
+    if (!isAdmin) {
+      return base;
+    }
+    const borrower = await this.users.findByWalletAddress(view.renter);
+    const holderRequest = await this.requests.findById(view.requestId);
+    const mismatchReasons = holderMismatchOf(view.equipmentId, view.renter, id, holderRequest);
+    return {
+      ...base,
+      holder: {
+        badgeId: activeId.toString(),
+        borrower: {
+          address: view.renter,
+          name: borrower?.name ?? null,
+          department: borrower?.department ?? null,
+          contact: borrower?.contact ?? null,
+        },
+        badgeStatus: status,
+        mismatch: mismatchReasons.length > 0,
+        mismatchReasons,
+      },
+    };
+  }
+
+  /**
+   * 장비별 배지 이력(7.7절). 관리자는 전체, 대여자는 본인 배지만 본다.
+   * 블록·로그 순서의 flat 목록이다.
+   */
+  async getBadges(
+    user: User,
+    equipmentId: string,
+    page: PageRequest,
+  ): Promise<Page<BadgeHistoryItemResponse>> {
+    if ((await this.equipment.findById(equipmentId)) === null) {
+      throw new ProblemException("not-found");
+    }
+    const isAdmin = await this.chain.isAdmin(user.walletAddress);
+    const { items, total } = await this.badges.findEventsPage({
+      ...toPageWindow(page),
+      equipmentId,
+      ...(isAdmin ? {} : { borrowerAddress: user.walletAddress }),
+    });
+    return {
+      items: items.map((event) => ({
+        badgeId: event.badgeId,
+        type: event.eventType,
+        signer: event.signerAddress,
+        blockTime: event.blockTime.toISOString(),
+        txHash: event.txHash,
+      })),
+      total,
+      page: page.page,
+      size: page.size,
+    };
   }
 
   private async storePhoto(photo: ValidPhoto): Promise<string> {
@@ -128,4 +296,27 @@ export class EquipmentService {
       this.logger.warn(`쓰지 않는 사진 객체를 지우지 못했다(${reason}, ${photoId}): ${message}`);
     }
   }
+}
+
+/** 권한자 정보의 불일치 사유. 신청이 없으면 missing-request만 담는다. */
+function holderMismatchOf(
+  badgeEquipmentId: string,
+  badgeRenter: LowercaseAddress,
+  equipmentId: string,
+  holderRequest: {
+    readonly equipmentId: string;
+    readonly requester: { readonly walletAddress: LowercaseAddress };
+  } | null,
+): HolderMismatchReason[] {
+  if (holderRequest === null) {
+    return ["missing-request"];
+  }
+  const reasons: HolderMismatchReason[] = [];
+  if (badgeEquipmentId !== holderRequest.equipmentId || holderRequest.equipmentId !== equipmentId) {
+    reasons.push("equipment");
+  }
+  if (badgeRenter !== holderRequest.requester.walletAddress) {
+    reasons.push("renter");
+  }
+  return reasons;
 }

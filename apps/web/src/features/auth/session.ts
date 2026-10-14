@@ -5,6 +5,8 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useConnection } from "wagmi";
 import { api } from "../../lib/api-client.ts";
 import { queryClient } from "../../lib/query-client.ts";
+import { clearTxNotices } from "../../tx/notices.ts";
+import { clearTxHashes } from "../../tx/storage.ts";
 import { walletConfig } from "../../wallet/config.ts";
 import { createAccountGuard } from "./account-guard.ts";
 import { type LogOutResult, logOut } from "./logout.ts";
@@ -12,9 +14,11 @@ import { ME_QUERY_KEY, meQueryOptions, useMe } from "./me.ts";
 import { ACCOUNT_SWITCHING_MESSAGE, accountSwitchMessage } from "./messages.ts";
 import { type SignInResult, signIn } from "./sign-in.ts";
 
-/** 웹이 가진 로그인 상태를 비운다. 화면은 로그인 화면으로 돌아간다. */
+/** 웹이 가진 로그인 상태를 비운다. 보관 해시와 메모리 안내도 함께 지운다. 화면은 로그인 화면으로 돌아간다. */
 export function clearSession(): void {
   queryClient.setQueryData(ME_QUERY_KEY, null);
+  clearTxHashes();
+  clearTxNotices();
 }
 
 /** 로그아웃한다. */
@@ -60,6 +64,12 @@ const accountGuard = createAccountGuard({
     setSessionNotice(ACCOUNT_SWITCHING_MESSAGE);
   },
   onSwitched: (outcome) => {
+    // 계정 바뀜 경로에서는 로그아웃 요청 결과와 관계없이 보관 해시와 안내를 지운다(확정 9번).
+    // 사용자가 누른 로그아웃이 실패한 경우는 로그아웃 함수에서 clearSession을 부르지 않아 유지된다.
+    if (outcome.logout.kind === "failed") {
+      clearTxHashes();
+      clearTxNotices();
+    }
     setSessionNotice(accountSwitchMessage(outcome));
   },
 });

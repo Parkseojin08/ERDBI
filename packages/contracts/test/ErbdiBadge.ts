@@ -219,16 +219,20 @@ describe("ErbdiBadge", async () => {
       assert.equal(await contract.read.activeBadgeByEquipment([EQ_1]), 0n);
     });
 
-    it("실패 2/5 호출자 = 대여자: 관리자가 자기 앞으로 발급할 수 없다", async () => {
+    it("성공 2/5 호출자 = 대여자: 관리자가 자기 신청에 배지를 발급할 수 있다(2026-10-14 결정)", async () => {
       const { contract } = await networkHelpers.loadFixture(deployFixture);
-      await viem.assertions.revertWithCustomErrorWithArgs(
-        contract.write.issueBadge([REQ_1, EQ_1, admin1Address], { account: admin1.account }),
-        contract,
-        "CallerIsRenter",
-        [admin1Address],
-      );
-      // 관리자도 신청은 할 수 있다: 다른 관리자가 발급하면 된다(스마트 계약 설계 2절).
-      assert.equal(await issue(contract, REQ_1, EQ_1, admin1Address, admin2), 1n);
+      // 관리자 1번이 자기 신청(대여자 = 호출자)으로 발급한다.
+      const badgeId = await issue(contract, REQ_1, EQ_1, admin1Address, admin1);
+      assert.equal(badgeId, 1n);
+      const badge = await contract.read.getBadge([badgeId]);
+      assert.equal(getAddress(badge.renter), admin1Address);
+      assert.equal(badge.status, badgeStatus.Issued);
+      assert.equal(await contract.read.activeBadgeByEquipment([EQ_1]), badgeId);
+      assert.equal(await contract.read.balanceOf([admin1Address]), 1n);
+      assert.equal(getAddress(await contract.read.ownerOf([badgeId])), admin1Address);
+      // 자기 배지를 수령하면 대여 중이 된다(수령은 대여자 본인만 한다).
+      await receive(contract, badgeId, admin1);
+      assert.equal((await contract.read.getBadge([badgeId])).status, badgeStatus.Rented);
     });
 
     it("실패 3/5 대여자 주소 0: 직접 검사한 이유(ZeroRenterAddress)로 거부", async () => {

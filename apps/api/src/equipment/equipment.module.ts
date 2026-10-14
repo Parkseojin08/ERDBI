@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { BadgesModule } from "../badges/badges.module.ts";
+import { RequestsModule } from "../requests/requests.module.ts";
 import { UsersModule } from "../users/users.module.ts";
 import { EquipmentController } from "./equipment.controller.ts";
 import { EquipmentRepository } from "./equipment.repository.ts";
@@ -10,7 +12,7 @@ import { PhotoUploadInterceptor } from "./photo-upload.interceptor.ts";
  */
 @Module({
   // 권한 데코레이터(auth/guards/require.ts)가 쓰는 모듈
-  imports: [UsersModule],
+  imports: [UsersModule, BadgesModule, RequestsModule],
   controllers: [EquipmentController],
   providers: [EquipmentRepository, EquipmentService, PhotoUploadInterceptor],
   exports: [EquipmentService],

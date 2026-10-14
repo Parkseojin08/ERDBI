@@ -16,6 +16,7 @@ function json(status: number, body: unknown): Response {
 }
 
 const equipment = { id: "12", name: "노트북", hasPhoto: false };
+const equipmentDetail = { ...equipment, available: true, pending: false };
 const requester = {
   name: "가",
   department: "나",
@@ -28,6 +29,7 @@ const rental = {
   reason: "행사",
   status: "REQUESTED",
   requester,
+  pending: false,
 };
 
 function client(fetch: FetchLike) {
@@ -53,16 +55,18 @@ describe("장비", () => {
   test("목록은 검색어·쪽을 쿼리로 보내고, 값이 없는 항목은 보내지 않는다", async () => {
     const fetch = vi.fn<FetchLike>(async () =>
       json(200, {
-        items: [{ ...equipment, available: true }],
+        items: [{ ...equipment, available: true, pending: false }],
         total: 1,
         page: 2,
         size: 20,
+        syncPending: false,
       }),
     );
 
     const page = await client(fetch).listEquipment({ q: "노트", page: 2, size: 20 });
 
     expect(page.items[0]?.available).toBe(true);
+    expect(page.syncPending).toBe(false);
     const [path, init] = fetch.mock.calls[0] ?? [];
     expect(path).toBe(`/api/equipment?q=${encodeURIComponent("노트")}&page=2&size=20`);
     expect(init?.method).toBe("GET");
@@ -72,9 +76,25 @@ describe("장비", () => {
   });
 
   test("상세는 경로의 {id}를 식별자로 바꾼다", async () => {
-    const fetch = vi.fn<FetchLike>(async () => json(200, equipment));
-    await expect(client(fetch).getEquipment("12")).resolves.toEqual(equipment);
+    const fetch = vi.fn<FetchLike>(async () => json(200, equipmentDetail));
+    await expect(client(fetch).getEquipment("12")).resolves.toEqual(equipmentDetail);
     expect(fetch.mock.calls[0]?.[0]).toBe("/api/equipment/12");
+  });
+
+  test("holder가 있으면 관리자 상세로 받는다", async () => {
+    const admin = {
+      ...equipmentDetail,
+      available: false,
+      holder: {
+        badgeId: "3",
+        borrower: { ...requester, address: requester.address },
+        badgeStatus: "RENTED",
+        mismatch: false,
+        mismatchReasons: [],
+      },
+    };
+    const fetch = vi.fn<FetchLike>(async () => json(200, admin));
+    await expect(client(fetch).getEquipment("12")).resolves.toEqual(admin);
   });
 
   test("등록은 multipart로 보내고 Content-Type을 직접 적지 않는다", async () => {
@@ -132,7 +152,7 @@ describe("신청", () => {
 
   test("목록은 상태·쪽을 쿼리로 보낸다", async () => {
     const fetch = vi.fn<FetchLike>(async () =>
-      json(200, { items: [rental], total: 1, page: 1, size: 20 }),
+      json(200, { items: [rental], total: 1, page: 1, size: 20, syncPending: false }),
     );
     await client(fetch).listRequests({ status: "RENTED", page: 1 });
     expect(fetch.mock.calls[0]?.[0]).toBe("/api/requests?status=RENTED&page=1");
