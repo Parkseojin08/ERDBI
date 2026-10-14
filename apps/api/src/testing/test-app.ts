@@ -6,6 +6,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import { createAppModule } from "../app.module.ts";
 import { configureApp } from "../app.setup.ts";
+import { BadgesRepository } from "../badges/badges.repository.ts";
 import type { AppConfig } from "../config/config.ts";
 import { EquipmentRepository } from "../equipment/equipment.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
@@ -15,6 +16,7 @@ import { UsersRepository } from "../users/users.repository.ts";
 import {
   FakeChainService,
   FakePhotoStorage,
+  InMemoryBadgesRepository,
   InMemoryEquipmentRepository,
   InMemoryRequestsRepository,
   InMemoryUsersRepository,
@@ -56,6 +58,7 @@ export interface TestApp {
   readonly chain: FakeChainService;
   readonly equipment: InMemoryEquipmentRepository;
   readonly requests: InMemoryRequestsRepository;
+  readonly badges: InMemoryBadgesRepository;
   readonly photos: FakePhotoStorage;
 }
 
@@ -65,6 +68,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const chain = new FakeChainService();
   const equipment = new InMemoryEquipmentRepository();
   const requests = new InMemoryRequestsRepository();
+  const badges = new InMemoryBadgesRepository();
   const photos = new FakePhotoStorage();
   const moduleRef = await Test.createTestingModule({
     imports: [createAppModule(config), ...(options.imports ?? [])],
@@ -77,6 +81,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(equipment)
     .overrideProvider(RequestsRepository)
     .useValue(requests)
+    .overrideProvider(BadgesRepository)
+    .useValue(badges)
     .overrideProvider(PhotoStorage)
     .useValue(photos)
     .compile();
@@ -91,6 +97,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     chain,
     equipment,
     requests,
+    badges,
     photos,
   };
 }
