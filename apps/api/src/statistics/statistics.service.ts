@@ -21,6 +21,9 @@ export class StatisticsService {
       this.badges.equipmentStats(),
       this.badges.requestStatusCounts(),
     ]);
-    return { equipment, requests, syncPending: overview.reset };
+    // 목록과 같은 판단(BadgesService.overview): 초기화 미반영 또는 반영 대기 이벤트가 있으면 처리 중
+    const syncPending =
+      overview.reset || overview.equipmentIds.size > 0 || overview.requestIds.size > 0;
+    return { equipment, requests, syncPending };
   }
 }
