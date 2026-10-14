@@ -22,7 +22,6 @@ export const PROBLEMS = {
   "not-found": { status: 404, title: "대상을 찾을 수 없다" },
   "already-registered": { status: 409, title: "이미 가입한 지갑이다" },
   "equipment-unavailable": { status: 409, title: "대여 불가 장비라 신청할 수 없다" },
-  "self-issuance-denied": { status: 403, title: "본인 신청에는 배지를 발급할 수 없다" },
   "request-already-issued": { status: 409, title: "이미 대여권이 발급된 신청이다" },
   "equipment-badge-active": { status: 409, title: "장비에 유효한 대여권이 있다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
