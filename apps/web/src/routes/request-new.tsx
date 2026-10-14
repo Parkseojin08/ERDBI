@@ -1,11 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { submitRequest } from "../features/requests/request-form.ts";
+import { NO_WALLET_NOTICE, requireWalletForRequest } from "../features/requests/wallet-gate.ts";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
+import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
+import { walletResultMessage } from "../wallet/messages.ts";
 
 const route = getRouteApi("/equipment/$id/request");
 
@@ -21,6 +25,9 @@ function RequestNew() {
 
 function RequestForm({ equipmentId }: { equipmentId: string }) {
   const queryClient = useQueryClient();
+  const config = useConfig();
+  const connection = useConnection();
+  const connectors = selectableConnectors(useConnectors(), hasWindowEthereum());
   const equipment = useQuery({
     queryKey: ["equipment", "detail", equipmentId],
     queryFn: () => api.getEquipment(equipmentId),
@@ -37,6 +44,22 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
     setMessage(null);
     setReasonError(null);
     try {
+      // 지갑이 연결되어 있지 않으면 신청을 보내지 않고 안내 뒤 연결 창을 연다.
+      const gate = await requireWalletForRequest({
+        connected: connection.status === "connected",
+        alert: (text) => {
+          window.alert(text);
+        },
+        connect: async () => {
+          const connector = connectors[0];
+          if (!connector) return NO_WALLET_NOTICE;
+          return walletResultMessage(await connectWallet(config, connector), "지갑 연결");
+        },
+      });
+      if (!gate.proceed) {
+        setMessage(gate.notice);
+        return;
+      }
       const result = await submitRequest(api, { equipmentId, reason });
       if (result.kind === "ok") {
         await queryClient.invalidateQueries({ queryKey: ["requests"] });
