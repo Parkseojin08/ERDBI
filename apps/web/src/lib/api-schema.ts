@@ -26,7 +26,6 @@ export const errorCodes = [
   "chain-unavailable",
   "storage-unavailable",
   "equipment-unavailable",
-  "self-issuance-denied",
   "request-already-issued",
   "equipment-badge-active",
 ] as const;

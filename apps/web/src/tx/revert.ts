@@ -14,7 +14,10 @@ export const TX_FAILED_MESSAGE = "트랜잭션이 실패했습니다.";
 /** 지갑에서 거부(4001)한 때의 문구. 컨트랙트 에러가 아니다. */
 export const SIGN_REJECTED_MESSAGE = "서명을 거부했습니다.";
 
-/** 규칙 단위 4가지의 문구. CallerIsRenter는 동작으로 고른다. */
+/**
+ * 규칙 단위 문구. CallerIsRenter는 반납 확인에서만 규칙 단위 문구가 있다.
+ * 발급은 본인 신청도 허용하므로(관리자가 자기 신청에 발급) 발급에서 CallerIsRenter는 나오지 않는다.
+ */
 export const revertUnitMessages = {
   admin: "관리자 권한이 없어 처리할 수 없습니다.",
   duplicate: "이 장비에는 이미 유효한 대여권이 있어 발급할 수 없습니다.",
@@ -22,7 +25,6 @@ export const revertUnitMessages = {
     "수령 확인을 할 수 없는 상태입니다. 수령 전 승인 상태의 대여권만 수령 확인을 할 수 있습니다.",
   transitionReturn:
     "반납 확인을 할 수 없는 상태입니다. 대여 중인 대여권만 반납 확인을 할 수 있습니다.",
-  selfIssue: "본인 신청에는 대여권을 발급할 수 없습니다.",
   selfReturn: "본인이 대여자인 대여권은 반납 확인을 할 수 없습니다.",
 } as const;
 
@@ -38,7 +40,8 @@ function unitOf(errorName: string, action: TxAction): string | null {
     case "BadgeNotRented":
       return revertUnitMessages.transitionReturn;
     case "CallerIsRenter":
-      return action === "return" ? revertUnitMessages.selfReturn : revertUnitMessages.selfIssue;
+      // 발급에서는 나오지 않는다. 나오면 규칙 단위 문구가 없으므로 null(트랜잭션 실패)로 둔다.
+      return action === "return" ? revertUnitMessages.selfReturn : null;
     default:
       return null;
   }

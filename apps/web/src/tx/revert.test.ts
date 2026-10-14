@@ -71,8 +71,9 @@ describe("txFailureMessage", () => {
     expect(txFailureMessage(walletError(revertDataOf("BadgeNotRented")), "return")).toBe(
       revertUnitMessages.transitionReturn,
     );
+    // 발급은 본인 신청을 막지 않으므로 CallerIsRenter가 나와도 규칙 단위 문구가 없다(트랜잭션 실패).
     expect(txFailureMessage(walletError(revertDataOf("CallerIsRenter")), "issue")).toBe(
-      revertUnitMessages.selfIssue,
+      TX_FAILED_MESSAGE,
     );
     expect(txFailureMessage(walletError(revertDataOf("CallerIsRenter")), "return")).toBe(
       revertUnitMessages.selfReturn,
