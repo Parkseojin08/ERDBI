@@ -97,6 +97,7 @@ describe("신청 경로", () => {
           contact: "앨리스 연락처",
           address: alice.wallet.address,
         },
+        pending: false,
       });
     });
 

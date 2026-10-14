@@ -1,10 +1,22 @@
 // 신청 처리(백엔드 API 설계 3·4·5절). 신청은 대상 장비 + 사유이고 같은 장비 신청 제한은 없다.
 // 조회 범위: 관리자는 전체, 대여자는 본인 신청만. 관리자 여부는 요청마다 컨트랙트로 확인한다.
+import {
+  type BadgeEventRow,
+  badgeStatusCodeFromContract,
+  type LowercaseAddress,
+} from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
-import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
+import { BadgesRepository } from "../badges/badges.repository.ts";
+import { BadgesService } from "../badges/badges.service.ts";
+import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { User } from "../users/users.repository.ts";
+import type {
+  BadgeHistoryItemResponse,
+  IssueInputResponse,
+  RequestMismatchReason,
+} from "./dto/request-detail.dto.ts";
 import {
   type BadgeStatusCode,
   type RentalRequest,
@@ -23,13 +35,46 @@ export interface RequestListFilter {
   readonly badgeStatus?: BadgeStatusCode | null;
 }
 
+/** 목록의 한 행: 처리 중 표시를 더한다 */
+export interface RentalRequestListItem extends RentalRequest {
+  readonly pending: boolean;
+}
+
+export interface RentalRequestDetail {
+  readonly id: string;
+  readonly equipmentId: string;
+  readonly equipmentName: string;
+  readonly reason: string;
+  readonly requester: RentalRequest["requester"];
+  /** 상태(컨트랙트 기준). 배지가 없으면 REQUESTED */
+  readonly status: "REQUESTED" | "ISSUED" | "RENTED" | "RETURNED";
+  /** 컨트랙트 값과 DB 사본이 다르면 true. 최상위 한 곳에만 둔다 */
+  readonly pending: boolean;
+  readonly badge: {
+    readonly id: string;
+    readonly status: "ISSUED" | "RENTED" | "RETURNED";
+    readonly mismatch: boolean;
+    readonly mismatchReasons: RequestMismatchReason[];
+  } | null;
+  readonly history: BadgeHistoryItemResponse[];
+}
+
 @Injectable()
 export class RequestsService {
   private readonly requests: RequestsRepository;
+  private readonly badges: BadgesRepository;
+  private readonly pending: BadgesService;
   private readonly chain: ChainService;
 
-  constructor(requests: RequestsRepository, chain: ChainService) {
+  constructor(
+    requests: RequestsRepository,
+    badges: BadgesRepository,
+    pending: BadgesService,
+    chain: ChainService,
+  ) {
     this.requests = requests;
+    this.badges = badges;
+    this.pending = pending;
     this.chain = chain;
   }
 
@@ -55,21 +100,164 @@ export class RequestsService {
   }
 
   /**
-   * 신청 목록. 관리자는 전체, 대여자는 본인 신청만 본다.
+   * 신청 목록. 관리자는 전체, 대여자면 본인 신청만 본다.
    * 노드를 읽지 못하면 chain-unavailable(503)이다(범위를 정할 수 없다).
+   * 행마다 처리 중 표시를 더하고 초기화 미반영이면 전체 처리 중을 둔다.
    */
   async search(
     user: User,
     filter: RequestListFilter,
     page: PageRequest,
-  ): Promise<Page<RentalRequest>> {
+  ): Promise<Page<RentalRequestListItem> & { syncPending: boolean }> {
     const window = toPageWindow(page);
     const isAdmin = await this.chain.isAdmin(user.walletAddress);
+    const overview = await this.pending.overview();
     const { items, total } = await this.requests.search({
       ...window,
       ...(isAdmin ? {} : { userId: user.id }),
       ...(filter.badgeStatus === undefined ? {} : { badgeStatus: filter.badgeStatus }),
     });
-    return { items, total, page: page.page, size: page.size };
+    return {
+      items: items.map((item) => ({
+        ...item,
+        pending: overview.reset || overview.requestIds.has(item.id),
+      })),
+      total,
+      page: page.page,
+      size: page.size,
+      syncPending: overview.reset,
+    };
   }
+
+  /**
+   * 발급 입력값(7.3절). 신청에서 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다.
+   * 사전 확인 순서: 자기 발급 → 신청에 배지 있음 → 장비에 유효 배지 있음.
+   * 최종 판단은 컨트랙트가 한다. 이 검사는 사전 검사다.
+   */
+  async issueInput(user: User, id: string): Promise<IssueInputResponse> {
+    const rowId = parseRowId(id);
+    if (rowId === null) {
+      throw new ProblemException("not-found");
+    }
+    const request = await this.requests.findById(rowId);
+    if (request === null) {
+      throw new ProblemException("not-found");
+    }
+    if (request.requester.walletAddress === user.walletAddress) {
+      throw new ProblemException("self-issuance-denied");
+    }
+    if ((await this.chain.badgeIdByRequest(BigInt(rowId))) !== 0n) {
+      throw new ProblemException("request-already-issued");
+    }
+    if ((await this.chain.activeBadgeIdByEquipment(BigInt(request.equipmentId))) !== 0n) {
+      throw new ProblemException("equipment-badge-active");
+    }
+    return {
+      requestId: request.id,
+      equipmentId: request.equipmentId,
+      renter: request.requester.walletAddress,
+    };
+  }
+
+  /**
+   * 신청 상세(7.5·7.7절). 관리자·본인만 본다. 남의 신청도 없는 신청과 같은 404다.
+   * 없는 신청과 남의 신청이 노드 장애 때도 같은 응답이 되게 isAdmin을 항상 먼저 읽는다.
+   * 상태·처리 중은 최상위 한 벌로 둔다(상태는 컨트랙트 기준).
+   */
+  async getDetail(user: User, id: string): Promise<RentalRequestDetail> {
+    const rowId = parseRowId(id);
+    if (rowId === null) {
+      throw new ProblemException("not-found");
+    }
+    // 없는 신청과 남의 신청이 노드 장애 때도 같은 응답이 되게 isAdmin을 항상 먼저 읽는다.
+    const isAdmin = await this.chain.isAdmin(user.walletAddress);
+    const request = await this.requests.findById(rowId);
+    if (request === null || (!isAdmin && request.requester.id !== user.id)) {
+      throw new ProblemException("not-found");
+    }
+    const badgeId = await this.chain.badgeIdByRequest(BigInt(rowId));
+    if (badgeId === 0n) {
+      // 컨트랙트에 배지 없음. 사본이 있으면 수집기가 아직 지우지 않은 것이므로 처리 중이다.
+      const copy = await this.badges.findBadgeByRequestId(rowId);
+      return {
+        ...toDetailBase(request),
+        status: "REQUESTED",
+        pending: copy !== null,
+        badge: null,
+        history: [],
+      };
+    }
+    const view = await this.chain.badgeOf(badgeId);
+    if (view === null) {
+      // badgeByRequest가 0이 아닌데 getBadge가 되돌린다. 정상 노드에서는 있을 수 없다.
+      throw new ProblemException("internal-error");
+    }
+    const status = badgeStatusCodeFromContract(view.status);
+    if (status === null) {
+      throw new ProblemException("internal-error");
+    }
+    const copy = await this.badges.findBadgeById(badgeId.toString());
+    const pending = copy === null || copy.status !== status;
+    const mismatchReasons = mismatchOf(
+      view.equipmentId,
+      view.renter,
+      request.equipmentId,
+      request.requester.walletAddress,
+    );
+    const events = await this.badges.findEventsByBadgeId(badgeId.toString());
+    // 요청자가 관리자가 아니고 배지 대여자가 본인이 아니면 남의 지갑 주소가 나가지 않게 빈 배열이다.
+    const history = isAdmin || view.renter === user.walletAddress ? events.map(toHistoryItem) : [];
+    return {
+      ...toDetailBase(request),
+      status,
+      pending,
+      badge: {
+        id: badgeId.toString(),
+        status,
+        mismatch: mismatchReasons.length > 0,
+        mismatchReasons,
+      },
+      history,
+    };
+  }
+}
+
+/** 상세 응답의 공통 부분(신청 행 그대로). */
+function toDetailBase(
+  request: RentalRequest,
+): Pick<RentalRequestDetail, "id" | "equipmentId" | "equipmentName" | "reason" | "requester"> {
+  return {
+    id: request.id,
+    equipmentId: request.equipmentId,
+    equipmentName: request.equipmentName,
+    reason: request.reason,
+    requester: request.requester,
+  };
+}
+
+/** 배지 값과 신청 값의 불일치 사유. 없으면 빈 배열이다. */
+function mismatchOf(
+  badgeEquipmentId: string,
+  badgeRenter: LowercaseAddress,
+  requestEquipmentId: string,
+  requesterAddress: LowercaseAddress,
+): RequestMismatchReason[] {
+  const reasons: RequestMismatchReason[] = [];
+  if (badgeEquipmentId !== requestEquipmentId) {
+    reasons.push("equipment");
+  }
+  if (badgeRenter !== requesterAddress) {
+    reasons.push("renter");
+  }
+  return reasons;
+}
+
+function toHistoryItem(event: BadgeEventRow): BadgeHistoryItemResponse {
+  return {
+    badgeId: event.badgeId,
+    type: event.eventType,
+    signer: event.signerAddress,
+    blockTime: event.blockTime.toISOString(),
+    txHash: event.txHash,
+  };
 }
