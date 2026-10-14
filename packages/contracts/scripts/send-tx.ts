@@ -8,7 +8,11 @@
 //     return:  SEND_TX_BADGE_ID, SEND_TX_ADMIN_INDEX(기본 1, 호출 계정 = 관리자)
 //     SEND_TX_GAS(선택): 가스를 명시해 revert할 호출을 블록에 넣는다.
 //       가스를 지정하지 않으면 노드가 추정 단계에서 revert를 막으므로(전송 없음)
-//       실패 재현 때만 지정한다. 실패 트랜잭션은 status 0, 로그 0개다.
+//       실패 재현 때만 지정한다. 실패 트랜잭션은 상태 reverted, 로그 0개다.
+//   출력과 종료 코드:
+//     채굴됨(상태 success·reverted 모두): 해시·블록·상태·로그 수를 출력하고 종료 코드 0.
+//       노드는 실패 트랜잭션을 블록에 넣고도 전송 호출에 오류를 돌려주므로 그 내용도 함께 출력한다.
+//     채굴 안 됨(추정 단계 거부, 기본 가스 미달 등): 원인을 출력하고 종료 코드 1.
 //   예: SEND_TX_ACTION=issue SEND_TX_REQUEST_ID=101 SEND_TX_EQUIPMENT_ID=201 npm run contract:send-tx
 // 이 스크립트와 배포·관리자 등록 스크립트만 노드가 키를 가진 기본 계정으로
 // eth_sendTransaction을 쓸 수 있다. 서비스 코드(수집기·shared)에는 쓰지 않는다.
@@ -18,8 +22,9 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { loadEnvFile } from "node:process";
 import { network } from "hardhat";
-import { encodeFunctionData, isAddress, type TransactionReceipt } from "viem";
+import { encodeFunctionData, isAddress } from "viem";
 import { erbdiBadgeAbi } from "../src/index.ts";
+import { type SendOutcome, sendAndLocate } from "./send-tx-core.ts";
 
 for (const file of [join(import.meta.dirname, "..", "..", "..", ".env")]) {
   if (existsSync(file)) {
@@ -58,14 +63,27 @@ function optionalId(name: string): bigint | null {
 }
 
 /**
- * 채굴된 트랜잭션을 보고한다. 상태가 실패(0)여도 영수증의 상태와 로그 수를 출력하고
- * 종료 코드 0으로 끝낸다. 전송 자체가 안 된 경우만 바깥 catch에서 종료 코드 1이다.
+ * 전송 결과를 보고한다. 채굴됐으면 상태가 reverted여도 해시·블록·상태·로그 수를 출력하고
+ * 종료 코드 0으로 둔다. 채굴되지 않았으면 원인(과 해시가 있으면 해시)을 출력하고 종료 코드 1이다.
  */
-function reportMinedTransaction(label: string, hash: string, receipt: TransactionReceipt): void {
+function reportOutcome(label: string, outcome: SendOutcome): void {
+  if (!outcome.mined) {
+    console.error(`동작 ${label}`);
+    console.error(`시험 전송 실패(채굴 안 됨): ${outcome.nodeError}`);
+    if (outcome.hash !== null) {
+      console.error(`  트랜잭션 ${outcome.hash}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
+  const { hash, receipt, nodeError } = outcome;
   console.log(`동작 ${label}`);
   console.log(
     `  트랜잭션 ${hash} (블록 ${receipt.blockNumber}, 상태 ${receipt.status}, 로그 ${receipt.logs.length}개)`,
   );
+  if (nodeError !== null) {
+    console.log(`  노드 응답 ${nodeError}`);
+  }
 }
 
 try {
@@ -88,11 +106,6 @@ try {
       return wallet;
     };
 
-    const feeOverrides =
-      gas === null
-        ? {}
-        : { gas, maxFeePerGas: 10_000_000_000n, maxPriorityFeePerGas: 1_000_000_000n };
-
     if (action === "issue") {
       const requestId = optionalId("SEND_TX_REQUEST_ID");
       const equipmentId = optionalId("SEND_TX_EQUIPMENT_ID");
@@ -106,17 +119,14 @@ try {
         functionName: "issueBadge",
         args: [requestId, equipmentId, renterAddress],
       });
-      const hash = await admin.sendTransaction({
+      const outcome = await sendAndLocate(publicClient, admin, {
         to: contractAddress,
         data,
-        account: admin.account,
-        ...feeOverrides,
+        gas,
       });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      reportMinedTransaction(
+      reportOutcome(
         `issue (호출 ${admin.account.address}, 대여자 ${renterAddress}, 신청 ${requestId}, 장비 ${equipmentId})`,
-        hash,
-        receipt,
+        outcome,
       );
     } else if (action === "receive") {
       const badgeId = optionalId("SEND_TX_BADGE_ID");
@@ -129,18 +139,12 @@ try {
         functionName: "receiveBadge",
         args: [badgeId],
       });
-      const hash = await renter.sendTransaction({
+      const outcome = await sendAndLocate(publicClient, renter, {
         to: contractAddress,
         data,
-        account: renter.account,
-        ...feeOverrides,
+        gas,
       });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      reportMinedTransaction(
-        `receive (호출 ${renter.account.address}, 배지 ${badgeId})`,
-        hash,
-        receipt,
-      );
+      reportOutcome(`receive (호출 ${renter.account.address}, 배지 ${badgeId})`, outcome);
     } else if (action === "return") {
       const badgeId = optionalId("SEND_TX_BADGE_ID");
       if (badgeId === null) {
@@ -152,18 +156,12 @@ try {
         functionName: "returnBadge",
         args: [badgeId],
       });
-      const hash = await admin.sendTransaction({
+      const outcome = await sendAndLocate(publicClient, admin, {
         to: contractAddress,
         data,
-        account: admin.account,
-        ...feeOverrides,
+        gas,
       });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      reportMinedTransaction(
-        `return (호출 ${admin.account.address}, 배지 ${badgeId})`,
-        hash,
-        receipt,
-      );
+      reportOutcome(`return (호출 ${admin.account.address}, 배지 ${badgeId})`, outcome);
     } else {
       throw new Error(`SEND_TX_ACTION: issue·receive·return 중 하나가 아니다: ${action}`);
     }
