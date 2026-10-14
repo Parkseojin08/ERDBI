@@ -14,6 +14,7 @@ import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.t
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 import { requestReturn, type TxRequestResult } from "../tx/actions.ts";
+import { logTxFailure } from "../tx/diagnostics.ts";
 
 const route = getRouteApi("/equipment/$id");
 
@@ -59,6 +60,8 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         setMessage(result.message);
       }
     } catch (error) {
+      // 지갑 단계 밖(입력 조회 등)의 오류도 개발 모드에서 콘솔에 남긴다. 화면 문구는 그대로다.
+      logTxFailure("equipment-detail", error);
       setMessage(
         error instanceof ApiError
           ? describeError(error)

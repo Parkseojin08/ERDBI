@@ -9,6 +9,7 @@ import { writeContract } from "wagmi/actions";
 import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";
 import { isUserRejection } from "../wallet/errors.ts";
 import { contractAddress } from "./config.ts";
+import { logTxFailure } from "./diagnostics.ts";
 import { SIGN_REJECTED_MESSAGE, type TxAction, txFailureMessage } from "./revert.ts";
 import { addTxHash } from "./storage.ts";
 
@@ -17,12 +18,17 @@ export type TxRequestResult =
   | { kind: "rejected"; message: string }
   | { kind: "failed"; message: string };
 
-async function finish(action: TxAction, send: () => Promise<string>): Promise<TxRequestResult> {
+async function finish(
+  action: TxAction,
+  context: Record<string, unknown>,
+  send: () => Promise<string>,
+): Promise<TxRequestResult> {
   let hash: string;
   try {
     hash = await send();
   } catch (error) {
     if (isUserRejection(error)) return { kind: "rejected", message: SIGN_REJECTED_MESSAGE };
+    logTxFailure(action, error, context);
     return { kind: "failed", message: txFailureMessage(error, action) };
   }
   const lower = normalizeHash(hash);
@@ -39,7 +45,7 @@ export function requestIssue(
   config: Config,
   input: { requestId: string; equipmentId: string; renter: `0x${string}` },
 ): Promise<TxRequestResult> {
-  return finish("issue", () =>
+  return finish("issue", { ...input }, () =>
     writeContract(config, {
       ...params(),
       functionName: "issueBadge",
@@ -50,14 +56,14 @@ export function requestIssue(
 
 /** 수령 확인 트랜잭션을 요청한다. */
 export function requestReceive(config: Config, badgeId: string): Promise<TxRequestResult> {
-  return finish("receive", () =>
+  return finish("receive", { badgeId }, () =>
     writeContract(config, { ...params(), functionName: "receiveBadge", args: [BigInt(badgeId)] }),
   );
 }
 
 /** 반납 확인 트랜잭션을 요청한다. */
 export function requestReturn(config: Config, badgeId: string): Promise<TxRequestResult> {
-  return finish("return", () =>
+  return finish("return", { badgeId }, () =>
     writeContract(config, { ...params(), functionName: "returnBadge", args: [BigInt(badgeId)] }),
   );
 }

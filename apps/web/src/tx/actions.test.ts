@@ -107,4 +107,44 @@ describe("전환 요청", () => {
     expect(result).toEqual({ kind: "rejected", message: SIGN_REJECTED_MESSAGE });
     expect(loadTxHashes()).toEqual([]);
   });
+
+  test("개발 모드에서 실패하면 콘솔에 동작과 인자를 남기고 화면 문구는 그대로다", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { config, wallet } = await connectedConfig();
+      wallet.revertNext(
+        encodeErrorResult({ abi: ABI, errorName: "NotRenter", args: [RENTER, 9n] }),
+      );
+
+      const result = await requestIssue(config, {
+        requestId: "7",
+        equipmentId: "3",
+        renter: RENTER,
+      });
+
+      expect(result).toEqual({ kind: "failed", message: TX_FAILED_MESSAGE });
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const [label, detail] = errorSpy.mock.calls[0] ?? [];
+      expect(String(label)).toContain("[erbdi-tx] issue");
+      expect(detail).toMatchObject({
+        context: { requestId: "7", equipmentId: "3", renter: RENTER },
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
+  test("지갑 거부는 콘솔에 남기지 않는다", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { config, wallet } = await connectedConfig();
+      wallet.rejectNext("eth_sendTransaction");
+
+      await requestReceive(config, "9");
+
+      expect(errorSpy).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });
