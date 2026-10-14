@@ -311,7 +311,7 @@ describe("대여권 흐름 (PostgreSQL + Hardhat 노드)", () => {
       renter: renter.address,
     });
 
-    // 자기 발급이 가장 먼저다(관리자가 신청한 건).
+    // 관리자가 본인 신청도 입력값을 받는다(자기 발급 금지는 없다).
     const selfRequest = await adminApi.post("/api/requests", {
       equipmentId,
       reason: "관리자 본인 신청",
@@ -319,8 +319,12 @@ describe("대여권 흐름 (PostgreSQL + Hardhat 노드)", () => {
     const selfId = String(prop(selfRequest.body, "id"));
     try {
       const self = await adminApi.get(`/api/requests/${selfId}/issue-input`);
-      expect(self.status).toBe(403);
-      expect(prop(self.body, "code")).toBe("self-issuance-denied");
+      expect(self.status).toBe(200);
+      expect(self.body).toEqual({
+        requestId: selfId,
+        equipmentId,
+        renter: admin.address,
+      });
     } finally {
       await pool.query("DELETE FROM request WHERE id = $1", [selfId]);
     }

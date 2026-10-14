@@ -97,23 +97,24 @@ describe("신청 상세·발급 입력 경로", () => {
       });
     });
 
-    test("사전 확인 순서: 자기 발급 → 신청 배지 → 장비 유효 대여권", async () => {
-      // 관리자가 신청자이면 다른 조건과 겹쳐도 자기 발급이 먼저다.
+    test("자기 신청도 입력값을 받는다(관리자가 본인 신청에 발급할 수 있다)", async () => {
       const selfId = await ctx.requests.create({
         userId: admin.userId,
         equipmentId: "1",
         reason: "관리자 신청",
       });
-      ctx.chain.badges.set("11", {
-        requestId: selfId ?? "0",
+      if (selfId === null) {
+        throw new Error("시험 신청을 만들지 못했다");
+      }
+      const response = await get(`/api/requests/${selfId}/issue-input`, admin.access).expect(200);
+      expect(response.body).toEqual({
+        requestId: selfId,
         equipmentId: "1",
         renter: admin.wallet.address,
-        status: 1,
       });
-      expect(
-        (await get(`/api/requests/${selfId}/issue-input`, admin.access).expect(403)).body.code,
-      ).toBe("self-issuance-denied");
+    });
 
+    test("사전 확인 순서: 신청 배지 → 장비 유효 대여권", async () => {
       // 신청에 배지가 있으면 장비 유효 대여권보다 먼저다.
       ctx.chain.badges.set("12", {
         requestId,

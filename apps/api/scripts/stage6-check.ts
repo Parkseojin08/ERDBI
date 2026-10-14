@@ -247,7 +247,7 @@ try {
   const otherRequestId = String(prop(otherRequested.body, "id"));
   createdRequests.push(otherRequestId);
 
-  // 조건 2: 발급 입력과 사전 확인 3가지(자기 발급 → 신청 배지 → 장비 대여권 순서).
+  // 조건 2: 발급 입력과 사전 확인 2가지(신청 배지 → 장비 대여권 순서). 관리자 본인 신청도 입력값을 받는다.
   const input = await send(adminApi, "GET", `/api/requests/${requestId}/issue-input`);
   check(
     "발급 입력 { requestId, equipmentId, renter }",
@@ -265,8 +265,8 @@ try {
   createdRequests.push(selfId);
   const self = await send(adminApi, "GET", `/api/requests/${selfId}/issue-input`);
   check(
-    "자기 발급은 self-issuance-denied(403)",
-    isProblem(self, 403, "self-issuance-denied"),
+    "관리자 본인 신청도 발급 입력값을 받는다(200)",
+    self.status === 200 && prop(self.body, "renter") === admin.address,
     summary(self),
   );
 

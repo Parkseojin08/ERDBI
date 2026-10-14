@@ -138,7 +138,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "발급 입력값 (관리자)",
     description:
-      "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 사전 확인 순서: 자기 발급 → 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
+      "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 관리자가 본인 신청에도 발급할 수 있다. 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
   })
   @ApiParam({
     name: "id",
@@ -146,17 +146,9 @@ export class RequestsController {
     schema: { type: "string", pattern: ROW_ID_PATTERN },
   })
   @ApiOkResponse({ type: IssueInputResponse })
-  @ApiProblems(
-    "not-found",
-    "self-issuance-denied",
-    "request-already-issued",
-    "equipment-badge-active",
-  )
-  async issueInput(
-    @CurrentUser() user: User,
-    @Param("id") id: string,
-  ): Promise<IssueInputResponse> {
-    return this.requests.issueInput(user, id);
+  @ApiProblems("not-found", "request-already-issued", "equipment-badge-active")
+  async issueInput(@Param("id") id: string): Promise<IssueInputResponse> {
+    return this.requests.issueInput(id);
   }
 
   @Get(":id")

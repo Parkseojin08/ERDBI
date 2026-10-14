@@ -131,10 +131,11 @@ export class RequestsService {
 
   /**
    * 발급 입력값(7.3절). 신청에서 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다.
-   * 사전 확인 순서: 자기 발급 → 신청에 배지 있음 → 장비에 유효 배지 있음.
+   * 관리자가 본인 신청에도 발급할 수 있다(컨트랙트 발급의 호출자 = 대여자 검사는 없다).
+   * 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 배지 있음.
    * 최종 판단은 컨트랙트가 한다. 이 검사는 사전 검사다.
    */
-  async issueInput(user: User, id: string): Promise<IssueInputResponse> {
+  async issueInput(id: string): Promise<IssueInputResponse> {
     const rowId = parseRowId(id);
     if (rowId === null) {
       throw new ProblemException("not-found");
@@ -142,9 +143,6 @@ export class RequestsService {
     const request = await this.requests.findById(rowId);
     if (request === null) {
       throw new ProblemException("not-found");
-    }
-    if (request.requester.walletAddress === user.walletAddress) {
-      throw new ProblemException("self-issuance-denied");
     }
     if ((await this.chain.badgeIdByRequest(BigInt(rowId))) !== 0n) {
       throw new ProblemException("request-already-issued");

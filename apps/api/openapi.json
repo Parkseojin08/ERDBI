@@ -1075,7 +1075,7 @@
     },
     "/api/requests/{id}/issue-input": {
       "get": {
-        "description": "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 사전 확인 순서: 자기 발급 → 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
+        "description": "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 관리자가 본인 신청에도 발급할 수 있다. 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
         "operationId": "RequestsController_issueInput",
         "parameters": [
           {
@@ -1111,7 +1111,7 @@
             }
           },
           "403": {
-            "description": "`self-issuance-denied`: 본인 신청에는 배지를 발급할 수 없다\n\n`admin-required`: 관리자만 쓸 수 있다<br>`not-registered`: 가입을 마쳐야 쓸 수 있다<br>`self-issuance-denied`: 본인 신청에는 배지를 발급할 수 없다",
+            "description": "`admin-required`: 관리자만 쓸 수 있다<br>`not-registered`: 가입을 마쳐야 쓸 수 있다",
             "content": {
               "application/problem+json": {
                 "schema": {
