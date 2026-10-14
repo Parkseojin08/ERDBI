@@ -16,19 +16,24 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiProduces,
+  ApiResponse,
   ApiTags,
+  getSchemaPath,
 } from "@nestjs/swagger";
 import type { Response } from "express";
+import { CurrentUser } from "../auth/guards/registered.guard.ts";
 import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
 import { ROW_ID_PATTERN } from "../common/page.query.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
+import type { User } from "../users/users.repository.ts";
 import {
   EquipmentCreateForm,
   EquipmentListQuery,
@@ -36,8 +41,14 @@ import {
   EquipmentResponse,
   EquipmentUpdateForm,
 } from "./dto/equipment.dto.ts";
+import {
+  BadgeHistoryPageResponse,
+  BadgeHistoryQuery,
+  EquipmentAdminDetailResponse,
+  EquipmentDetailResponse,
+} from "./dto/equipment-detail.dto.ts";
 import type { Equipment } from "./equipment.repository.ts";
-import { EquipmentService } from "./equipment.service.ts";
+import { type EquipmentDetail, EquipmentService } from "./equipment.service.ts";
 import { inspectPhoto, PHOTO_CONTENT_TYPES, type ValidPhoto } from "./photo.ts";
 import { PHOTO_FIELD, PhotoUploadInterceptor } from "./photo-upload.interceptor.ts";
 
@@ -54,6 +65,22 @@ const ID_PARAM = {
 
 function toResponse(equipment: Equipment): EquipmentResponse {
   return { id: equipment.id, name: equipment.name, hasPhoto: equipment.photoId !== null };
+}
+
+function toDetailResponse(
+  detail: EquipmentDetail,
+): EquipmentDetailResponse | EquipmentAdminDetailResponse {
+  const base = {
+    id: detail.id,
+    name: detail.name,
+    hasPhoto: detail.photoId !== null,
+    available: detail.available,
+    pending: detail.pending,
+  };
+  if (detail.holder === undefined) {
+    return base;
+  }
+  return { ...base, holder: detail.holder };
 }
 
 @ApiTags("equipment")
@@ -73,7 +100,7 @@ export class EquipmentController {
   @ApiOperation({
     summary: "장비명 검색 목록, 대여 가능 여부",
     description:
-      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게도 가능·불가만 보인다. 최근 등록한 장비가 먼저다.",
+      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게도 가능·불가만 보인다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
   })
   @ApiOkResponse({ type: EquipmentPageResponse })
   @ApiProblems("validation-failed")
@@ -85,10 +112,12 @@ export class EquipmentController {
         name: item.name,
         hasPhoto: item.photoId !== null,
         available: item.available,
+        pending: item.pending,
       })),
       total: page.total,
       page: page.page,
       size: page.size,
+      syncPending: page.syncPending,
     };
   }
 
@@ -125,19 +154,63 @@ export class EquipmentController {
   @RequireRegistered()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary: "장비 상세 (기본)",
-    description: "장비명과 사진 유무. 현재 상태(컨트랙트)는 6단계에서 더한다.",
+    summary: "장비 상세",
+    description:
+      "값의 원천은 컨트랙트다. 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다. 관리자에게는 권한자 정보(배지 식별자, 대여자, 배지 상태)를 더 준다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다.",
   })
   @ApiParam(ID_PARAM)
-  @ApiOkResponse({ type: EquipmentResponse })
+  @ApiExtraModels(EquipmentDetailResponse, EquipmentAdminDetailResponse)
+  @ApiResponse({
+    status: 200,
+    description: "관리자면 EquipmentAdminDetail, 대여자면 EquipmentDetail.",
+    content: {
+      "application/json": {
+        schema: {
+          anyOf: [
+            { $ref: getSchemaPath(EquipmentDetailResponse) },
+            { $ref: getSchemaPath(EquipmentAdminDetailResponse) },
+          ],
+        },
+      },
+    },
+  })
   @ApiProblems("not-found")
-  async get(@Param("id") id: string): Promise<EquipmentResponse> {
+  async get(
+    @CurrentUser() user: User,
+    @Param("id") id: string,
+  ): Promise<EquipmentDetailResponse | EquipmentAdminDetailResponse> {
     const rowId = parseRowId(id);
-    const equipment = rowId === null ? null : await this.equipment.findById(rowId);
-    if (equipment === null) {
+    if (rowId === null) {
       throw new ProblemException("not-found");
     }
-    return toResponse(equipment);
+    return toDetailResponse(await this.equipment.getDetail(user, rowId));
+  }
+
+  @Get(":id/badges")
+  @RequireRegistered()
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "장비별 배지 이력",
+    description:
+      "전환 종류·서명자·블록 시각·트랜잭션 해시를 블록·로그 순서로 보인다. 관리자는 전체, 대여자는 본인 배지만 본다. 배지 단위로 묶지 않는다.",
+  })
+  @ApiParam(ID_PARAM)
+  @ApiOkResponse({ type: BadgeHistoryPageResponse })
+  @ApiProblems("validation-failed", "not-found")
+  async badges(
+    @CurrentUser() user: User,
+    @Param("id") id: string,
+    @Query() query: BadgeHistoryQuery,
+  ): Promise<BadgeHistoryPageResponse> {
+    const rowId = parseRowId(id);
+    if (rowId === null) {
+      throw new ProblemException("not-found");
+    }
+    const page = await this.equipment.getBadges(user, rowId, {
+      page: query.page,
+      size: query.size,
+    });
+    return { items: [...page.items], total: page.total, page: page.page, size: page.size };
   }
 
   @Patch(":id")

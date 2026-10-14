@@ -90,6 +90,9 @@ export class EquipmentListItemResponse extends EquipmentResponse {
       "대여 가능 여부(DB 사본). 유효 배지(수령 전 승인·대여 중)가 없으면 true. 최종 유효 여부는 컨트랙트가 기준이다.",
   })
   available!: boolean;
+
+  @ApiProperty({ description: "반영 대기 이벤트가 이 장비에 걸려 있으면 true." })
+  pending!: boolean;
 }
 
 @ApiSchema({ name: "EquipmentPage" })
@@ -105,4 +108,10 @@ export class EquipmentPageResponse {
 
   @ApiProperty(PAGE_FIELDS.size)
   size!: number;
+
+  @ApiProperty({
+    description:
+      "이 응답 전체가 아직 반영 전일 수 있으면 true(초기화 미반영). 값은 DB 사본 그대로 보인다.",
+  })
+  syncPending!: boolean;
 }

@@ -1,8 +1,21 @@
 import "reflect-metadata";
 import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, test } from "vitest";
+import { BadgesRepository } from "../badges/badges.repository.ts";
+import { BadgesService } from "../badges/badges.service.ts";
+import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage } from "../infra/r2/photo.storage.ts";
-import { FakePhotoStorage, InMemoryEquipmentRepository } from "../testing/fakes.ts";
+import { RequestsRepository } from "../requests/requests.repository.ts";
+import {
+  FakeChainService,
+  FakePhotoStorage,
+  InMemoryBadgesRepository,
+  InMemoryEquipmentRepository,
+  InMemoryRequestsRepository,
+  InMemoryUsersRepository,
+} from "../testing/fakes.ts";
+import { TEST_CONFIG } from "../testing/test-app.ts";
+import { UsersRepository } from "../users/users.repository.ts";
 import { EquipmentRepository } from "./equipment.repository.ts";
 import { EquipmentService } from "./equipment.service.ts";
 import type { ValidPhoto } from "./photo.ts";
@@ -18,11 +31,18 @@ describe("EquipmentService", () => {
   beforeEach(async () => {
     repository = new InMemoryEquipmentRepository();
     photos = new FakePhotoStorage();
+    const chain = new FakeChainService();
+    const badges = new InMemoryBadgesRepository();
     const moduleRef = await Test.createTestingModule({
       providers: [
         EquipmentService,
         { provide: EquipmentRepository, useValue: repository },
         { provide: PhotoStorage, useValue: photos },
+        { provide: ChainService, useValue: chain },
+        { provide: BadgesRepository, useValue: badges },
+        { provide: BadgesService, useValue: new BadgesService(badges, chain, TEST_CONFIG) },
+        { provide: UsersRepository, useValue: new InMemoryUsersRepository() },
+        { provide: RequestsRepository, useValue: new InMemoryRequestsRepository() },
       ],
     }).compile();
     moduleRef.useLogger(false);
