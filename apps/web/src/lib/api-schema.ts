@@ -26,6 +26,9 @@ export const errorCodes = [
   "chain-unavailable",
   "storage-unavailable",
   "equipment-unavailable",
+  "self-issuance-denied",
+  "request-already-issued",
+  "equipment-badge-active",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -33,7 +36,8 @@ export type ErrorCode = (typeof errorCodes)[number];
 /**
  * 스키마 서술. 필드 값은 종류를 뜻한다.
  * string·number·boolean, code(오류 코드), enum:<값>|<값>(문자열 열거), ref:<이름>(다른 스키마),
- * ref:<이름>|null, array:<이름>. multipart 양식의 사진 파일은 string(binary)으로 적는다.
+ * ref:<이름>|null, string|null(null 허용 문자열), array:<이름>, array-enum:<값>|<값>(문자열 열거 배열).
+ * multipart 양식의 사진 파일은 string(binary)으로 적는다.
  */
 export const schemas = {
   ProblemFieldErrorResponse: {
@@ -80,7 +84,13 @@ export const schemas = {
     optional: {},
   },
   EquipmentListItem: {
-    required: { id: "string", name: "string", hasPhoto: "boolean", available: "boolean" },
+    required: {
+      id: "string",
+      name: "string",
+      hasPhoto: "boolean",
+      available: "boolean",
+      pending: "boolean",
+    },
     optional: {},
   },
   EquipmentPage: {
@@ -89,6 +99,7 @@ export const schemas = {
       total: "number",
       page: "number",
       size: "number",
+      syncPending: "boolean",
     },
     optional: {},
   },
@@ -123,6 +134,7 @@ export const schemas = {
       reason: "string",
       status: "enum:REQUESTED|ISSUED|RENTED|RETURNED",
       requester: "ref:RentalRequestRequester",
+      pending: "boolean",
     },
     optional: {},
   },
@@ -132,6 +144,110 @@ export const schemas = {
       total: "number",
       page: "number",
       size: "number",
+      syncPending: "boolean",
+    },
+    optional: {},
+  },
+  TransactionStatus: {
+    required: { hash: "string", result: "enum:pending|confirmed|failed|unrelated" },
+    optional: {},
+  },
+  IssueInput: {
+    required: { requestId: "string", equipmentId: "string", renter: "string" },
+    optional: {},
+  },
+  BadgeState: {
+    required: {
+      id: "string",
+      status: "enum:ISSUED|RENTED|RETURNED",
+      mismatch: "boolean",
+      mismatchReasons: "array-enum:equipment|renter",
+    },
+    optional: {},
+  },
+  BadgeHistoryItem: {
+    required: {
+      badgeId: "string",
+      type: "enum:ISSUED|RECEIVED|RETURNED",
+      signer: "string",
+      blockTime: "string",
+      txHash: "string",
+    },
+    optional: {},
+  },
+  RentalRequestDetail: {
+    required: {
+      id: "string",
+      equipment: "ref:RentalRequestEquipment",
+      reason: "string",
+      requester: "ref:RentalRequestRequester",
+      status: "enum:REQUESTED|ISSUED|RENTED|RETURNED",
+      pending: "boolean",
+      history: "array:BadgeHistoryItem",
+    },
+    optional: { badge: "ref:BadgeState|null" },
+  },
+  EquipmentDetail: {
+    required: {
+      id: "string",
+      name: "string",
+      hasPhoto: "boolean",
+      available: "boolean",
+      pending: "boolean",
+    },
+    optional: {},
+  },
+  Borrower: {
+    required: { address: "string" },
+    optional: { name: "string|null", department: "string|null", contact: "string|null" },
+  },
+  Holder: {
+    required: {
+      badgeId: "string",
+      borrower: "ref:Borrower",
+      badgeStatus: "enum:ISSUED|RENTED",
+      mismatch: "boolean",
+      mismatchReasons: "array-enum:equipment|renter|missing-request",
+    },
+    optional: {},
+  },
+  EquipmentAdminDetail: {
+    required: {
+      id: "string",
+      name: "string",
+      hasPhoto: "boolean",
+      available: "boolean",
+      pending: "boolean",
+    },
+    optional: { holder: "ref:Holder|null" },
+  },
+  BadgeHistoryPage: {
+    required: {
+      items: "array:BadgeHistoryItem",
+      total: "number",
+      page: "number",
+      size: "number",
+    },
+    optional: {},
+  },
+  StatisticEquipment: {
+    required: {
+      equipmentId: "string",
+      equipmentName: "string",
+      issuedCount: "number",
+      rented: "boolean",
+    },
+    optional: {},
+  },
+  StatisticRequests: {
+    required: { REQUESTED: "number", ISSUED: "number", RENTED: "number", RETURNED: "number" },
+    optional: {},
+  },
+  Statistics: {
+    required: {
+      equipment: "array:StatisticEquipment",
+      requests: "ref:StatisticRequests",
+      syncPending: "boolean",
     },
     optional: {},
   },
@@ -151,15 +267,19 @@ type Resolve<K> = K extends "string"
       ? boolean
       : K extends "code"
         ? ErrorCode
-        : K extends `enum:${infer V}`
-          ? SplitUnion<V>
-          : K extends `array:${infer N extends SchemaName}`
-            ? Model<N>[]
-            : K extends `ref:${infer N extends SchemaName}|null`
-              ? Model<N> | null
-              : K extends `ref:${infer N extends SchemaName}`
-                ? Model<N>
-                : never;
+        : K extends "string|null"
+          ? string | null
+          : K extends `enum:${infer V}`
+            ? SplitUnion<V>
+            : K extends `array-enum:${infer V}`
+              ? SplitUnion<V>[]
+              : K extends `array:${infer N extends SchemaName}`
+                ? Model<N>[]
+                : K extends `ref:${infer N extends SchemaName}|null`
+                  ? Model<N> | null
+                  : K extends `ref:${infer N extends SchemaName}`
+                    ? Model<N>
+                    : never;
 
 type Fields<F> = { -readonly [K in keyof F]: Resolve<F[K]> };
 
@@ -182,6 +302,18 @@ export type RentalRequestCreate = Model<"RentalRequestCreate">;
 export type RentalRequest = Model<"RentalRequest">;
 export type RentalRequestPage = Model<"RentalRequestPage">;
 export type RequestStatus = RentalRequest["status"];
+export type TransactionStatus = Model<"TransactionStatus">;
+export type TransactionResult = TransactionStatus["result"];
+export type IssueInput = Model<"IssueInput">;
+export type BadgeState = Model<"BadgeState">;
+export type BadgeHistoryItem = Model<"BadgeHistoryItem">;
+export type RentalRequestDetail = Model<"RentalRequestDetail">;
+export type EquipmentDetail = Model<"EquipmentDetail">;
+export type Borrower = Model<"Borrower">;
+export type Holder = Model<"Holder">;
+export type EquipmentAdminDetail = Model<"EquipmentAdminDetail">;
+export type BadgeHistoryPage = Model<"BadgeHistoryPage">;
+export type Statistics = Model<"Statistics">;
 
 /** 신청 상태 값(명세의 RentalRequest.status). 목록의 상태별 거름에도 쓴다. */
 export const requestStatuses = [
@@ -200,6 +332,7 @@ export const signupMaxLength = { name: 50, department: 100, contact: 100 } as co
 /**
  * 웹이 부르는 엔드포인트. request·response는 스키마 이름이고 null은 본문 없음이다.
  * 명세의 경로·메서드·성공 상태·스키마와 같은지 테스트가 검사한다.
+ * responseAnyOf가 있으면 성공 응답이 그 스키마들 중 하나다(장비 상세의 역할별 응답).
  */
 export const endpoints = {
   nonce: {
@@ -259,7 +392,8 @@ export const endpoints = {
     path: "/api/equipment/{id}",
     status: 200,
     request: null,
-    response: "Equipment",
+    response: "EquipmentDetail",
+    responseAnyOf: ["EquipmentDetail", "EquipmentAdminDetail"],
   },
   equipmentUpdate: {
     method: "PATCH",
@@ -289,6 +423,41 @@ export const endpoints = {
     request: null,
     response: "RentalRequestPage",
   },
+  transactionStatus: {
+    method: "GET",
+    path: "/api/transactions/{hash}",
+    status: 200,
+    request: null,
+    response: "TransactionStatus",
+  },
+  issueInput: {
+    method: "GET",
+    path: "/api/requests/{id}/issue-input",
+    status: 200,
+    request: null,
+    response: "IssueInput",
+  },
+  requestDetail: {
+    method: "GET",
+    path: "/api/requests/{id}",
+    status: 200,
+    request: null,
+    response: "RentalRequestDetail",
+  },
+  equipmentBadges: {
+    method: "GET",
+    path: "/api/equipment/{id}/badges",
+    status: 200,
+    request: null,
+    response: "BadgeHistoryPage",
+  },
+  statistics: {
+    method: "GET",
+    path: "/api/statistics",
+    status: 200,
+    request: null,
+    response: "Statistics",
+  },
 } as const satisfies Record<
   string,
   {
@@ -297,6 +466,7 @@ export const endpoints = {
     status: number;
     request: SchemaName | null;
     response: SchemaName | null;
+    responseAnyOf?: readonly SchemaName[];
   }
 >;
 
@@ -312,9 +482,15 @@ function isSchemaName(value: string): value is SchemaName {
 
 function matchesKind(kind: string, value: unknown): boolean {
   if (kind === "string" || kind === "number" || kind === "boolean") return typeof value === kind;
+  if (kind === "string|null") return value === null || typeof value === "string";
   if (kind === "code") return isErrorCode(value);
   if (kind.startsWith("enum:")) {
     return typeof value === "string" && kind.slice("enum:".length).split("|").includes(value);
+  }
+  if (kind.startsWith("array-enum:")) {
+    if (!Array.isArray(value)) return false;
+    const values = kind.slice("array-enum:".length).split("|");
+    return value.every((item: unknown) => typeof item === "string" && values.includes(item));
   }
   const [prefix, rest = ""] = kind.split(":");
   const nullable = rest.endsWith("|null");

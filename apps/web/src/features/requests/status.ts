@@ -5,9 +5,19 @@ import { parsePage } from "../../lib/pagination.ts";
 
 export const statusLabels: Record<RequestStatus, string> = {
   REQUESTED: "신청",
-  ISSUED: "발급(수령 전)",
+  ISSUED: "수령 전 승인",
   RENTED: "대여 중",
-  RETURNED: "반납",
+  RETURNED: "반납 확인됨",
+};
+
+/** 반납 상태의 덧붙임. 배지와 트랜잭션은 확인 행위의 기록이다. */
+export const returnedNote = "이용 이력, 권한 종료";
+
+/** 이력의 전환 종류 표기(이벤트 종류 코드). 화면에는 확인 행위로 쓴다. */
+export const historyTypeLabels: Record<"ISSUED" | "RECEIVED" | "RETURNED", string> = {
+  ISSUED: "발급",
+  RECEIVED: "수령 확인",
+  RETURNED: "반납 확인",
 };
 
 export function isRequestStatus(value: unknown): value is RequestStatus {
