@@ -53,10 +53,16 @@ contract ErbdiBadgeTest {
         badge.issueBadge(REQ_1, EQ_1, RENTER);
     }
 
-    function test_Issue_RevertsIfCallerIsRenter() public {
-        vm.expectRevert(abi.encodeWithSelector(ErbdiBadge.CallerIsRenter.selector, ADMIN));
+    function test_Issue_SucceedsWhenCallerIsRenter() public {
+        // 관리자가 자기 신청(대여자 = 호출자)에 발급한다(2026-10-14 결정).
         vm.prank(ADMIN);
-        badge.issueBadge(REQ_1, EQ_1, ADMIN);
+        uint256 badgeId = badge.issueBadge(REQ_1, EQ_1, ADMIN);
+        require(badgeId == 1, "first badge id is 1");
+        ErbdiBadge.BadgeView memory info = badge.getBadge(badgeId);
+        require(info.renter == ADMIN, "renter is caller");
+        require(info.status == ErbdiBadge.BadgeStatus.Issued, "status issued");
+        require(badge.activeBadgeByEquipment(EQ_1) == badgeId, "active badge set");
+        require(badge.badgeByRequest(REQ_1) == badgeId, "request badge set");
     }
 
     function test_Issue_RevertsIfRenterIsZero() public {

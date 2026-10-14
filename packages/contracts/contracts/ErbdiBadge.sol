@@ -8,7 +8,7 @@ import {IERC5192} from "./IERC5192.sol";
 /// @title ErbdiBadge
 /// @notice 장비 대여권 디지털 배지. 신청 1건마다 배지 1개를 발급하고, 발급·수령·반납을 역할별 지갑 서명으로 기록한다.
 /// @dev ERC-721 + ERC-5192(양도 불가). 전송·위임은 항상 실패하고, 소각과 tokenURI는 없다.
-///      규칙(관리자 권한, 장비별 중복 대여, 상태 전환, 자기 배지 발급·반납 금지)은 이 컨트랙트가 강제한다.
+///      규칙(관리자 권한, 장비별 중복 대여, 상태 전환, 자기 배지 반납 금지)은 이 컨트랙트가 강제한다.
 ///      저장 데이터는 스마트 계약 설계 6절 표의 것만 둔다. 시각과 발급·반납 관리자 주소는 이벤트에만 남긴다.
 ///
 ///      ERC-721 부분은 OpenZeppelin 5의 IERC721·ERC165를 쓰고 저장·발급만 직접 구현한다.
@@ -76,7 +76,7 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
 
     /// @notice 호출자가 관리자가 아니다 (발급·반납).
     error NotAdmin(address caller);
-    /// @notice 호출자가 그 배지의 대여자다 (자기 배지 발급·반납 금지).
+    /// @notice 호출자가 그 배지의 대여자다 (자기 배지 반납 금지. 반납 확인에서만 쓴다).
     error CallerIsRenter(address caller);
     /// @notice 발급 대상 대여자 주소가 0이다.
     error ZeroRenterAddress();
@@ -142,14 +142,14 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
     // ---------------------------------------------------------------------
 
     /// @notice 신청·장비 식별자와 대여자 주소로 배지를 발급한다. 상태는 수령 전 승인이다.
-    /// @dev 호출자: 관리자. 실패: 관리자 아님, 호출자 = 대여자, 대여자 주소 0, 같은 신청 재발급, 장비에 유효 배지 있음.
+    /// @dev 호출자: 관리자. 관리자가 자기 신청(대여자 = 호출자)에도 발급할 수 있다(2026-10-14 결정).
+    ///      실패: 관리자 아님, 대여자 주소 0, 같은 신청 재발급, 장비에 유효 배지 있음.
     function issueBadge(
         uint256 requestId,
         uint256 equipmentId,
         address renter
     ) external returns (uint256 badgeId) {
         if (!_admins[msg.sender]) revert NotAdmin(msg.sender);
-        if (renter == msg.sender) revert CallerIsRenter(msg.sender);
         if (renter == address(0)) revert ZeroRenterAddress();
 
         uint256 issuedBadgeId = _badgeByRequest[requestId];
