@@ -92,6 +92,11 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
           </p>
         ) : (
           <>
+            {list.data.syncPending && (
+              <p className="notice" role="status">
+                전체 처리 중
+              </p>
+            )}
             <ul className="rows">
               {list.data.items.map((item) => (
                 <li key={item.id} className="row">
@@ -103,6 +108,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                     <span className={item.available ? "tag tag-ok" : "tag tag-no"}>
                       {item.available ? "대여 가능" : "대여 불가"}
                     </span>
+                    {item.pending && <span className="tag">처리 중</span>}
                   </div>
                   {item.available ? (
                     <Link
