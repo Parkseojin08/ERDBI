@@ -77,6 +77,33 @@ describe("통계 경로", () => {
     });
   });
 
+  const get = () =>
+    request(ctx.server)
+      .get("/api/statistics")
+      .set("Cookie", cookieHeader({ erbdi_access: adminAccess }))
+      .expect(200);
+
+  test("반영 대기 이벤트가 있으면 syncPending이 true, 없으면 false", async () => {
+    try {
+      ctx.chain.presetLogs = [
+        {
+          txHash: `0x${"a".repeat(64)}`,
+          logIndex: 0,
+          blockNumber: 1,
+          kind: "issued",
+          badgeId: "13",
+          requestId: "3",
+          equipmentId: "2",
+        },
+      ];
+      ctx.chain.latestBlock = 1n;
+      expect((await get()).body.syncPending).toBe(true);
+    } finally {
+      ctx.chain.presetLogs = [];
+    }
+    expect((await get()).body.syncPending).toBe(false);
+  });
+
   test("관리자만 본다. 노드를 읽지 못하면 chain-unavailable", async () => {
     const forbidden = await request(ctx.server)
       .get("/api/statistics")
