@@ -4,10 +4,10 @@ import type { RequestStatus } from "../lib/api-schema.ts";
 import feedback from "./ui/feedback.module.css";
 
 const toneClass: Record<RequestStatus, string | undefined> = {
-  REQUESTED: feedback.tagRequested,
-  ISSUED: feedback.tagIssued,
-  RENTED: feedback.tagRented,
-  RETURNED: feedback.tagReturned,
+  REQUESTED: feedback.tagInfo,
+  ISSUED: feedback.tagInfo,
+  RENTED: feedback.tagOk,
+  RETURNED: feedback.tagNeutral,
 };
 
 export function StatusTag({ status }: { status: RequestStatus }) {

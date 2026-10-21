@@ -4,18 +4,23 @@
   min-block-size: 100vh;
 }
 
+/* 머리글은 바탕보다 한 층 올라온 카드 면이고 아래 경계선 하나로 본문과 나뉜다. */
 .header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-4);
   background: var(--color-surface-card);
-  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
 }
 
 .title {
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-min-size);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
 }
 
 .title a {
@@ -23,26 +28,42 @@
   text-decoration: none;
 }
 
+.title a:hover {
+  text-decoration: underline;
+}
+
 .nav {
   display: flex;
   flex: 1;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-2);
 }
 
+/* 메뉴 항목은 글자 링크다. 색은 본문색을 쓰고, 마우스나 포커스에서 바탕 칸과 밑줄이 나타난다. */
 .nav a {
   display: inline-flex;
   align-items: center;
-  min-block-size: var(--target-min-size);
+  min-block-size: var(--control-min-size);
+  padding: 0 var(--space-3);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  border-radius: var(--radius-md);
 }
 
+.nav a:hover {
+  background: var(--color-surface-inset);
+  text-decoration: underline;
+}
+
+/* 관리자 메뉴 묶음. 라벨이 묶음을 말하고, 칸막이 선 대신 여백으로 나눈다. */
 .navGroup {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  margin-inline-start: var(--space-3);
   padding-inline-start: var(--space-3);
-  border-inline-start: var(--border-width) solid var(--color-border-subtle);
 }
 
 .navGroupLabel,
@@ -51,7 +72,16 @@
 }
 
 .navDisabled {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-min-size);
+  padding: 0 var(--space-3);
   font-size: var(--font-size-sm);
+}
+
+.navGroupLabel {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .user {
@@ -62,13 +92,18 @@
 }
 
 .badge {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min-size);
   padding: 0 var(--space-2);
   font-size: var(--font-size-xs);
-  color: var(--color-text-secondary);
-  border: var(--border-width) solid var(--color-border-control);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-info);
+  background: var(--color-surface-accent-soft);
   border-radius: var(--radius-pill);
 }
 
+/* 본문 폭은 내용 폭을 넘지 않고, 좌우 여백은 16px을 넘게 둔다. */
 .main {
   inline-size: 100%;
   max-inline-size: var(--content-max-width);

@@ -24,24 +24,31 @@
 .error {
   margin: 0;
   color: var(--color-danger);
-  font-weight: 400;
+  font-weight: var(--font-weight-medium);
 }
 
 .fieldError {
   color: var(--color-danger);
-  font-weight: 400;
+  font-weight: var(--font-weight-medium);
 }
 
 .muted {
   color: var(--color-text-secondary);
 }
 
-.hint,
-.labelText {
-  font-weight: 400;
+.hint {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
 }
 
-/* 상태 태그. 글자가 상태를 말하고, 색은 보조다. */
+.labelText {
+  font-weight: var(--font-weight-regular);
+}
+
+/*
+ * 상태 태그는 네 종류다. 글자가 상태를 말하고, 색은 보조다.
+ * ok: 대여 가능·대여 중 / info: 신청·발급 진행 / neutral: 대여 불가·반납 / pending: 처리 중
+ */
 .tag {
   align-self: flex-start;
   display: inline-flex;
@@ -49,39 +56,29 @@
   min-block-size: var(--target-min-size);
   padding: 0 var(--space-2);
   font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-primary);
-  background: var(--color-surface-muted);
-  border: var(--border-width) solid var(--color-border-control);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-inset);
   border-radius: var(--radius-pill);
+  white-space: nowrap;
 }
 
 .tagOk {
   color: var(--color-success);
-  border-color: var(--color-success);
+  background: var(--color-surface-success);
 }
 
-.tagNo {
-  color: var(--color-text-secondary);
-  font-weight: 400;
-}
-
-.tagRequested {
+.tagInfo {
   color: var(--color-info);
-  border-color: var(--color-info);
-}
-
-.tagIssued {
-  color: var(--color-text-primary);
-}
-
-.tagRented {
-  color: var(--color-text-primary);
   background: var(--color-surface-accent-soft);
-  border-color: var(--color-info);
 }
 
-.tagReturned {
+.tagNeutral {
   color: var(--color-text-secondary);
-  font-weight: 400;
+  background: var(--color-surface-inset);
+}
+
+.tagPending {
+  color: var(--color-text-warn);
+  background: var(--color-surface-warn);
 }

@@ -1,4 +1,5 @@
-/* 버튼 변형과 링크형 버튼. 기본 버튼 모양은 styles.css의 button 규칙이 맡는다. */
+/* 버튼 변형과 링크형 버튼. 기본 버튼 모양은 styles.css의 button 규칙이 맡는다.
+ * 행동의 무게는 셋이다. 주요(기본 button, 한 화면에 하나), 보조(secondary, 외곽선), 글자(textLink, 목록 끝의 이동). */
 
 .secondary {
   color: var(--color-accent);
@@ -29,7 +30,7 @@
   min-block-size: var(--control-min-size);
   padding: var(--space-2) var(--space-4);
   color: var(--color-text-on-accent);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
   background: var(--color-accent);
   border: var(--border-width) solid var(--color-accent);
@@ -52,4 +53,14 @@
   color: var(--color-accent-hover);
   background: var(--color-surface-accent-soft);
   border-color: var(--color-accent);
+}
+
+/* 글자 행동("장비 목록으로" 등). 밑줄과 색으로 링크임을 알리고, 대상 크기 24px 이상을 지킨다. */
+.textLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min-size);
+  padding: 0 var(--space-1);
+  color: var(--color-text-link);
+  font-weight: var(--font-weight-medium);
 }
