@@ -334,6 +334,28 @@ try {
     `수령 ${receiveHash.toLowerCase()}`,
   );
 
+  // 조건 5: 장비 상세 역할별 노출(수령 반영 뒤, 유효 대여권이 있는 동안).
+  const renterDetail = await send(renterApi, "GET", `/api/equipment/${equipmentId}`);
+  check(
+    "대여자는 대여 가능·불가만(holder 필드 없음)",
+    renterDetail.status === 200 &&
+      typeof prop(renterDetail.body, "available") === "boolean" &&
+      !hasKey(renterDetail.body, "holder"),
+    summary(renterDetail),
+  );
+  const adminDetail = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
+  const holder = prop(adminDetail.body, "holder");
+  check(
+    "관리자는 권한자 정보(배지 식별자·대여자·배지 상태)",
+    adminDetail.status === 200 &&
+      typeof holder === "object" &&
+      holder !== null &&
+      prop(holder, "badgeId") === badgeId &&
+      prop(prop(holder, "borrower"), "address") === renter.address &&
+      prop(holder, "badgeStatus") === "RENTED",
+    summary(adminDetail),
+  );
+
   const returnHash = await adminClient.writeContract({
     address: config.contractAddress,
     abi: erbdiBadgeAbi,
@@ -351,6 +373,14 @@ try {
     "반납 반영 뒤 신청 상세 RETURNED",
     prop(returnedDetail.body, "status") === "RETURNED",
     summary(returnedDetail),
+  );
+  const returnedEquipment = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
+  check(
+    "반납 반영 뒤 관리자 장비 상세의 holder는 null",
+    returnedEquipment.status === 200 &&
+      hasKey(returnedEquipment.body, "holder") &&
+      prop(returnedEquipment.body, "holder") === null,
+    summary(returnedEquipment),
   );
 
   // 조건 3: 가스를 지정해 보낸 실패 트랜잭션 → 실패.
@@ -389,28 +419,6 @@ try {
     args: [ninth.account.address],
   });
   await publicClient.waitForTransactionReceipt({ hash: revokeHash });
-
-  // 조건 5: 장비 상세 역할별 노출.
-  const renterDetail = await send(renterApi, "GET", `/api/equipment/${equipmentId}`);
-  check(
-    "대여자는 대여 가능·불가만(holder 필드 없음)",
-    renterDetail.status === 200 &&
-      typeof prop(renterDetail.body, "available") === "boolean" &&
-      !hasKey(renterDetail.body, "holder"),
-    summary(renterDetail),
-  );
-  const adminDetail = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
-  const holder = prop(adminDetail.body, "holder");
-  check(
-    "관리자는 권한자 정보(배지 식별자·대여자·배지 상태)",
-    adminDetail.status === 200 &&
-      typeof holder === "object" &&
-      holder !== null &&
-      "badgeId" in holder &&
-      "borrower" in holder &&
-      "badgeStatus" in holder,
-    summary(adminDetail),
-  );
 
   // 조건 6·7: 본인 배지 이력만, 이력 항목.
   const othersBadges = await send(otherApi, "GET", `/api/equipment/${equipmentId}/badges?size=100`);
