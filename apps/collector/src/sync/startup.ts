@@ -1,9 +1,9 @@
 // 시작(수집기 문서 6.1): 잠금·토큰, 초기화 감지, 확인 완료 블록 이동.
 // 구독 시작·대기 큐 처리는 main.ts가 맡는다(3을 4보다 먼저 해야 빠짐이 없다).
 import { detectChainReset } from "@erbdi/shared";
-import type { Client } from "pg";
 import { type ChainBlockPointer, getBlockHash } from "../chain/client.ts";
 import type { CollectorConfig } from "../config.ts";
+import type { DbClient } from "../db/pool.ts";
 import {
   assertRunToken,
   getSyncState,
@@ -17,31 +17,31 @@ import type { CollectorContext } from "./context.ts";
 import { resetCollectorData } from "./reset.ts";
 
 export type BeginRun =
-  | { readonly locked: true; readonly runToken: string; readonly firstRun: boolean }
+  | { readonly locked: true; readonly runToken: string; readonly createdRow: boolean }
   | { readonly locked: false };
 
 /**
- * 6.1의 1: 잠금 전용 연결로 advisory lock을 얻고 실행 토큰을 기록한다.
- * 못 얻으면 다른 수집기가 실행 중이므로 종료한다.
- * 행이 없으면(첫 실행) 설정값의 체인 ID·컨트랙트 주소로 만들고 두 블록은 비운다.
+ * 6.1의 1·6.4의 2: 잠금 전용 연결로 advisory lock을 얻고 실행 토큰을 기록한다.
+ * 시작과 잠금 재획득이 같이 쓴다. 못 얻으면 다른 수집기가 실행 중이므로 종료한다.
+ * 행이 없으면(첫 실행, 실행 중 행 삭제·DB 재생성) 설정값의 체인 ID·컨트랙트 주소로 만들고
+ * 두 블록은 비운다(0번 블록부터 복구). 읽은 뒤 행이 지워져 UPDATE가 0행이어도 만든다.
  */
-export async function beginRun(lockClient: Client, config: CollectorConfig): Promise<BeginRun> {
+export async function beginRun(lockClient: DbClient, config: CollectorConfig): Promise<BeginRun> {
   const locked = await tryAdvisoryLock(lockClient, config.advisoryLockKey);
   if (!locked) {
     return { locked: false };
   }
   const runToken = newRunToken();
   const state = await getSyncState(lockClient);
-  if (state === null) {
-    await insertSyncStateInitial(lockClient, {
-      chainId: config.chainId,
-      contractAddress: config.contractAddress,
-      runToken,
-    });
-    return { locked: true, runToken, firstRun: true };
+  if (state !== null && (await updateRunToken(lockClient, runToken))) {
+    return { locked: true, runToken, createdRow: false };
   }
-  await updateRunToken(lockClient, runToken);
-  return { locked: true, runToken, firstRun: false };
+  await insertSyncStateInitial(lockClient, {
+    chainId: config.chainId,
+    contractAddress: config.contractAddress,
+    runToken,
+  });
+  return { locked: true, runToken, createdRow: true };
 }
 
 /**

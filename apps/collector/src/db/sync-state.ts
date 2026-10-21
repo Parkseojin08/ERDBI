@@ -68,9 +68,15 @@ export async function assertRunToken(client: DbClient, runToken: string): Promis
   }
 }
 
-/** 새 실행 토큰을 기록한다. 잠금을 가진 수집기만 실행한다(시작·잠금 재획득 때). */
-export async function updateRunToken(client: DbClient, runToken: string): Promise<void> {
-  await client.query("UPDATE sync_state SET run_token = $1 WHERE id = 1", [runToken]);
+/**
+ * 새 실행 토큰을 기록한다. 잠금을 가진 수집기만 실행한다(시작·잠금 재획득 때).
+ * 행이 없어 0행이면 false다. 호출 측이 행을 만든다(6.1의 1).
+ */
+export async function updateRunToken(client: DbClient, runToken: string): Promise<boolean> {
+  const { rowCount } = await client.query("UPDATE sync_state SET run_token = $1 WHERE id = 1", [
+    runToken,
+  ]);
+  return (rowCount ?? 0) > 0;
 }
 
 /** 확인 완료 블록을 옮긴다. 토큰 확인과 같은 트랜잭션에서 쓴다. */

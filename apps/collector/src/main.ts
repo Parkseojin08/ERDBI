@@ -9,8 +9,8 @@ import { type LogSubscription, subscribeLogs } from "./chain/subscribe.ts";
 import { hasManualOptions, type ManualOptions, parseArgs } from "./cli.ts";
 import { type CollectorConfig, loadCollectorConfig } from "./config.ts";
 import { createCollectorPool } from "./db/pool.ts";
-import { RunTokenMismatchError, updateRunToken } from "./db/sync-state.ts";
-import { newRunToken, tryAdvisoryLock, unlockAdvisory } from "./lock/lock.ts";
+import { RunTokenMismatchError } from "./db/sync-state.ts";
+import { unlockAdvisory } from "./lock/lock.ts";
 import { PathCoordinator } from "./pipeline/coordinator.ts";
 import { PathDiscardedError, throwIfDiscarded } from "./pipeline/queue.ts";
 import { runConsistencyCheck } from "./sync/consistency.ts";
@@ -191,14 +191,16 @@ async function handleLockLoss(collector: Collector): Promise<void> {
     }
     collector.lockClient = fresh;
     try {
-      const locked = await tryAdvisoryLock(collector.lockClient, collector.config.advisoryLockKey);
-      if (!locked) {
+      // 6.4의 2: 시작(6.1의 1)과 같이 잠금을 얻고 새 실행 토큰을 기록한다(행이 없으면 만든다).
+      const begun = await beginRun(collector.lockClient, collector.config);
+      if (!begun.locked) {
         console.error("다른 수집기가 잠금을 잡고 있다. 종료한다.");
         process.exit(1);
       }
-      const runToken = newRunToken();
-      await updateRunToken(collector.lockClient, runToken);
-      collector.runToken = runToken;
+      if (begun.createdRow) {
+        console.log("sync_state 행이 없어 새로 만들었다. 0번 블록부터 다시 읽는다");
+      }
+      collector.runToken = begun.runToken;
       collector.lockLost = false;
       // 6.1의 2부터는 재연결과 같은 경로로 직렬 처리 순서에 넣는다(재시도 간격은 이미 기다렸다).
       requestReconnect(collector, "잠금 재획득", false);

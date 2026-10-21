@@ -1,6 +1,7 @@
 // 실행 잠금·초기화 감지·비움을 실제 DB·노드에서 확인한다.
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { assertRunToken, RunTokenMismatchError } from "../src/db/sync-state.ts";
 import { recoverRange, recoverToConfirmed } from "../src/sync/recovery.ts";
 import { beginRun, checkAndResetIfNeeded } from "../src/sync/startup.ts";
 import {
@@ -36,6 +37,53 @@ describe("잠금·초기화 감지 (PostgreSQL + Hardhat 노드)", () => {
     } finally {
       await second.end();
     }
+  });
+
+  test("실행 중 sync_state 행이 지워지면 재획득 때 새 토큰으로 다시 만들고 그 토큰으로 쓴다", async () => {
+    const before = bed.runToken;
+    await bed.pool.query("DELETE FROM sync_state");
+    // 행이 없으면 이전 토큰 확인은 0행이다(잠금 끊김으로 처리하는 계기).
+    const stale = await bed.pool.connect();
+    try {
+      await stale.query("BEGIN");
+      await expect(assertRunToken(stale, before)).rejects.toBeInstanceOf(RunTokenMismatchError);
+      await stale.query("ROLLBACK");
+    } finally {
+      stale.release();
+    }
+
+    // 6.4의 2: 같은 잠금 연결로 다시 얻는다(세션 잠금이라 같은 연결은 다시 얻는다).
+    const begun = await beginRun(bed.lockClient, bed.config);
+    if (!begun.locked) {
+      throw new Error("잠금 재획득 실패");
+    }
+    expect(begun.createdRow).toBe(true);
+    expect(begun.runToken).not.toBe(before);
+    // 이 묶음의 다음 시험이 새 토큰으로 쓰게 바꾼다.
+    (bed as { runToken: string }).runToken = begun.runToken;
+
+    const check = await bed.pool.connect();
+    try {
+      const { rows } = await check.query<{
+        run_token: string;
+        chain_id: string;
+        contract_address: string;
+        checked_block_number: string | null;
+      }>("SELECT run_token, chain_id, contract_address, checked_block_number FROM sync_state");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.run_token).toBe(begun.runToken);
+      expect(Number(rows[0]?.chain_id)).toBe(bed.config.chainId);
+      expect(rows[0]?.contract_address).toBe(bed.config.contractAddress);
+      expect(rows[0]?.checked_block_number).toBeNull();
+      await check.query("BEGIN");
+      await assertRunToken(check, begun.runToken);
+      await check.query("ROLLBACK");
+    } finally {
+      check.release();
+    }
+    // 0번 블록부터 다시 읽는다.
+    const recovered = await recoverToConfirmed(bed.ctx);
+    expect(recovered.fromBlock).toBe(0);
   });
 
   test("수집기가 중간에 멈춰도 확인 완료 블록부터 다시 읽는다", async () => {
