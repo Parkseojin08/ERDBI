@@ -15,7 +15,7 @@ function toMe(address: LowercaseAddress, user: User | null, isAdmin: boolean): M
     user:
       user === null
         ? null
-        : { id: user.id, name: user.name, department: user.department, contact: user.contact },
+        : { name: user.name, department: user.department, contact: user.contact },
   };
 }
 

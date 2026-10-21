@@ -54,7 +54,7 @@ describe("GET /api/me", () => {
 
   test("가입한 사용자: 가입 정보를 돌려주고 refresh 해시 같은 내부 값은 넣지 않는다", async () => {
     const wallet = createTestWallet();
-    const created = await ctx.users.create(
+    await ctx.users.create(
       {
         name: "홍길동",
         department: "장비팀",
@@ -71,7 +71,6 @@ describe("GET /api/me", () => {
       registered: true,
       isAdmin: false,
       user: {
-        id: created?.id,
         name: "홍길동",
         department: "장비팀",
         contact: "010-1234-5678",
