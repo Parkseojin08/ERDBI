@@ -31,7 +31,7 @@ export class TransactionsController {
     schema: { type: "string", pattern: HASH_PATTERN },
   })
   @ApiOkResponse({ type: TransactionStatusResponse })
-  @ApiProblems("not-found")
+  @ApiProblems("not-found", "chain-unavailable")
   async judge(@Param("hash") hash: string): Promise<TransactionStatusResponse> {
     try {
       return await this.transactions.judge(hash);
