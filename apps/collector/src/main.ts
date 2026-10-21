@@ -151,6 +151,21 @@ async function reconnect(
   }
 }
 
+/**
+ * 잠금 전용 연결의 error·end를 받으면 즉시 멈춘다(6.4의 1). end 없이 error만 와도 멈춘다.
+ * 둘 다 오거나 재시도 중에 와도 handleLockLoss의 lockLost 검사로 한 번만 처리한다.
+ * 이미 바꾼 연결(재시도에서 버린 연결 등)의 알림은 무시한다.
+ */
+function watchLockClient(collector: Collector, client: Client): void {
+  const onLost = (): void => {
+    if (collector.lockClient === client && !collector.stopping) {
+      void handleLockLoss(collector);
+    }
+  };
+  client.on("error", onLost);
+  client.on("end", onLost);
+}
+
 /** 잠금 연결 끊김(6.4). 처리를 멈추고 1초 간격으로 잠금을 다시 시도한다. */
 async function handleLockLoss(collector: Collector): Promise<void> {
   if (collector.lockLost || collector.stopping) {
@@ -169,14 +184,7 @@ async function handleLockLoss(collector: Collector): Promise<void> {
     await sleep(collector.config.reconnectIntervalMs);
     // 끊긴 연결로는 잠금을 다시 잡을 수 없으므로 새 연결을 맺는다.
     const fresh = new Client({ connectionString: collector.config.databaseUrl });
-    fresh.on("error", () => {
-      // 서버 쪽 끊김은 error(57P01)와 end가 온다. end에서 이어간다.
-    });
-    fresh.on("end", () => {
-      if (!collector.stopping) {
-        void handleLockLoss(collector);
-      }
-    });
+    watchLockClient(collector, fresh);
     try {
       await fresh.connect();
     } catch (error) {
@@ -334,9 +342,9 @@ async function main(): Promise<void> {
     console.error(`쉬는 연결 오류: ${error.message}`),
   );
   const lockClient = new Client({ connectionString: config.databaseUrl });
-  lockClient.on("error", () => {
-    // 6.4: 서버 쪽 끊김은 error(57P01)와 end가 온다. end에서 이어간다.
-  });
+  // 시작 전(수집기 객체를 만들기 전) 오류는 connect·잠금 쿼리 실패로 드러난다.
+  // error 수신자가 없으면 프로세스가 죽으므로 비워 둔다. 시작 뒤는 watchLockClient가 맡는다.
+  lockClient.on("error", () => undefined);
   await lockClient.connect();
 
   const http = createHttpChainClient(config.rpcHttpUrl, config.rpcRequestTimeoutMs);
@@ -376,11 +384,7 @@ async function main(): Promise<void> {
     consistencyTimer: null,
     consistencyQueued: false,
   };
-  lockClient.on("end", () => {
-    if (!collector.stopping) {
-      void handleLockLoss(collector);
-    }
-  });
+  watchLockClient(collector, lockClient);
 
   process.on("SIGINT", () => {
     void shutdown(collector).then(() => process.exit(0));
