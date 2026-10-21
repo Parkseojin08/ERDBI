@@ -1,0 +1,12 @@
+/* 장비 목록 전용: 검색 줄. 검색 칸이 남는 넓이를 채우고 버튼은 글자 길이만큼만 쓴다. */
+
+.searchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.searchRow input {
+  flex: 1 1 var(--size-search-min);
+}

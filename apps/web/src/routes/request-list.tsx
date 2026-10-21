@@ -2,6 +2,10 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
+import { StatusTag } from "../components/status-tag.tsx";
+import feedback from "../components/ui/feedback.module.css";
+import layout from "../components/ui/layout.module.css";
+import records from "../components/ui/records.module.css";
 import { isRequestStatus, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { api } from "../lib/api-client.ts";
 import { requestStatuses } from "../lib/api-schema.ts";
@@ -27,9 +31,9 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
   });
 
   return (
-    <section className="card stack">
+    <section className={`${layout.card} ${layout.stack}`}>
       <h1>{isAdmin ? "신청 목록" : "내 신청"}</h1>
-      <label className="inline-field">
+      <label className={layout.inlineField}>
         상태
         <select
           value={status ?? ""}
@@ -49,8 +53,8 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
 
       {list.isPending && <p>신청 목록을 불러오는 중입니다.</p>}
       {list.isError && (
-        <div className="stack">
-          <p className="error" role="alert">
+        <div className={layout.stack}>
+          <p className={feedback.error} role="alert">
             신청 목록을 불러오지 못했습니다. {describeError(list.error)}
           </p>
           <button
@@ -65,38 +69,48 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
       )}
       {list.data &&
         (list.data.items.length === 0 ? (
-          <p className="muted">
-            {status ? "이 상태의 신청이 없습니다." : "신청이 없습니다."}{" "}
+          <p className={records.empty}>
+            {status
+              ? "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요."
+              : isAdmin
+                ? "아직 접수된 신청이 없습니다."
+                : "아직 신청한 장비가 없습니다."}{" "}
             <Link to="/">장비 목록에서 신청하기</Link>
           </p>
         ) : (
           <>
             {list.data.syncPending && (
-              <p className="notice" role="status">
+              <p className={feedback.notice} role="status">
                 전체 처리 중
               </p>
             )}
-            <ul className="rows">
+            <ul className={records.rows}>
               {list.data.items.map((item) => (
-                <li key={item.id} className="row row-top">
-                  <div className="row-body">
-                    <div className="row-line">
-                      <Link to="/requests/$id" params={{ id: item.id }} className="row-title">
+                <li key={item.id} className={`${records.row} ${records.rowTop}`}>
+                  <div className={records.rowBody}>
+                    <div className={records.rowLine}>
+                      <Link
+                        to="/requests/$id"
+                        params={{ id: item.id }}
+                        className={records.rowTitle}
+                      >
                         {item.equipment.name}
                       </Link>
-                      <span className={`tag tag-${item.status.toLowerCase()}`}>
-                        {statusLabels[item.status]}
-                      </span>
-                      {item.status === "RETURNED" && <span className="muted">{returnedNote}</span>}
-                      {item.pending && <span className="tag">처리 중</span>}
+                      <StatusTag status={item.status} />
+                      {item.status === "RETURNED" && (
+                        <span className={feedback.muted}>{returnedNote}</span>
+                      )}
+                      {item.pending && (
+                        <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+                      )}
                     </div>
-                    <p className="reason">{item.reason}</p>
+                    <p className={records.reason}>{item.reason}</p>
                     {isAdmin && (
-                      <p className="muted requester">
+                      <p className={`${feedback.muted} ${records.requester}`}>
                         신청자 {item.requester.name} · {item.requester.department} ·{" "}
                         {item.requester.contact}
                         <br />
-                        <span className="address" title={item.requester.address}>
+                        <span className={records.address} title={item.requester.address}>
                           {item.requester.address}
                         </span>
                       </p>

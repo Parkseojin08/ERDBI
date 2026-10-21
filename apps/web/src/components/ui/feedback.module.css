@@ -1,0 +1,84 @@
+/* 안내, 오류, 상태 태그 등 알림 글자. 상태는 색만이 아니라 글자로 구분한다. */
+
+/* 주의·처리 중 안내. 테두리는 네 면 모두 같은 색이다(한 면만 칠하지 않는다). */
+.notice,
+.banner {
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-primary);
+  background: var(--color-surface-warn);
+  border: var(--border-width) solid var(--color-border-warn);
+  border-radius: var(--radius-md);
+}
+
+.banner {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.fieldError {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+}
+
+.hint {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+}
+
+.labelText {
+  font-weight: var(--font-weight-regular);
+}
+
+/*
+ * 상태 태그는 네 종류다. 글자가 상태를 말하고, 색은 보조다.
+ * ok: 대여 가능·대여 중 / info: 신청·발급 진행 / neutral: 대여 불가·반납 / pending: 처리 중
+ */
+.tag {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min-size);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-inset);
+  border-radius: var(--radius-pill);
+  white-space: nowrap;
+}
+
+.tagOk {
+  color: var(--color-success);
+  background: var(--color-surface-success);
+}
+
+.tagInfo {
+  color: var(--color-info);
+  background: var(--color-surface-accent-soft);
+}
+
+.tagNeutral {
+  color: var(--color-text-secondary);
+  background: var(--color-surface-inset);
+}
+
+.tagPending {
+  color: var(--color-text-warn);
+  background: var(--color-surface-warn);
+}

@@ -1,371 +1,353 @@
+/*
+ * 전역 토큰과 리셋. 색·간격·글자 크기·반경·그림자·동작 값은 여기서만 정의한다.
+ * 화면·컴포넌트 규칙은 각 *.module.css가 맡고, 거기서는 이 변수만 참조한다.
+ *
+ * 바탕은 세 층(페이지 → 카드 → 안쪽 칸)으로 나눈다. 그림자는 한 단계뿐이고 대부분은 경계선으로 구분한다.
+ * 경계선은 두 단계(장식용 subtle, 조작 요소용 control)다. 모든 조합은 본문 4.5:1, UI·포커스 3:1 이상이다.
+ * 다크 모드는 토큰 수준에서만 바꾼다(prefers-color-scheme 기본 + data-theme 강제).
+ */
+
 :root {
   color-scheme: light;
-  --text: #1c2430;
-  --muted: #5b6676;
-  --line: #d5dbe3;
-  --bg: #f4f6f9;
-  --card: #ffffff;
-  --primary: #1f5fbf;
-  --danger: #b3261e;
-  --warn-bg: #fff4d6;
-  --warn-line: #e0b84a;
-  font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
+
+  /* 바탕 세 층 */
+  --color-surface-page: #f4f5f7;
+  --color-surface-card: #ffffff;
+  --color-surface-inset: #edf0f4;
+
+  /* 상태·강조 바탕 */
+  --color-surface-accent-soft: #e6eefb;
+  --color-surface-success: #e3f1e7;
+  --color-surface-warn: #fbf3d6;
+
+  /* 글자 */
+  --color-text-primary: #161d28;
+  --color-text-secondary: #4a5466;
+  --color-text-on-accent: #ffffff;
+  --color-text-link: #1a55b0;
+  --color-text-warn: #6b4e05;
+
+  /* 경계선: 장식(subtle)과 조작 요소(control) 두 단계 */
+  --color-border-subtle: #dfe4eb;
+  --color-border-control: #6f7a8c;
+  --color-border-warn: #8a6510;
+
+  /* 강조(행동 색은 하나) */
+  --color-accent: #1a55b0;
+  --color-accent-hover: #15469a;
+  --color-accent-active: #123c82;
+
+  /* 상태 의미 색(글자와 함께 쓰인다) */
+  --color-danger: #b3261e;
+  --color-success: #1d6b35;
+  --color-info: #2c5f9e;
+
+  --color-focus-ring: #1a55b0;
+  --color-disabled-text: #566071;
+  --color-disabled-surface: #e6e9ef;
+
+  /* 간격 (4px 단위) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* 글자 크기. 제목(display)은 본문의 2.5배다. */
+  --font-size-xs: 0.8125rem;
+  --font-size-sm: 0.875rem;
+  --font-size-base: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.25rem;
+  --font-size-display: 2.5rem;
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.2;
+  --line-height-body: 1.6;
+  --letter-spacing-display: -0.01em;
+
+  --font-family-base: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-family-mono: Consolas, "SFMono-Regular", monospace;
+
+  /* 모양: 반경은 네 단계로 맞춘다. 조작 요소·칸 md, 카드 lg, 알약 pill. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+  --shadow-card: 0 1px 2px rgb(22 29 40 / 0.05);
+
+  /* 크기 */
+  --control-min-size: 40px;
+  --target-min-size: 24px;
+  --content-max-width: 760px;
+  --photo-small-size: 64px;
+  --photo-large-max: 420px;
+  --photo-placeholder-size: 120px;
+  --size-field-min: 10em;
+  --size-label-min: 5em;
+  --size-search-min: 12em;
+
+  /* 동작 */
+  --duration-fast: 150ms;
+  --duration-spin: 800ms;
+  --easing-standard: ease-out;
+
+  font-family: var(--font-family-base);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-body);
 }
 
-* {
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+
+    --color-surface-page: #0f141b;
+    --color-surface-card: #171e28;
+    --color-surface-inset: #202937;
+
+    --color-surface-accent-soft: #1b2b44;
+    --color-surface-success: #1a3026;
+    --color-surface-warn: #33290e;
+
+    --color-text-primary: #e6eaf0;
+    --color-text-secondary: #b4bdca;
+    --color-text-on-accent: #0b1320;
+    --color-text-link: #9cc2ff;
+    --color-text-warn: #f2d27a;
+
+    --color-border-subtle: #2b3443;
+    --color-border-control: #8792a3;
+    --color-border-warn: #8a6a1c;
+
+    --color-accent: #9cc2ff;
+    --color-accent-hover: #b6d3ff;
+    --color-accent-active: #cfe2ff;
+
+    --color-danger: #ff9b92;
+    --color-success: #8fdca8;
+    --color-info: #9cc2ff;
+
+    --color-focus-ring: #9cc2ff;
+    --color-disabled-text: #97a1b1;
+    --color-disabled-surface: #283140;
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-surface-page: #0f141b;
+  --color-surface-card: #171e28;
+  --color-surface-inset: #202937;
+
+  --color-surface-accent-soft: #1b2b44;
+  --color-surface-success: #1a3026;
+  --color-surface-warn: #33290e;
+
+  --color-text-primary: #e6eaf0;
+  --color-text-secondary: #b4bdca;
+  --color-text-on-accent: #0b1320;
+  --color-text-link: #9cc2ff;
+  --color-text-warn: #f2d27a;
+
+  --color-border-subtle: #2b3443;
+  --color-border-control: #8792a3;
+  --color-border-warn: #8a6a1c;
+
+  --color-accent: #9cc2ff;
+  --color-accent-hover: #b6d3ff;
+  --color-accent-active: #cfe2ff;
+
+  --color-danger: #ff9b92;
+  --color-success: #8fdca8;
+  --color-info: #9cc2ff;
+
+  --color-focus-ring: #9cc2ff;
+  --color-disabled-text: #97a1b1;
+  --color-disabled-surface: #283140;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  color: var(--text);
-  background: var(--bg);
+  color: var(--color-text-primary);
+  background: var(--color-surface-page);
+  /* 한글은 낱자 사이에서 끊기지 않게 하고, 긴 글자 토큰만 칸 안에서 줄을 바꾼다. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
-.app-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  padding: 12px 20px;
-  background: var(--card);
-  border-bottom: 1px solid var(--line);
+/* 문단 여백은 쓰지 않는다. 간격은 화면의 세로 묶음(gap)이 맡는다. 플렉스 안의 기본 여백이 쌓이는 것을 막는다. */
+p,
+h1,
+h2 {
+  margin: 0;
 }
 
-.app-title {
-  font-weight: 700;
+h1,
+h2 {
+  line-height: var(--line-height-tight);
 }
 
-.app-title a {
-  color: var(--text);
-  text-decoration: none;
+/* 제목 계층: 페이지 제목(h1)은 크고 진하게, 구역 제목(h2)은 작고 중간 굵기로. */
+h1 {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-display);
 }
 
-.app-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
+h2 {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
 }
 
-.app-nav a {
-  color: var(--primary);
+a {
+  color: var(--color-text-link);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
 }
 
-.nav-group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 12px;
-  border-left: 1px solid var(--line);
-}
-
-.nav-group-label,
-.nav-disabled,
-.muted {
-  color: var(--muted);
-}
-
-.nav-disabled {
-  font-size: 0.9rem;
-}
-
-.app-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.badge {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.app-main {
-  max-width: 760px;
-  margin: 24px auto;
-  padding: 0 16px;
-}
-
-.card {
-  padding: 24px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.card h1 {
-  margin: 0 0 16px;
-  font-size: 1.4rem;
-}
-
-.steps {
-  margin: 0 0 16px;
-  padding-left: 20px;
-  color: var(--muted);
-}
-
-.steps .done {
-  color: var(--text);
-}
-
-.steps .current {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
+/* 기본 버튼 = 주요 행동. 한 화면에 주요 행동은 하나만 두고, 나머지는 controls 모듈의 보조 버튼을 쓴다. */
 button {
-  padding: 10px 16px;
+  min-block-size: var(--control-min-size);
+  padding: var(--space-2) var(--space-4);
   font: inherit;
-  color: #ffffff;
-  background: var(--primary);
-  border: 1px solid var(--primary);
-  border-radius: 6px;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-on-accent);
+  background: var(--color-accent);
+  border: var(--border-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
   cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--easing-standard),
+    border-color var(--duration-fast) var(--easing-standard);
 }
 
-button.secondary {
-  color: var(--primary);
-  background: var(--card);
+button:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
+button:active {
+  background: var(--color-accent-active);
+  border-color: var(--color-accent-active);
+}
+
+/* 비활성: 흐리게 하고 커서만 바꾼다. 실행 중(aria-busy)은 흐리게 하지 않는다. */
 button:disabled {
-  opacity: 0.55;
+  color: var(--color-disabled-text);
+  background: var(--color-disabled-surface);
+  border-color: var(--color-disabled-surface);
   cursor: not-allowed;
+}
+
+button[aria-busy="true"]:disabled {
+  color: var(--color-text-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  cursor: progress;
+}
+
+input,
+textarea,
+select {
+  min-block-size: var(--control-min-size);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  color: var(--color-text-primary);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+textarea {
+  min-block-size: 6rem;
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  color: var(--color-disabled-text);
+  background: var(--color-disabled-surface);
+}
+
+input[type="search"] {
+  -webkit-appearance: textfield;
+  appearance: textfield;
 }
 
 label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-weight: 600;
+  gap: var(--space-1);
+  font-weight: var(--font-weight-semibold);
 }
 
-input {
-  padding: 8px 10px;
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
 }
 
-input[aria-invalid="true"] {
-  border-color: var(--danger);
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-spin: 0ms;
+  }
 }
 
-.field-error,
-.error {
-  color: var(--danger);
-  font-weight: 400;
-}
-
-.notice {
-  padding: 10px 12px;
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-line);
-  border-radius: 6px;
-}
-
-.banner {
-  padding: 10px 20px;
-  background: var(--warn-bg);
-  border-bottom: 1px solid var(--warn-line);
-}
-
-.address {
-  font-family: Consolas, monospace;
-  font-size: 0.9rem;
-  word-break: break-all;
-}
-
-dl.info {
-  display: grid;
-  grid-template-columns: 6em 1fr;
-  gap: 8px 12px;
-  margin: 0;
-}
-
-dl.info dt {
-  color: var(--muted);
-}
-
-dl.info dd {
-  margin: 0;
-}
-
-textarea,
-select {
-  padding: 8px 10px;
-  font: inherit;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-textarea[aria-invalid="true"] {
-  border-color: var(--danger);
-}
-
-.title-row,
-.actions,
-.search-row,
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.title-row {
-  justify-content: space-between;
-}
-
-.title-row h1 {
-  margin: 0;
-}
-
-.search-row input {
-  flex: 1;
-  min-width: 10em;
-}
-
-.pager {
-  justify-content: center;
-}
-
-.button-link {
+/* 실행 중 표시: 라벨은 그대로 두고 뒤에 회전 표시를 붙인다. 컨트롤은 흐리게 하지 않는다. */
+button[aria-busy="true"]::after {
+  content: "";
   display: inline-block;
-  padding: 10px 16px;
-  color: #ffffff;
-  text-decoration: none;
-  background: var(--primary);
-  border: 1px solid var(--primary);
-  border-radius: 6px;
+  inline-size: 0.9em;
+  block-size: 0.9em;
+  margin-inline-start: var(--space-2);
+  vertical-align: -0.1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: var(--radius-pill);
+  animation: button-spin var(--duration-spin) linear infinite;
 }
 
-.button-link.secondary {
-  color: var(--primary);
-  background: var(--card);
+@keyframes button-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-.rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-}
-
-.row-top {
-  align-items: flex-start;
-}
-
-.row-body {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.row-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.row-title {
-  font-weight: 700;
-  color: var(--primary);
-}
-
-.reason,
-.requester {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.requester {
-  font-size: 0.9rem;
-}
-
-.tag {
-  align-self: flex-start;
-  padding: 1px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.tag-ok {
-  color: #1b6b33;
-  border-color: #1b6b33;
-}
-
-.tag-no {
-  color: var(--muted);
-}
-
-.photo {
-  object-fit: cover;
-  background: #e8ecf1;
-  border-radius: 6px;
-}
-
-.photo-small {
-  width: 64px;
-  height: 64px;
-  flex: none;
-}
-
-.photo-large {
-  width: 100%;
-  max-width: 420px;
-  max-height: 420px;
-  object-fit: contain;
-}
-
-.photo-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-.photo-large.photo-empty {
-  height: 120px;
-}
-
-.inline-field {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-
-.hint,
-.label-text {
-  font-weight: 400;
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::after {
+    border-inline-end-color: currentColor;
+  }
 }

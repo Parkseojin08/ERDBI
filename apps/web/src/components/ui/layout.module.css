@@ -1,0 +1,91 @@
+/* 화면 공통 틀: 카드, 세로 묶음, 제목 줄, 행동 줄, 단계 목록, 한 줄 입력 묶음. */
+
+/* 카드는 바탕 위에 올라앉은 층이다. 경계선이 기본이고 그림자는 한 단계뿐이다. 좁은 화면은 여백을 줄인다. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+@media (min-width: 600px) {
+  .card {
+    padding: var(--space-6);
+  }
+}
+
+/* 카드 안의 단독 버튼은 글자 길이만큼만 쓴다(카드 너비까지 늘리지 않는다). */
+.card > button,
+.card > a {
+  align-self: flex-start;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* 제목과 오른쪽 행동(예: 장비 등록)을 한 줄에 둔다. 제목이 먼저 보이고 행동은 한 개만 둔다. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.titleRow h1 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block-start: var(--space-1);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+.steps li {
+  padding-inline-start: 0;
+}
+
+.done {
+  color: var(--color-text-primary);
+}
+
+.current {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
+.inlineField {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--font-weight-regular);
+}
+
+/* 네이티브 선택 상자의 화살표 자리를 비워 둔다. */
+.inlineField select {
+  inline-size: auto;
+  min-inline-size: var(--size-field-min);
+  padding-inline-end: var(--space-8);
+}

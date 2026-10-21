@@ -13,6 +13,8 @@ import {
   signBlockReason,
   signButtonState,
 } from "../wallet/sign-guard.ts";
+import feedback from "./ui/feedback.module.css";
+import layout from "./ui/layout.module.css";
 import { WalletConnectButtons } from "./wallet-connect-buttons.tsx";
 
 const NO_WALLET_MESSAGE =
@@ -56,14 +58,14 @@ export function SignGuardNotice() {
 
   if (reason === "disconnected") {
     return (
-      <div className="stack">
-        <p className="notice" role="status">
+      <div className={layout.stack}>
+        <p className={feedback.notice} role="status">
           {signBlockMessages.disconnected}
         </p>
         {connectors.length === 0 ? (
-          <p className="notice">{NO_WALLET_MESSAGE}</p>
+          <p className={feedback.notice}>{NO_WALLET_MESSAGE}</p>
         ) : (
-          <div className="actions">
+          <div className={layout.actions}>
             <WalletConnectButtons
               connectors={connectors}
               action="다시 연결"
@@ -76,7 +78,7 @@ export function SignGuardNotice() {
           </div>
         )}
         {notice && (
-          <p className="notice" role="status">
+          <p className={feedback.notice} role="status">
             {notice}
           </p>
         )}
@@ -86,14 +88,15 @@ export function SignGuardNotice() {
 
   // 여기서 reason은 "wrong-chain"뿐이다(signBlockReason).
   return (
-    <div className="stack">
-      <p className="notice" role="status">
+    <div className={layout.stack}>
+      <p className={feedback.notice} role="status">
         {signBlockMessages["wrong-chain"]}
       </p>
-      <div className="actions">
+      <div className={layout.actions}>
         <button
           type="button"
           disabled={busy}
+          aria-busy={busy}
           onClick={() => {
             void handleSwitchChain();
           }}
@@ -102,7 +105,7 @@ export function SignGuardNotice() {
         </button>
       </div>
       {notice && (
-        <p className="notice" role="status">
+        <p className={feedback.notice} role="status">
           {notice}
         </p>
       )}
