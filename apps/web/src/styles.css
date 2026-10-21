@@ -38,6 +38,11 @@ body {
   font-weight: 700;
 }
 
+.app-title a {
+  color: var(--text);
+  text-decoration: none;
+}
+
 .app-nav {
   display: flex;
   flex-wrap: wrap;
