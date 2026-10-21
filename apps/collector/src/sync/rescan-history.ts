@@ -2,7 +2,7 @@
 // 지정 블록 범위의 badge_event를 getLogs로 읽어 없는 이벤트만 추가한다. badge는 유지한다.
 // 상태 복구와 섞지 않는다(오래된 이벤트가 현재 상태를 되돌리면 안 된다).
 import { badgeEventTypeOf, decodeBadgeLog, signerOf } from "@erbdi/shared";
-import { fetchLogs, resolveBlockTimes } from "../chain/client.ts";
+import { fetchLogs, getTransactionSender, resolveBlockTimes } from "../chain/client.ts";
 import { hasBadgeEvent, insertBadgeEvent } from "../db/badge-event.ts";
 import { assertRunToken } from "../db/sync-state.ts";
 import { sortChainLogs } from "../pipeline/queue.ts";
@@ -34,9 +34,12 @@ export async function rescanHistory(
         continue;
       }
       const eventType = badgeEventTypeOf(decoded);
-      const signer = signerOf(decoded);
       const blockTime = times.get(log.blockNumber);
-      if (eventType === null || signer === null || blockTime === undefined) {
+      if (eventType === null || blockTime === undefined) {
+        continue;
+      }
+      const signer = signerOf(decoded, await getTransactionSender(ctx.http, log.transactionHash));
+      if (signer === null) {
         continue;
       }
       const writeClient = await ctx.pool.connect();

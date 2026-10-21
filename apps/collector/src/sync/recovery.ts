@@ -10,6 +10,7 @@ import {
   fetchLogs,
   getBlockTime,
   getConfirmedBlock,
+  getTransactionSender,
   readBadgeView,
   resolveBlockTimes,
 } from "../chain/client.ts";
@@ -82,7 +83,9 @@ export async function applyLiveLog(ctx: CollectorContext, log: ChainLog): Promis
   if (blockTime === null) {
     throw new Error(`블록이 없다: ${log.blockNumber}`);
   }
-  const outcome = await applyChainLog(ctx.pool, ctx.getRunToken(), log, blockTime);
+  const outcome = await applyChainLog(ctx.pool, ctx.getRunToken(), log, blockTime, (hash) =>
+    getTransactionSender(ctx.http, hash),
+  );
   if (outcome.result === "applied-needs-restore") {
     await restoreBadgeFromChain(
       ctx.pool,
@@ -111,7 +114,9 @@ export async function applyLogsInOrder(
     if (blockTime === undefined) {
       throw new Error(`블록 시각이 없다: ${log.blockNumber}`);
     }
-    const outcome = await applyChainLog(ctx.pool, ctx.getRunToken(), log, blockTime);
+    const outcome = await applyChainLog(ctx.pool, ctx.getRunToken(), log, blockTime, (hash) =>
+      getTransactionSender(ctx.http, hash),
+    );
     if (outcome.result === "applied") {
       applied += 1;
     } else if (outcome.result === "skipped-duplicate") {

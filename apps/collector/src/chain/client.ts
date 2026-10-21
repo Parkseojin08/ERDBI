@@ -265,3 +265,15 @@ export async function readBadgeView(
 export async function getChainId(client: PublicClient): Promise<number> {
   return client.getChainId();
 }
+
+/**
+ * 트랜잭션의 보낸 주소(from, 소문자). 발급·반납 이벤트의 서명자(관리자)다.
+ * 조회에 실패하면 던진다. 값을 추측해 넣지 않고, 호출자가 처리를 멈춰 재시도한다.
+ */
+export async function getTransactionSender(
+  client: PublicClient,
+  txHash: LowercaseHash,
+): Promise<LowercaseAddress> {
+  const transaction = await client.getTransaction({ hash: txHash });
+  return normalizeAddress(transaction.from);
+}
