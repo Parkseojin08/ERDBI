@@ -4,8 +4,7 @@
 // 조회 화면은 지갑 없이 그대로 쓰고 로그아웃하지 않는다(확정 A).
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { isRequiredChain, switchToRequiredChain } from "../wallet/chain.ts";
-import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";
+import { switchToRequiredChain } from "../wallet/chain.ts";
 import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
 import { walletResultMessage } from "../wallet/messages.ts";
 import {
@@ -14,6 +13,7 @@ import {
   signBlockReason,
   signButtonState,
 } from "../wallet/sign-guard.ts";
+import { WalletConnectButtons } from "./wallet-connect-buttons.tsx";
 
 const NO_WALLET_MESSAGE =
   "브라우저에서 지갑을 찾지 못했습니다. MetaMask 확장을 설치하고 켠 뒤 다시 시도하세요.";
@@ -64,18 +64,15 @@ export function SignGuardNotice() {
           <p className="notice">{NO_WALLET_MESSAGE}</p>
         ) : (
           <div className="actions">
-            {connectors.map((connector) => (
-              <button
-                key={connector.uid}
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  void handleReconnect(connector);
-                }}
-              >
-                지갑 다시 연결
-              </button>
-            ))}
+            <WalletConnectButtons
+              connectors={connectors}
+              action="다시 연결"
+              showName={connectors.length > 1}
+              busy={busy}
+              onConnect={(connector) => {
+                void handleReconnect(connector);
+              }}
+            />
           </div>
         )}
         {notice && (
@@ -87,35 +84,28 @@ export function SignGuardNotice() {
     );
   }
 
-  if (!isRequiredChain(connection.chainId)) {
-    return (
-      <div className="stack">
-        <p className="notice" role="status">
-          {signBlockMessages["wrong-chain"]}
-        </p>
-        <div className="actions">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              void handleSwitchChain();
-            }}
-          >
-            로컬 네트워크로 전환
-          </button>
-        </div>
-        {notice && (
-          <p className="notice" role="status">
-            {notice}
-          </p>
-        )}
-      </div>
-    );
-  }
-
+  // 여기서 reason은 "wrong-chain"뿐이다(signBlockReason).
   return (
-    <p className="notice" role="status">
-      지갑의 네트워크가 로컬 네트워크(체인 ID {REQUIRED_CHAIN_ID})가 아닙니다.
-    </p>
+    <div className="stack">
+      <p className="notice" role="status">
+        {signBlockMessages["wrong-chain"]}
+      </p>
+      <div className="actions">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void handleSwitchChain();
+          }}
+        >
+          로컬 네트워크로 전환
+        </button>
+      </div>
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+    </div>
   );
 }
