@@ -2,7 +2,6 @@
 // 현재 대여 여부는 대여 중만이며 대여 가능 여부로 읽히지 않게 "대여 중"으로 보인다.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment } from "react";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
@@ -60,7 +59,9 @@ function Statistics() {
       )}
       <h2>장비별 발급 건수</h2>
       {data.equipment.length === 0 ? (
-        <p className={feedback.muted}>등록된 장비가 없습니다.</p>
+        <p className={records.empty}>
+          아직 등록된 장비가 없습니다. 장비를 등록하면 발급 건수가 여기에 집계됩니다.
+        </p>
       ) : (
         <ul className={records.rows}>
           {data.equipment.map((row) => (
@@ -75,22 +76,25 @@ function Statistics() {
                     {row.equipmentName}
                   </Link>
                   {row.rented && (
-                    <span className={`${feedback.tag} ${feedback.tagNo}`}>대여 중</span>
+                    <span className={`${feedback.tag} ${feedback.tagNeutral}`}>대여 중</span>
                   )}
                 </div>
-                <p className={feedback.muted}>발급 {row.issuedCount}건</p>
               </div>
+              <p className={records.figure}>
+                <span className={records.figureValue}>{row.issuedCount}</span>
+                <span className={feedback.muted}>건 발급</span>
+              </p>
             </li>
           ))}
         </ul>
       )}
       <h2>상태별 신청 건수</h2>
-      <dl className={records.info}>
+      <dl className={records.statGrid}>
         {requestStatuses.map((status) => (
-          <Fragment key={status}>
+          <div key={status} className={records.statCell}>
             <dt>{statusLabels[status]}</dt>
-            <dd>{data.requests[status]}건</dd>
-          </Fragment>
+            <dd>{data.requests[status]}</dd>
+          </div>
         ))}
       </dl>
     </section>

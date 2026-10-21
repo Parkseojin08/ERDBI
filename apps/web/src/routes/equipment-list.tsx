@@ -92,8 +92,12 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
       )}
       {list.data &&
         (list.data.items.length === 0 ? (
-          <p className={feedback.muted}>
-            {q === "" ? "등록된 장비가 없습니다." : `"${q}"에 맞는 장비가 없습니다.`}
+          <p className={records.empty}>
+            {q === ""
+              ? isAdmin
+                ? "아직 등록된 장비가 없습니다. 장비 등록으로 첫 장비를 추가하세요."
+                : "아직 등록된 장비가 없습니다. 관리자가 장비를 등록하면 여기에 나타납니다."
+              : `"${q}"에 맞는 장비가 없습니다. 다른 이름으로 검색하거나 검색 해제를 눌러 보세요.`}
           </p>
         ) : (
           <>
@@ -111,11 +115,13 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                       {item.name}
                     </Link>
                     <span
-                      className={`${feedback.tag} ${item.available ? feedback.tagOk : feedback.tagNo}`}
+                      className={`${feedback.tag} ${item.available ? feedback.tagOk : feedback.tagNeutral}`}
                     >
                       {item.available ? "대여 가능" : "대여 불가"}
                     </span>
-                    {item.pending && <span className={feedback.tag}>처리 중</span>}
+                    {item.pending && (
+                      <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+                    )}
                   </div>
                   {item.available ? (
                     <Link

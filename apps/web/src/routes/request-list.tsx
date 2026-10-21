@@ -69,8 +69,12 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
       )}
       {list.data &&
         (list.data.items.length === 0 ? (
-          <p className={feedback.muted}>
-            {status ? "이 상태의 신청이 없습니다." : "신청이 없습니다."}{" "}
+          <p className={records.empty}>
+            {status
+              ? "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요."
+              : isAdmin
+                ? "아직 접수된 신청이 없습니다."
+                : "아직 신청한 장비가 없습니다."}{" "}
             <Link to="/">장비 목록에서 신청하기</Link>
           </p>
         ) : (
@@ -96,7 +100,9 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
                       {item.status === "RETURNED" && (
                         <span className={feedback.muted}>{returnedNote}</span>
                       )}
-                      {item.pending && <span className={feedback.tag}>처리 중</span>}
+                      {item.pending && (
+                        <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+                      )}
                     </div>
                     <p className={records.reason}>{item.reason}</p>
                     {isAdmin && (

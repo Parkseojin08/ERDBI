@@ -9,6 +9,7 @@ import { useConfig } from "wagmi";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import { StatusTag } from "../components/status-tag.tsx";
+import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
@@ -100,7 +101,9 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
         <p className={feedback.error} role="alert">
           {describeRequestDetailError(detail.error)}
         </p>
-        <Link to="/requests">신청 목록으로</Link>
+        <Link to="/requests" className={controls.textLink}>
+          신청 목록으로
+        </Link>
       </section>
     );
   }
@@ -117,7 +120,11 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
       <dl className={records.info}>
         <dt>장비</dt>
         <dd>
-          <Link to="/equipment/$id" params={{ id: data.equipment.id }}>
+          <Link
+            to="/equipment/$id"
+            params={{ id: data.equipment.id }}
+            className={controls.textLink}
+          >
             {data.equipment.name}
           </Link>
         </dd>
@@ -127,7 +134,9 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
         <dd>
           <StatusTag status={data.status} />{" "}
           {data.status === "RETURNED" && <span className={feedback.muted}>{returnedNote}</span>}{" "}
-          {data.pending && <span className={feedback.tag}>처리 중</span>}
+          {data.pending && (
+            <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+          )}
         </dd>
         {isAdmin && (
           <>
@@ -167,7 +176,9 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
             수령 확인
           </button>
         )}
-        <Link to="/requests">신청 목록으로</Link>
+        <Link to="/requests" className={controls.textLink}>
+          신청 목록으로
+        </Link>
       </div>
     </section>
   );

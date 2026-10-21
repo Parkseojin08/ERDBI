@@ -97,7 +97,9 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         <p className={feedback.error} role="alert">
           장비를 불러오지 못했습니다. {describeError(detail.error)}
         </p>
-        <Link to="/">장비 목록으로</Link>
+        <Link to="/" className={controls.textLink}>
+          장비 목록으로
+        </Link>
       </section>
     );
   }
@@ -120,11 +122,13 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         <dt>현재 상태</dt>
         <dd>
           <span
-            className={`${feedback.tag} ${equipment.available ? feedback.tagOk : feedback.tagNo}`}
+            className={`${feedback.tag} ${equipment.available ? feedback.tagOk : feedback.tagNeutral}`}
           >
             {equipment.available ? "대여 가능" : "대여 불가"}
           </span>{" "}
-          {equipment.pending && <span className={feedback.tag}>처리 중</span>}
+          {equipment.pending && (
+            <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+          )}
         </dd>
       </dl>
       {holder && <HolderBlock holder={holder} />}
@@ -162,7 +166,9 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
             수정
           </Link>
         )}
-        <Link to="/">장비 목록으로</Link>
+        <Link to="/" className={controls.textLink}>
+          장비 목록으로
+        </Link>
       </div>
       <BadgesBlock
         items={badges.data?.items}
@@ -253,7 +259,9 @@ function BadgesBlock({
       )}
       {items &&
         (items.length === 0 ? (
-          <p className={feedback.muted}>이력이 없습니다.</p>
+          <p className={records.empty}>
+            이력이 없습니다. 발급이나 수령이 기록되면 여기에 나타납니다.
+          </p>
         ) : (
           <>
             <ul className={records.rows}>

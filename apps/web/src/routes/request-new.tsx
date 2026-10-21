@@ -4,6 +4,7 @@ import { type FormEvent, useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
+import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
@@ -127,7 +128,9 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
         <p className={feedback.error} role="alert">
           대상 장비를 불러오지 못했습니다. {describeError(equipment.error)}
         </p>
-        <Link to="/">장비 목록으로</Link>
+        <Link to="/" className={controls.textLink}>
+          장비 목록으로
+        </Link>
       </section>
     );
   }
@@ -189,7 +192,9 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
           <button type="submit" disabled={busy} aria-busy={busy}>
             신청
           </button>
-          <Link to="/">장비 목록으로</Link>
+          <Link to="/" className={controls.textLink}>
+            장비 목록으로
+          </Link>
         </div>
       </form>
     </section>
