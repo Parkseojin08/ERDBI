@@ -4,11 +4,12 @@ import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { type AbiEvent, encodeAbiParameters, encodeEventTopics, type Hex } from "viem";
 import { describe, expect, test } from "vitest";
 import { badgeEventTypeOf, decodeBadgeLog, signerOf } from "./events.ts";
+import { normalizeAddress } from "./normalize.ts";
 
 const RENTER = "0x70997970C51812dc3A010C7d01b50e0d17dc79C8";
 const ADMIN = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
-const RENTER_LOWER = RENTER.toLowerCase();
-const ADMIN_LOWER = ADMIN.toLowerCase();
+const RENTER_LOWER = normalizeAddress(RENTER);
+const ADMIN_LOWER = normalizeAddress(ADMIN);
 
 type TestEventName =
   | "BadgeIssued"
@@ -55,14 +56,13 @@ function topicsAndData(
 }
 
 describe("decodeBadgeLog", () => {
-  test("발급 로그를 해석한다(주소 소문자)", () => {
+  test("발급 로그를 해석한다(주소 소문자, 관리자 주소 없음)", () => {
     const decoded = decodeBadgeLog(
       topicsAndData("BadgeIssued", {
         badgeId: 1n,
         requestId: 101n,
         equipmentId: 201n,
         renter: RENTER,
-        admin: ADMIN,
       }),
     );
     expect(decoded).toEqual({
@@ -71,18 +71,16 @@ describe("decodeBadgeLog", () => {
       requestId: 101n,
       equipmentId: 201n,
       renter: RENTER_LOWER,
-      admin: ADMIN_LOWER,
     });
   });
 
-  test("수령·반납 로그를 해석한다", () => {
+  test("수령·반납 로그를 해석한다(반납은 배지 번호만)", () => {
     expect(decodeBadgeLog(topicsAndData("BadgeReceived", { badgeId: 2n, renter: RENTER }))).toEqual(
       { kind: "received", badgeId: 2n, renter: RENTER_LOWER },
     );
-    expect(decodeBadgeLog(topicsAndData("BadgeReturned", { badgeId: 2n, admin: ADMIN }))).toEqual({
+    expect(decodeBadgeLog(topicsAndData("BadgeReturned", { badgeId: 2n }))).toEqual({
       kind: "returned",
       badgeId: 2n,
-      admin: ADMIN_LOWER,
     });
   });
 
@@ -113,27 +111,30 @@ describe("decodeBadgeLog", () => {
 });
 
 describe("badgeEventTypeOf·signerOf", () => {
-  test("종류 코드와 서명자를 돌려준다", () => {
+  test("종류 코드와 서명자(트랜잭션 보낸 주소)를 돌려준다", () => {
     const issued = decodeBadgeLog(
       topicsAndData("BadgeIssued", {
         badgeId: 1n,
         requestId: 101n,
         equipmentId: 201n,
         renter: RENTER,
-        admin: ADMIN,
       }),
     );
     expect(badgeEventTypeOf(issued)).toBe("ISSUED");
-    expect(signerOf(issued)).toBe(ADMIN_LOWER);
+    expect(signerOf(issued, ADMIN_LOWER)).toBe(ADMIN_LOWER);
+
+    const returned = decodeBadgeLog(topicsAndData("BadgeReturned", { badgeId: 1n }));
+    expect(badgeEventTypeOf(returned)).toBe("RETURNED");
+    expect(signerOf(returned, ADMIN_LOWER)).toBe(ADMIN_LOWER);
 
     const received = decodeBadgeLog(
       topicsAndData("BadgeReceived", { badgeId: 1n, renter: RENTER }),
     );
     expect(badgeEventTypeOf(received)).toBe("RECEIVED");
-    expect(signerOf(received)).toBe(RENTER_LOWER);
+    expect(signerOf(received, RENTER_LOWER)).toBe(RENTER_LOWER);
 
     const ignored = decodeBadgeLog({ topics: [], data: "0x" });
     expect(badgeEventTypeOf(ignored)).toBeNull();
-    expect(signerOf(ignored)).toBeNull();
+    expect(signerOf(ignored, ADMIN_LOWER)).toBeNull();
   });
 });

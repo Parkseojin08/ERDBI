@@ -8,7 +8,13 @@ import { badgeStatusCodeFromContract, decodeBadgeLog } from "@erbdi/shared";
 import { storeFoundEvent } from "../apply/apply-event.ts";
 import { restoreBadgeFromChain } from "../apply/restore-state.ts";
 import type { ChainLog } from "../chain/client.ts";
-import { fetchLogs, getConfirmedBlock, readBadgeView, resolveBlockTimes } from "../chain/client.ts";
+import {
+  fetchLogs,
+  getConfirmedBlock,
+  getTransactionSender,
+  readBadgeView,
+  resolveBlockTimes,
+} from "../chain/client.ts";
 import { listActiveBadges } from "../db/badge.ts";
 import { hasBadgeEvent } from "../db/badge-event.ts";
 import { getSyncState } from "../db/sync-state.ts";
@@ -87,7 +93,9 @@ export async function runConsistencyCheck(
         if (blockTime === undefined) {
           throw new Error(`블록 시각이 없다: ${log.blockNumber}`);
         }
-        const stored = await storeFoundEvent(ctx.pool, ctx.getRunToken(), log, blockTime);
+        const stored = await storeFoundEvent(ctx.pool, ctx.getRunToken(), log, blockTime, (hash) =>
+          getTransactionSender(ctx.http, hash),
+        );
         if (stored.stored) {
           foundEvents += 1;
           const result = await restoreBadgeFromChain(
