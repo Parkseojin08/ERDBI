@@ -1,4 +1,4 @@
-// 누락 복구(수집기 문서 7.1의 4, 7.2의 일부).
+// 누락 복구(수집기 문서 6.1의 4, 6.3 재연결의 마지막 단계).
 // 확인 완료 블록 다음 블록(NULL이면 0번)부터 확정 블록까지 eth_getLogs로 읽어
 // 블록 번호, 로그 인덱스 순으로 반영한다.
 // 끝 블록은 읽기 전에 블록 조회로 정하고 그 응답의 번호·해시를 쓴다.
@@ -18,12 +18,17 @@ import { sortChainLogs, throwIfDiscarded } from "../pipeline/queue.ts";
 import type { CollectorContext } from "./context.ts";
 import { advanceCheckedTo } from "./startup.ts";
 
-export interface RecoverOutcome {
-  readonly fromBlock: number;
-  readonly toBlock: number;
+/** 반영 건수. */
+export interface ApplyCounts {
   readonly applied: number;
   readonly skipped: number;
   readonly restored: bigint[];
+}
+
+/** fromBlock·toBlock은 getLogs로 실제 읽은 범위다(로그가 없어도 읽은 범위). */
+export interface RecoverOutcome extends ApplyCounts {
+  readonly fromBlock: number;
+  readonly toBlock: number;
 }
 
 /** 지정 범위를 복구한다. 확인 완료 블록 이동은 호출자가 한다. */
@@ -40,7 +45,8 @@ export async function recoverRange(
   const logs = await fetchLogs(ctx.http, ctx.config.contractAddress, fromBlock, toBlock);
   const sorted = sortChainLogs(logs);
   const times = await resolveBlockTimes(ctx.http, sorted);
-  return applyLogsInOrder(ctx, sorted, times, signal);
+  const counts = await applyLogsInOrder(ctx, sorted, times, signal);
+  return { fromBlock, toBlock, ...counts };
 }
 
 /** 확인 완료 블록 다음부터 확정 블록까지 복구하고 확인 완료 블록을 옮긴다. */
@@ -95,9 +101,7 @@ export async function applyLogsInOrder(
   logs: readonly ChainLog[],
   times: ReadonlyMap<number, Date>,
   signal?: AbortSignal,
-): Promise<RecoverOutcome> {
-  const fromBlock = logs.length === 0 ? 0 : (logs[0]?.blockNumber ?? 0);
-  const toBlock = logs.length === 0 ? 0 : (logs[logs.length - 1]?.blockNumber ?? 0);
+): Promise<ApplyCounts> {
   let applied = 0;
   let skipped = 0;
   const restored: bigint[] = [];
@@ -127,5 +131,5 @@ export async function applyLogsInOrder(
       }
     }
   }
-  return { fromBlock, toBlock, applied, skipped, restored };
+  return { applied, skipped, restored };
 }

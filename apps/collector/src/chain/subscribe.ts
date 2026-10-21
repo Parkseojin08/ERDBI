@@ -1,5 +1,5 @@
 // WebSocket logs 구독. 자동 재연결은 하지 않는다.
-// close·오류를 받으면 끊김으로 알리고, 호출자가 7.3 순서(초기화 확인 → 재구독 → 누락 복구)로
+// close·오류를 받으면 끊김으로 알리고, 호출자가 6.3 순서(초기화 확인 → 재구독 → 누락 복구)로
 // 다시 연결한다. 재연결 때 쌓아 둔 알림과 진행 중이던 경로는 버린다.
 import { type LowercaseAddress, normalizeAddress, normalizeHash } from "@erbdi/shared";
 import { type Hex, isHex } from "viem";

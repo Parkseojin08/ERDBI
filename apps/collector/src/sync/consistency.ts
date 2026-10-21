@@ -1,9 +1,9 @@
-// 정합성 확인(수집기 문서 7.2). CONSISTENCY_CHECK_INTERVAL마다 실행한다.
-// 1. 저장한 두 블록의 해시를 노드와 비교한다. 다르면 초기화로 보고 9절 처리 뒤 0번부터 다시 읽는다.
+// 정합성 확인(수집기 문서 6.2의 2~5). CONSISTENCY_CHECK_INTERVAL마다 실행한다.
+// 1. 저장한 두 블록의 해시를 노드와 비교한다. 다르면 초기화로 보고 7.1 범위를 비운 뒤 0번부터 다시 읽는다.
 // 2. 확인 완료 블록 다음부터 확정 블록까지 getLogs로 읽어 DB와 대기 큐 둘 다에 없는 이벤트를 찾는다.
-// 3. 찾은 이벤트는 badge_event에 추가하고 빈 시각·발급 주체를 채운 뒤 상태 복구 대상으로 넘긴다.
+// 3. 찾은 이벤트는 badge_event에 추가하고 빈 시각·발급 주체를 채운 뒤 상태 복구(7.2) 대상으로 넘긴다.
 // 4. DB의 유효 배지 중 대기 큐에 알림이 없는 배지를 끝 블록 기준 컨트랙트 상태와 비교해 복구한다.
-// 5. 누락을 찾았으면(구독이 제대로 동작하지 않은 것) 4까지 끝낸 뒤 재연결한다.
+// 5. 누락을 찾았으면(구독이 제대로 동작하지 않은 것) 4까지 끝낸 뒤 6.3대로 재연결한다.
 import { badgeStatusCodeFromContract, decodeBadgeLog } from "@erbdi/shared";
 import { storeFoundEvent } from "../apply/apply-event.ts";
 import { restoreBadgeFromChain } from "../apply/restore-state.ts";

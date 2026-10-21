@@ -1,5 +1,5 @@
 // 실시간 구독 반영을 실제 노드에서 확인한다.
-// 구독 시작을 복구보다 먼저 해야 사이에 생긴 이벤트가 빠지지 않는다(7.1의 3·4·5).
+// 구독 시작을 복구보다 먼저 해야 사이에 생긴 이벤트가 빠지지 않는다(6.1의 3·4·5).
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { type ChainLog, getLatestBlock } from "../src/chain/client.ts";
 import { subscribeLogs } from "../src/chain/subscribe.ts";
@@ -88,7 +88,7 @@ describe("구독 반영 (Hardhat 노드 WebSocket)", () => {
       bed.config.rpcWsUrl,
       bed.config.contractAddress,
       {
-        // 7.1의 3: 구독을 먼저 시작하고 알림은 쌓아 둔다.
+        // 6.1의 3: 구독을 먼저 시작하고 알림은 쌓아 둔다.
         onLog: (log) => pending.push(log),
         onDisconnect: () => undefined,
       },
@@ -97,9 +97,9 @@ describe("구독 반영 (Hardhat 노드 WebSocket)", () => {
     try {
       const { requestId, equipmentId } = uniqueIds();
       const issued = await sendIssue(bed, { requestId, equipmentId });
-      // 7.1의 4: 누락 복구(방금 보낸 이벤트가 다시 읽힌다).
+      // 6.1의 4: 누락 복구(방금 보낸 이벤트가 다시 읽힌다).
       await recoverToConfirmed(bed.ctx);
-      // 7.1의 5: 대기 큐를 도착 순서대로 반영한다(겹친 이벤트는 건너뛴다).
+      // 6.1의 5: 대기 큐를 도착 순서대로 반영한다(겹친 이벤트는 건너뛴다).
       for (const log of pending.drain()) {
         await applyLiveLog(bed.ctx, log);
       }

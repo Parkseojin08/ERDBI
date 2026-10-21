@@ -15,7 +15,7 @@ import { PathCoordinator } from "./pipeline/coordinator.ts";
 import { PathDiscardedError, throwIfDiscarded } from "./pipeline/queue.ts";
 import { runConsistencyCheck } from "./sync/consistency.ts";
 import type { CollectorContext } from "./sync/context.ts";
-import { applyLiveLog, recoverToConfirmed } from "./sync/recovery.ts";
+import { applyLiveLog, type RecoverOutcome, recoverToConfirmed } from "./sync/recovery.ts";
 import { rescanHistory } from "./sync/rescan-history.ts";
 import { beginRun, checkAndResetIfNeeded } from "./sync/startup.ts";
 
@@ -132,10 +132,7 @@ async function reconnect(
       }
       startSubscription(collector);
       const recovered = await recoverToConfirmed(collector.ctx, signal);
-      console.log(
-        `누락 복구: ${recovered.fromBlock}번부터 ${recovered.toBlock}번까지 ` +
-          `반영 ${recovered.applied}건, 건너뜀 ${recovered.skipped}건`,
-      );
+      console.log(describeRecovery(recovered));
       return;
     } catch (error) {
       if (error instanceof PathDiscardedError) {
@@ -255,6 +252,17 @@ function stopConsistencyTimer(collector: Collector): void {
   }
 }
 
+/** 누락 복구 로그. 범위는 getLogs로 실제 읽은 블록이다. */
+function describeRecovery(recovered: RecoverOutcome): string {
+  if (recovered.toBlock < recovered.fromBlock) {
+    return `누락 복구: 읽을 새 확정 블록이 없다(${recovered.fromBlock}번부터 읽을 차례)`;
+  }
+  return (
+    `누락 복구: ${recovered.fromBlock}번부터 ${recovered.toBlock}번까지 읽고 ` +
+    `반영 ${recovered.applied}건, 건너뜀 ${recovered.skipped}건`
+  );
+}
+
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -292,10 +300,7 @@ async function startupPath(
   throwIfDiscarded(signal);
   startSubscription(collector);
   const recovered = await recoverToConfirmed(collector.ctx, signal);
-  console.log(
-    `누락 복구: ${recovered.fromBlock}번부터 ${recovered.toBlock}번까지 ` +
-      `반영 ${recovered.applied}건, 건너뜀 ${recovered.skipped}건`,
-  );
+  console.log(describeRecovery(recovered));
   if (manual.restoreBadgeId !== null) {
     throwIfDiscarded(signal);
     const result = await restoreBadgeFromChain(
