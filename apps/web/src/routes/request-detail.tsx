@@ -7,7 +7,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
 import { RegisteredGate } from "../components/registered-gate.tsx";
-import { SignGuardNotice } from "../components/sign-guard-notice.tsx";
+import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
 import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
@@ -37,6 +37,7 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const signState = useSignButtonState();
 
   const detail = useQuery({
     queryKey: ["requests", "detail", id],
@@ -104,6 +105,7 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   // 발급은 관리자이고 배지가 없는 신청, 수령 확인은 로그인 주소가 배지의 대여자인 사람이다(관리자 포함).
   const badgeId = data.badge?.id;
   const { canIssue, canReceive } = requestDetailActions(isAdmin, data, address);
+  const hasSignAction = canIssue || (canReceive && badgeId !== undefined);
 
   return (
     <section className="card stack">
@@ -145,14 +147,15 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
           {message}
         </p>
       )}
-      <SignGuardNotice />
+      {/* 끊김·체인 다름이면 발급·수령 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
+      {hasSignAction && signState === "blocked" && <SignGuardNotice />}
       <div className="actions">
-        {canIssue && (
+        {signState === "ready" && canIssue && (
           <button type="button" disabled={busy} onClick={handleIssue}>
             발급
           </button>
         )}
-        {canReceive && badgeId && (
+        {signState === "ready" && canReceive && badgeId && (
           <button type="button" disabled={busy} onClick={() => handleReceive(badgeId)}>
             수령 확인
           </button>

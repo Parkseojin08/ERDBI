@@ -5,9 +5,10 @@
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { normalizeHash } from "@erbdi/shared";
 import type { Config } from "wagmi";
-import { writeContract } from "wagmi/actions";
+import { getConnection, writeContract } from "wagmi/actions";
 import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";
 import { isUserRejection } from "../wallet/errors.ts";
+import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
 import { contractAddress } from "./config.ts";
 import { logTxFailure } from "./diagnostics.ts";
 import { SIGN_REJECTED_MESSAGE, type TxAction, txFailureMessage } from "./revert.ts";
@@ -16,13 +17,19 @@ import { addTxHash } from "./storage.ts";
 export type TxRequestResult =
   | { kind: "sent"; hash: string }
   | { kind: "rejected"; message: string }
+  /** 지갑이 끊겼거나 체인이 달라 서명을 요청하지 않았다(지갑 설계 4절). */
+  | { kind: "blocked"; message: string }
   | { kind: "failed"; message: string };
 
 async function finish(
+  config: Config,
   action: TxAction,
   context: Record<string, unknown>,
   send: () => Promise<string>,
 ): Promise<TxRequestResult> {
+  // 끊김·체인 다름이면 지갑에 서명을 요청하지 않는다. 화면은 버튼을 숨기지만 여기서도 막는다.
+  const blocked = signBlockReason(getConnection(config));
+  if (blocked) return { kind: "blocked", message: signBlockMessages[blocked] };
   let hash: string;
   try {
     hash = await send();
@@ -45,7 +52,7 @@ export function requestIssue(
   config: Config,
   input: { requestId: string; equipmentId: string; renter: `0x${string}` },
 ): Promise<TxRequestResult> {
-  return finish("issue", { ...input }, () =>
+  return finish(config, "issue", { ...input }, () =>
     writeContract(config, {
       ...params(),
       functionName: "issueBadge",
@@ -56,14 +63,14 @@ export function requestIssue(
 
 /** 수령 확인 트랜잭션을 요청한다. */
 export function requestReceive(config: Config, badgeId: string): Promise<TxRequestResult> {
-  return finish("receive", { badgeId }, () =>
+  return finish(config, "receive", { badgeId }, () =>
     writeContract(config, { ...params(), functionName: "receiveBadge", args: [BigInt(badgeId)] }),
   );
 }
 
 /** 반납 확인 트랜잭션을 요청한다. */
 export function requestReturn(config: Config, badgeId: string): Promise<TxRequestResult> {
-  return finish("return", { badgeId }, () =>
+  return finish(config, "return", { badgeId }, () =>
     writeContract(config, { ...params(), functionName: "returnBadge", args: [BigInt(badgeId)] }),
   );
 }
