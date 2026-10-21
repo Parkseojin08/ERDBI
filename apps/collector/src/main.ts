@@ -209,6 +209,10 @@ async function handleLockLoss(collector: Collector): Promise<void> {
       console.log("잠금을 다시 얻고 이어간다");
       return;
     } catch (error) {
+      // 잠금을 얻은 뒤 토큰 기록이 실패했으면 이 연결이 잠금을 쥐고 있다.
+      // 닫아서 놓지 않으면 다음 시도가 자기 잠금을 다른 수집기로 오판해 종료한다.
+      // lockLost가 아직 true라 이 연결의 end 알림은 handleLockLoss에서 무시된다.
+      await fresh.end().catch(() => undefined);
       console.error(`잠금 재시도 실패, 다시 시도한다: ${describeError(error)}`);
     }
   }
