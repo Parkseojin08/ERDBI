@@ -67,9 +67,7 @@ function Statistics() {
                   <Link to="/equipment/$id" params={{ id: row.equipmentId }} className="row-title">
                     {row.equipmentName}
                   </Link>
-                  <span className={row.rented ? "tag tag-no" : "tag tag-ok"}>
-                    {row.rented ? "대여 중" : "대여 중 아님"}
-                  </span>
+                  {row.rented && <span className="tag tag-no">대여 중</span>}
                 </div>
                 <p className="muted">발급 {row.issuedCount}건</p>
               </div>
