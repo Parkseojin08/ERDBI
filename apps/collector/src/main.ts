@@ -328,7 +328,14 @@ async function startup(collector: Collector, manual: ManualOptions): Promise<voi
   } catch (error) {
     if (error instanceof PathDiscardedError) {
       // 시작 중 끊김으로 버렸다. 재연결 경로가 6.1의 2부터 이어간다.
+      // 수동 절차(7.2)는 재연결 경로가 다시 하지 않는다. 평상시 수집은 이어간다.
       console.error("시작 절차를 끊김으로 중단했다. 재연결 경로가 이어간다.");
+      if (hasManualOptions(manual)) {
+        console.error(
+          "수동 절차(--restore-badge·--rescan)는 끝까지 실행하지 않았다. " +
+            "완료 로그가 없는 절차는 수집기를 멈추고 같은 옵션으로 다시 실행하라.",
+        );
+      }
       return;
     }
     throw error;
