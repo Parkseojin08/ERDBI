@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useConfig } from "wagmi";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice } from "../components/sign-guard-notice.tsx";
+import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
 import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { RentalRequestDetail } from "../lib/api-schema.ts";
@@ -23,10 +24,14 @@ const mismatchReasonLabels: Record<string, string> = {
 };
 
 export function RequestDetailPage() {
-  return <RegisteredGate>{(me) => <RequestDetail isAdmin={me.isAdmin} />}</RegisteredGate>;
+  return (
+    <RegisteredGate>
+      {(me) => <RequestDetail isAdmin={me.isAdmin} address={me.address} />}
+    </RegisteredGate>
+  );
 }
 
-function RequestDetail({ isAdmin }: { isAdmin: boolean }) {
+function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string }) {
   const { id } = route.useParams();
   const config = useConfig();
   const queryClient = useQueryClient();
@@ -96,12 +101,9 @@ function RequestDetail({ isAdmin }: { isAdmin: boolean }) {
   }
 
   const data = detail.data;
-  // 발급은 관리자이고 배지가 없는 신청, 수령 확인은 수령 전 승인인 배지의 대여자다.
-  // 대여 여부는 배지의 대여자 불일치가 없음으로 본다(API 응답 기준).
+  // 발급은 관리자이고 배지가 없는 신청, 수령 확인은 로그인 주소가 배지의 대여자인 사람이다(관리자 포함).
   const badgeId = data.badge?.id;
-  const canIssue = isAdmin && !data.badge;
-  const canReceive =
-    !isAdmin && data.badge?.status === "ISSUED" && !data.badge.mismatchReasons.includes("renter");
+  const { canIssue, canReceive } = requestDetailActions(isAdmin, data, address);
 
   return (
     <section className="card stack">
