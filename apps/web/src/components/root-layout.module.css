@@ -1,0 +1,77 @@
+/* 모든 화면의 바깥 틀: 위쪽 머리글(메뉴·지갑·로그아웃)과 본문 자리. */
+
+.app {
+  min-block-size: 100vh;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-surface-card);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.title {
+  font-weight: 700;
+}
+
+.title a {
+  color: var(--color-text-primary);
+  text-decoration: none;
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min-size);
+}
+
+.navGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline-start: var(--space-3);
+  border-inline-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.navGroupLabel,
+.navDisabled {
+  color: var(--color-text-secondary);
+}
+
+.navDisabled {
+  font-size: var(--font-size-sm);
+}
+
+.user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.badge {
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+}
+
+.main {
+  inline-size: 100%;
+  max-inline-size: var(--content-max-width);
+  margin: var(--space-6) auto;
+  padding: 0 var(--space-4);
+}

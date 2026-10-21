@@ -1,0 +1,78 @@
+/* 목록 행과 정보 목록(항목 이름·값). 행 하나는 카드 한 칸처럼 보인다. */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.rowTop {
+  align-items: flex-start;
+}
+
+.rowBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.rowLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.rowTitle {
+  font-weight: 600;
+  color: var(--color-text-link);
+}
+
+.reason,
+.requester {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.requester {
+  font-size: var(--font-size-sm);
+}
+
+/* 이메일·주소처럼 붙은 긴 글자는 칸 밖으로 나가지 않게 줄을 바꾼다. */
+.address {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.info {
+  display: grid;
+  grid-template-columns: minmax(var(--size-label-min), max-content) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.info dt {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.info dd {
+  margin: 0;
+}

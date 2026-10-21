@@ -1,0 +1,10 @@
+/* 쪽 이동 줄. 이전·다음 버튼과 "현재 쪽 / 전체 쪽" 글자를 가운데 둔다. */
+
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-block-start: var(--space-2);
+}

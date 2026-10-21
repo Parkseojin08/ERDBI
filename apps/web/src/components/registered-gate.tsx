@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { useMe } from "../features/auth/me.ts";
 import type { MeResponse } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
+import feedback from "./ui/feedback.module.css";
+import layout from "./ui/layout.module.css";
 
 type RegisteredMe = MeResponse & { registered: true };
 
@@ -21,7 +23,7 @@ export function RegisteredGate({
 
   if (me.isPending) {
     return (
-      <section className="card">
+      <section className={layout.card}>
         <p>로그인 상태를 확인하는 중입니다.</p>
       </section>
     );
@@ -29,8 +31,8 @@ export function RegisteredGate({
 
   if (me.isError) {
     return (
-      <section className="card stack">
-        <p className="error" role="alert">
+      <section className={`${layout.card} ${layout.stack}`}>
+        <p className={feedback.error} role="alert">
           {describeError(me.error)}
         </p>
         <button
@@ -50,8 +52,8 @@ export function RegisteredGate({
 
   if (admin && !data.isAdmin) {
     return (
-      <section className="card">
-        <p className="error" role="alert">
+      <section className={layout.card}>
+        <p className={feedback.error} role="alert">
           관리자만 쓸 수 있는 화면입니다.
         </p>
       </section>

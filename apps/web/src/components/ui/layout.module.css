@@ -1,0 +1,80 @@
+/* 화면 공통 틀: 카드, 세로 묶음, 제목 줄, 행동 줄, 단계 목록, 한 줄 입력 묶음. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* 카드 안의 단독 버튼은 글자 길이만큼만 쓴다(카드 너비까지 늘리지 않는다). */
+.card > button,
+.card > a {
+  align-self: flex-start;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* 제목과 오른쪽 행동(예: 장비 등록)을 한 줄에 둔다. */
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.titleRow h1 {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-secondary);
+}
+
+.steps li {
+  padding-inline-start: var(--space-5);
+}
+
+.done {
+  color: var(--color-text-primary);
+}
+
+.current {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.inlineField {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+}
+
+.inlineField select {
+  inline-size: auto;
+  min-inline-size: var(--size-field-min);
+}

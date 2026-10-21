@@ -3,12 +3,15 @@
 import { useTxNotices } from "../tx/notices.ts";
 import { TX_FAILED_MESSAGE } from "../tx/revert.ts";
 import { useTxHashes, useTxStatus } from "../tx/use-transactions.ts";
+import controls from "./ui/controls.module.css";
+import feedback from "./ui/feedback.module.css";
+import records from "./ui/records.module.css";
 
 function PendingRow({ hash }: { hash: string }) {
   const status = useTxStatus(hash);
   return (
     <li>
-      <span className="address" title={hash}>
+      <span className={records.address} title={hash}>
         {hash.slice(0, 10)}…{hash.slice(-8)}
       </span>{" "}
       {status.isError ? (
@@ -16,7 +19,7 @@ function PendingRow({ hash }: { hash: string }) {
           상태를 확인할 수 없습니다.{" "}
           <button
             type="button"
-            className="secondary"
+            className={controls.secondary}
             onClick={() => {
               void status.refetch();
             }}
@@ -37,11 +40,11 @@ export function PendingTransactions() {
   const notices = useTxNotices();
   if (hashes.length === 0 && notices.length === 0) return null;
   return (
-    <div className="banner" role="status">
+    <div className={feedback.banner} role="status">
       {hashes.length > 0 && (
         <>
           <p>처리 중인 트랜잭션 {hashes.length}건</p>
-          <ul className="rows">
+          <ul className={records.rows}>
             {hashes.map((hash) => (
               <PendingRow key={hash} hash={hash} />
             ))}
@@ -54,7 +57,7 @@ export function PendingTransactions() {
             "반영됐습니다."
           ) : (
             <>
-              {TX_FAILED_MESSAGE} <span className="address">{notice.hash}</span>
+              {TX_FAILED_MESSAGE} <span className={records.address}>{notice.hash}</span>
             </>
           )}
         </p>

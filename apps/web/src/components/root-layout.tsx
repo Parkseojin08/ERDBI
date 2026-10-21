@@ -11,10 +11,14 @@ import {
 import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
 import { type MenuItem, visibleMenu } from "./menu.ts";
 import { PendingTransactions } from "./pending-transactions.tsx";
+import root from "./root-layout.module.css";
+import controls from "./ui/controls.module.css";
+import feedback from "./ui/feedback.module.css";
+import records from "./ui/records.module.css";
 
 function MenuEntry({ item }: { item: MenuItem }) {
   if (item.to) return <Link to={item.to}>{item.label}</Link>;
-  return <span className="nav-disabled">{item.label} (준비 중)</span>;
+  return <span className={root.navDisabled}>{item.label} (준비 중)</span>;
 }
 
 /** 모든 화면의 바깥 틀. 위쪽에 메뉴, 로그인한 지갑, 로그아웃을 둔다. */
@@ -45,18 +49,18 @@ export function RootLayout() {
   }
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <span className="app-title">
+    <div className={root.app}>
+      <header className={root.header}>
+        <span className={root.title}>
           <Link to="/">ERBDI 장비 대여권</Link>
         </span>
-        <nav className="app-nav" aria-label="메뉴">
+        <nav className={root.nav} aria-label="메뉴">
           {menu.common.map((item) => (
             <MenuEntry key={item.label} item={item} />
           ))}
           {menu.admin.length > 0 && (
-            <span className="nav-group">
-              <span className="nav-group-label">관리자 메뉴</span>
+            <span className={root.navGroup}>
+              <span className={root.navGroupLabel}>관리자 메뉴</span>
               {menu.admin.map((item) => (
                 <MenuEntry key={item.label} item={item} />
               ))}
@@ -64,17 +68,18 @@ export function RootLayout() {
           )}
         </nav>
         {me.data && (
-          <div className="app-user">
-            <span className="address" title={me.data.address}>
+          <div className={root.user}>
+            <span className={records.address} title={me.data.address}>
               {me.data.address.slice(0, 6)}…{me.data.address.slice(-4)}
             </span>
             {me.data.registered && (
-              <span className="badge">{me.data.isAdmin ? "관리자" : "대여자"}</span>
+              <span className={root.badge}>{me.data.isAdmin ? "관리자" : "대여자"}</span>
             )}
             <button
               type="button"
-              className="secondary"
+              className={controls.secondary}
               disabled={busy}
+              aria-busy={busy}
               onClick={() => {
                 void handleLogout();
               }}
@@ -85,22 +90,22 @@ export function RootLayout() {
         )}
       </header>
       {message && (
-        <p className="banner" role="alert">
+        <p className={feedback.banner} role="alert">
           {message}
         </p>
       )}
       {sessionNotice && (
-        <p className="banner" role="status">
+        <p className={feedback.banner} role="status">
           {sessionNotice}
         </p>
       )}
       {blocked && (
-        <p className="banner" role="status">
+        <p className={feedback.banner} role="status">
           {signBlockMessages[blocked]}
         </p>
       )}
       <PendingTransactions />
-      <main className="app-main">
+      <main className={root.main}>
         <Outlet />
       </main>
     </div>

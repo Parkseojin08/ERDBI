@@ -1,0 +1,38 @@
+/* 장비 사진 칸. 사진이 없으면 같은 크기의 회색 칸에 "사진 없음"을 보인다. */
+
+.photo {
+  display: block;
+  object-fit: cover;
+  background: var(--color-surface-muted);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.small {
+  inline-size: var(--photo-small-size);
+  block-size: var(--photo-small-size);
+  flex: none;
+}
+
+.large {
+  inline-size: 100%;
+  max-inline-size: var(--photo-large-max);
+  max-block-size: var(--photo-large-max);
+  object-fit: contain;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  text-align: center;
+}
+
+.large.empty {
+  block-size: var(--photo-placeholder-size);
+  inline-size: 100%;
+  max-inline-size: var(--photo-large-max);
+}

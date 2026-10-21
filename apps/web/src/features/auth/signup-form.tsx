@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import feedback from "../../components/ui/feedback.module.css";
+import layout from "../../components/ui/layout.module.css";
 import { api } from "../../lib/api-client.ts";
 import { signupMaxLength } from "../../lib/api-schema.ts";
 import { ME_QUERY_KEY } from "./me.ts";
@@ -47,8 +49,8 @@ export function SignupForm() {
   }
 
   return (
-    <form className="stack" onSubmit={handleSubmit} noValidate>
-      <p className="muted">
+    <form className={layout.stack} onSubmit={handleSubmit} noValidate>
+      <p className={feedback.muted}>
         처음 로그인한 지갑입니다. 이름·부서·연락처를 입력해 가입하세요. 가입한 뒤에는 고칠 수
         없습니다.
       </p>
@@ -66,18 +68,18 @@ export function SignupForm() {
             }}
           />
           {errors[field] && (
-            <span className="field-error" role="alert">
+            <span className={feedback.fieldError} role="alert">
               {errors[field]}
             </span>
           )}
         </label>
       ))}
       {message && (
-        <p className="error" role="alert">
+        <p className={feedback.error} role="alert">
           {message}
         </p>
       )}
-      <button type="submit" disabled={busy}>
+      <button type="submit" disabled={busy} aria-busy={busy}>
         가입
       </button>
     </form>

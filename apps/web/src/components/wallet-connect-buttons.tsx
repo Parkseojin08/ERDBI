@@ -23,6 +23,7 @@ export function WalletConnectButtons({
       key={connector.uid}
       type="button"
       disabled={busy}
+      aria-busy={busy}
       onClick={() => {
         onConnect(connector);
       }}

@@ -3,6 +3,9 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
+import controls from "../components/ui/controls.module.css";
+import feedback from "../components/ui/feedback.module.css";
+import layout from "../components/ui/layout.module.css";
 import {
   createEquipment,
   type EquipmentFormErrors,
@@ -42,15 +45,15 @@ function EquipmentEdit() {
 
   if (detail.isPending) {
     return (
-      <section className="card">
+      <section className={layout.card}>
         <p>장비를 불러오는 중입니다.</p>
       </section>
     );
   }
   if (detail.isError) {
     return (
-      <section className="card stack">
-        <p className="error" role="alert">
+      <section className={`${layout.card} ${layout.stack}`}>
+        <p className={feedback.error} role="alert">
           장비를 불러오지 못했습니다. {describeError(detail.error)}
         </p>
         <Link to="/">장비 목록으로</Link>
@@ -100,9 +103,9 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
   }
 
   return (
-    <section className="card">
+    <section className={layout.card}>
       <h1>{current ? "장비 수정" : "장비 등록"}</h1>
-      <form className="stack" onSubmit={handleSubmit} noValidate>
+      <form className={layout.stack} onSubmit={handleSubmit} noValidate>
         <label>
           장비명
           <input
@@ -116,15 +119,15 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
             }}
           />
           {errors.name && (
-            <span className="field-error" role="alert">
+            <span className={feedback.fieldError} role="alert">
               {errors.name}
             </span>
           )}
         </label>
 
         {current && (
-          <div className="stack">
-            <span className="label-text">현재 사진</span>
+          <div className={layout.stack}>
+            <span className={feedback.labelText}>현재 사진</span>
             <EquipmentPhoto
               id={current.id}
               name={current.name}
@@ -147,11 +150,11 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
               setPhoto(event.target.files?.[0] ?? null);
             }}
           />
-          <span className="muted hint">
+          <span className={`${feedback.muted} ${feedback.hint}`}>
             JPEG, PNG, WebP 파일 1장. {current ? "고르지 않으면 사진은 그대로입니다." : ""}
           </span>
           {errors.photo && (
-            <span className="field-error" role="alert">
+            <span className={feedback.fieldError} role="alert">
               {errors.photo}
             </span>
           )}
@@ -159,7 +162,7 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
         {photo && (
           <button
             type="button"
-            className="secondary"
+            className={controls.secondary}
             disabled={busy}
             onClick={() => {
               setPhoto(null);
@@ -171,17 +174,17 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
         )}
 
         {errors.form && (
-          <p className="error" role="alert">
+          <p className={feedback.error} role="alert">
             {errors.form}
           </p>
         )}
         {message && (
-          <p className="error" role="alert">
+          <p className={feedback.error} role="alert">
             {message}
           </p>
         )}
-        <div className="actions">
-          <button type="submit" disabled={busy}>
+        <div className={layout.actions}>
+          <button type="submit" disabled={busy} aria-busy={busy}>
             {current ? "수정 저장" : "등록"}
           </button>
           <Link to="/">취소</Link>

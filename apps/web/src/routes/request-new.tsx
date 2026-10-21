@@ -4,6 +4,9 @@ import { type FormEvent, useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
+import feedback from "../components/ui/feedback.module.css";
+import layout from "../components/ui/layout.module.css";
+import records from "../components/ui/records.module.css";
 import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
 import { submitRequest } from "../features/requests/request-form.ts";
 import {
@@ -111,7 +114,7 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
 
   if (equipment.isPending) {
     return (
-      <section className="card">
+      <section className={layout.card}>
         <p>장비를 불러오는 중입니다.</p>
       </section>
     );
@@ -119,9 +122,9 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
 
   if (equipment.isError) {
     return (
-      <section className="card stack">
+      <section className={`${layout.card} ${layout.stack}`}>
         <h1>신청</h1>
-        <p className="error" role="alert">
+        <p className={feedback.error} role="alert">
           대상 장비를 불러오지 못했습니다. {describeError(equipment.error)}
         </p>
         <Link to="/">장비 목록으로</Link>
@@ -131,13 +134,13 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
 
   const target = equipment.data;
   return (
-    <section className="card">
+    <section className={layout.card}>
       <h1>신청</h1>
-      <form className="stack" onSubmit={handleSubmit} noValidate>
-        <div className="row">
+      <form className={layout.stack} onSubmit={handleSubmit} noValidate>
+        <div className={records.row}>
           <EquipmentPhoto id={target.id} name={target.name} hasPhoto={target.hasPhoto} />
-          <div className="row-body">
-            <span className="muted">대상 장비</span>
+          <div className={records.rowBody}>
+            <span className={feedback.muted}>대상 장비</span>
             <strong>{target.name}</strong>
           </div>
         </div>
@@ -154,18 +157,18 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
             }}
           />
           {reasonError && (
-            <span className="field-error" role="alert">
+            <span className={feedback.fieldError} role="alert">
               {reasonError}
             </span>
           )}
         </label>
         {message && (
-          <p className="error" role="alert">
+          <p className={feedback.error} role="alert">
             {message}
           </p>
         )}
         {choosingWallet && connection.status !== "connected" && connectors.length > 0 && (
-          <div className="actions">
+          <div className={layout.actions}>
             <WalletConnectButtons
               connectors={connectors}
               action="연결"
@@ -177,13 +180,13 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
           </div>
         )}
         {done && (
-          <p className="notice" role="status">
+          <p className={feedback.notice} role="status">
             신청했습니다. 상태는 신청이며 관리자가 배지를 발급하면 바뀝니다.{" "}
             <Link to="/requests">신청 목록 보기</Link>
           </p>
         )}
-        <div className="actions">
-          <button type="submit" disabled={busy}>
+        <div className={layout.actions}>
+          <button type="submit" disabled={busy} aria-busy={busy}>
             신청
           </button>
           <Link to="/">장비 목록으로</Link>

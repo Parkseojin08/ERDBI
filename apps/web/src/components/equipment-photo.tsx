@@ -1,5 +1,6 @@
 import { photoVersion } from "../features/equipment/photo-version.ts";
 import { equipmentPhotoPath } from "../lib/api-client.ts";
+import styles from "./equipment-photo.module.css";
 
 /** 장비 사진. 사진이 없으면 안내 칸을 보인다. 사진은 API에서 받고 R2에는 직접 접근하지 않는다. */
 export function EquipmentPhoto({
@@ -13,11 +14,11 @@ export function EquipmentPhoto({
   hasPhoto: boolean;
   size?: "small" | "large";
 }) {
-  const className = `photo photo-${size}`;
+  const sizeClass = size === "large" ? styles.large : styles.small;
   if (!hasPhoto) {
-    return <div className={`${className} photo-empty`}>사진 없음</div>;
+    return <div className={`${styles.photo} ${sizeClass} ${styles.empty}`}>사진 없음</div>;
   }
   const version = photoVersion(id);
   const src = version === 0 ? equipmentPhotoPath(id) : `${equipmentPhotoPath(id)}?v=${version}`;
-  return <img className={className} src={src} alt={`${name} 사진`} />;
+  return <img className={`${styles.photo} ${sizeClass}`} src={src} alt={`${name} 사진`} />;
 }

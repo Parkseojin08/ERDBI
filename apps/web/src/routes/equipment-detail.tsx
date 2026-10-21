@@ -8,6 +8,10 @@ import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
+import controls from "../components/ui/controls.module.css";
+import feedback from "../components/ui/feedback.module.css";
+import layout from "../components/ui/layout.module.css";
+import records from "../components/ui/records.module.css";
 import { historyTypeLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
@@ -81,7 +85,7 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
 
   if (detail.isPending) {
     return (
-      <section className="card">
+      <section className={layout.card}>
         <p>장비를 불러오는 중입니다.</p>
       </section>
     );
@@ -89,8 +93,8 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
 
   if (detail.isError) {
     return (
-      <section className="card stack">
-        <p className="error" role="alert">
+      <section className={`${layout.card} ${layout.stack}`}>
+        <p className={feedback.error} role="alert">
           장비를 불러오지 못했습니다. {describeError(detail.error)}
         </p>
         <Link to="/">장비 목록으로</Link>
@@ -104,7 +108,7 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const canReturn = isAdmin && holder?.badgeStatus === "RENTED";
 
   return (
-    <section className="card stack">
+    <section className={`${layout.card} ${layout.stack}`}>
       <h1>{equipment.name}</h1>
       <EquipmentPhoto
         id={equipment.id}
@@ -112,29 +116,40 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         hasPhoto={equipment.hasPhoto}
         size="large"
       />
-      <dl className="info">
+      <dl className={records.info}>
         <dt>현재 상태</dt>
         <dd>
-          <span className={equipment.available ? "tag tag-ok" : "tag tag-no"}>
+          <span
+            className={`${feedback.tag} ${equipment.available ? feedback.tagOk : feedback.tagNo}`}
+          >
             {equipment.available ? "대여 가능" : "대여 불가"}
           </span>{" "}
-          {equipment.pending && <span className="tag">처리 중</span>}
+          {equipment.pending && <span className={feedback.tag}>처리 중</span>}
         </dd>
       </dl>
       {holder && <HolderBlock holder={holder} />}
       {message && (
-        <p className="error" role="alert">
+        <p className={feedback.error} role="alert">
           {message}
         </p>
       )}
       {/* 끊김·체인 다름이면 반납 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
       {canReturn && signState === "blocked" && <SignGuardNotice />}
-      <div className="actions">
-        <Link to="/equipment/$id/request" params={{ id: equipment.id }} className="button-link">
+      <div className={layout.actions}>
+        <Link
+          to="/equipment/$id/request"
+          params={{ id: equipment.id }}
+          className={controls.buttonLink}
+        >
           신청
         </Link>
         {signState === "ready" && canReturn && holder && (
-          <button type="button" disabled={busy} onClick={() => handleReturn(holder.badgeId)}>
+          <button
+            type="button"
+            disabled={busy}
+            aria-busy={busy}
+            onClick={() => handleReturn(holder.badgeId)}
+          >
             반납 확인
           </button>
         )}
@@ -142,7 +157,7 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
           <Link
             to="/equipment/$id/edit"
             params={{ id: equipment.id }}
-            className="button-link secondary"
+            className={`${controls.buttonLink} ${controls.secondary}`}
           >
             수정
           </Link>
@@ -170,13 +185,13 @@ function HolderBlock({ holder }: { holder: NonNullable<EquipmentAdminDetail["hol
   const borrower = holder.borrower;
   const hasProfile = borrower.name !== null && borrower.department !== null;
   return (
-    <dl className="info">
+    <dl className={records.info}>
       <dt>권한자 정보</dt>
       <dd>
         배지 {holder.badgeId} · {holder.badgeStatus === "RENTED" ? "대여 중" : "수령 전 승인"}
         <br />
         대여자{" "}
-        <span className="address" title={borrower.address}>
+        <span className={records.address} title={borrower.address}>
           {borrower.address}
         </span>
         <br />
@@ -185,10 +200,10 @@ function HolderBlock({ holder }: { holder: NonNullable<EquipmentAdminDetail["hol
             {borrower.name} · {borrower.department} · {borrower.contact}
           </>
         ) : (
-          <span className="muted">가입 정보 없음</span>
+          <span className={feedback.muted}>가입 정보 없음</span>
         )}
         {holder.mismatch && (
-          <p className="error" role="alert">
+          <p className={feedback.error} role="alert">
             기록이 신청과 다릅니다(사유:{" "}
             {holder.mismatchReasons
               .map((reason) => holderMismatchLabels[reason] ?? reason)
@@ -223,12 +238,12 @@ function BadgesBlock({
   onRetry: () => void;
 }) {
   return (
-    <div className="stack">
+    <div className={layout.stack}>
       <h2>배지 이력</h2>
       {isPending && <p>이력을 불러오는 중입니다.</p>}
       {isError && (
-        <div className="stack">
-          <p className="error" role="alert">
+        <div className={layout.stack}>
+          <p className={feedback.error} role="alert">
             이력을 불러오지 못했습니다. {describeError(error)}
           </p>
           <button type="button" onClick={onRetry}>
@@ -238,21 +253,26 @@ function BadgesBlock({
       )}
       {items &&
         (items.length === 0 ? (
-          <p className="muted">이력이 없습니다.</p>
+          <p className={feedback.muted}>이력이 없습니다.</p>
         ) : (
           <>
-            <ul className="rows">
+            <ul className={records.rows}>
               {items.map((item) => (
-                <li key={`${item.txHash}-${item.type}`} className="row row-top">
-                  <div className="row-body">
-                    <div className="row-line">
-                      <span className="row-title">{historyTypeLabels[item.type]}</span>
-                      <span className="muted">{new Date(item.blockTime).toLocaleString()}</span>
+                <li
+                  key={`${item.txHash}-${item.type}`}
+                  className={`${records.row} ${records.rowTop}`}
+                >
+                  <div className={records.rowBody}>
+                    <div className={records.rowLine}>
+                      <span className={records.rowTitle}>{historyTypeLabels[item.type]}</span>
+                      <span className={feedback.muted}>
+                        {new Date(item.blockTime).toLocaleString()}
+                      </span>
                     </div>
-                    <span className="address" title={item.signer}>
+                    <span className={records.address} title={item.signer}>
                       서명자 {item.signer}
                     </span>
-                    <span className="address" title={item.txHash}>
+                    <span className={records.address} title={item.txHash}>
                       트랜잭션 {item.txHash}
                     </span>
                   </div>
