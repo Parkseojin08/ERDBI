@@ -16,7 +16,8 @@
 //   예: SEND_TX_ACTION=issue SEND_TX_REQUEST_ID=101 SEND_TX_EQUIPMENT_ID=201 npm run contract:send-tx
 // 이 스크립트와 배포·관리자 등록 스크립트만 노드가 키를 가진 기본 계정으로
 // eth_sendTransaction을 쓸 수 있다. 서비스 코드(수집기·shared)에는 쓰지 않는다.
-// 컨트랙트 함수 호출자 규칙: 발급·반납은 관리자만(호출자가 대여자이면 실패),
+// 컨트랙트 함수 호출자 규칙: 발급·반납은 관리자만 한다. 호출자가 그 배지의 대여자여도
+// 실패하지 않는다(관리자는 자기 신청에도 발급하고 자기 배지를 반납 확인할 수 있다).
 // 수령은 대여자만, 같은 신청 재발급·유효 배지가 있는 장비 재발급은 실패한다.
 import { existsSync } from "node:fs";
 import { join } from "node:path";

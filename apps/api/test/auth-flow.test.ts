@@ -86,7 +86,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
       address: renter.address,
       registered: true,
       isAdmin: false,
-      user: { id: expect.any(String), ...SIGNUP },
+      user: SIGNUP,
     });
     expect(signedUp.setCookies.erbdi_refresh).toMatch(
       /; Max-Age=604800; Path=\/api\/auth; Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$/,

@@ -1,6 +1,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
+import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
 import { useMe } from "../features/auth/me.ts";
 import { signInResultMessage } from "../features/auth/messages.ts";
 import { setSessionNotice, signInSession } from "../features/auth/session.ts";
@@ -120,18 +121,14 @@ export function LoginPage() {
             고치세요.
           </p>
         ) : (
-          connectors.map((connector) => (
-            <button
-              key={connector.uid}
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                void handleConnect(connector);
-              }}
-            >
-              {connector.id === "injected" ? "지갑 연결" : `${connector.name} 연결`}
-            </button>
-          ))
+          <WalletConnectButtons
+            connectors={connectors}
+            action="연결"
+            busy={busy}
+            onConnect={(connector) => {
+              void handleConnect(connector);
+            }}
+          />
         ))}
       {step === 2 && (
         <>

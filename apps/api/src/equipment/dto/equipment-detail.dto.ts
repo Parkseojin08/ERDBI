@@ -150,7 +150,7 @@ export class StatisticsResponse {
 
   @ApiProperty({
     description:
-      "이 응답 전체가 아직 반영 전일 수 있으면 true(초기화 미반영). 값은 DB 사본 그대로 보인다. 목록의 syncPending과 같은 뜻이다.",
+      "이 응답의 값이 아직 반영 전일 수 있으면 true(초기화 미반영 또는 반영 대기 이벤트 있음). 값은 DB 사본 그대로 보인다. 행 단위 처리 중 표시가 없으므로 목록의 syncPending(초기화 미반영만)과 달리 반영 대기 이벤트도 포함한다.",
   })
   syncPending!: boolean;
 }

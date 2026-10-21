@@ -1,11 +1,16 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { useConfig, useConnection, useConnectors } from "wagmi";
+import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
+import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
 import { submitRequest } from "../features/requests/request-form.ts";
-import { NO_WALLET_NOTICE, requireWalletForRequest } from "../features/requests/wallet-gate.ts";
+import {
+  CHOOSE_WALLET_NOTICE,
+  NO_WALLET_NOTICE,
+  requireWalletForRequest,
+} from "../features/requests/wallet-gate.ts";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
@@ -38,6 +43,8 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
   const [message, setMessage] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  // 지갑이 여러 개일 때 사용자가 고를 수 있게 연결 버튼을 보이는지(지갑 설계 4절).
+  const [choosingWallet, setChoosingWallet] = useState(false);
 
   async function submit() {
     setBusy(true);
@@ -51,9 +58,14 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
           window.alert(text);
         },
         connect: async () => {
-          const connector = connectors[0];
-          if (!connector) return NO_WALLET_NOTICE;
-          return walletResultMessage(await connectWallet(config, connector), "지갑 연결");
+          const [only, ...rest] = connectors;
+          if (!only) return NO_WALLET_NOTICE;
+          if (rest.length > 0) {
+            // 여러 개면 자동으로 고르지 않고 지갑 이름이 붙은 버튼을 보인다.
+            setChoosingWallet(true);
+            return CHOOSE_WALLET_NOTICE;
+          }
+          return walletResultMessage(await connectWallet(config, only), "지갑 연결");
         },
       });
       if (!gate.proceed) {
@@ -74,6 +86,18 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
       } else {
         setMessage(result.message);
       }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chooseWallet(connector: Connector) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const notice = walletResultMessage(await connectWallet(config, connector), "지갑 연결");
+      setMessage(notice);
+      if (notice === null) setChoosingWallet(false);
     } finally {
       setBusy(false);
     }
@@ -139,6 +163,18 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
           <p className="error" role="alert">
             {message}
           </p>
+        )}
+        {choosingWallet && connection.status !== "connected" && connectors.length > 0 && (
+          <div className="actions">
+            <WalletConnectButtons
+              connectors={connectors}
+              action="연결"
+              busy={busy}
+              onConnect={(connector) => {
+                void chooseWallet(connector);
+              }}
+            />
+          </div>
         )}
         {done && (
           <p className="notice" role="status">

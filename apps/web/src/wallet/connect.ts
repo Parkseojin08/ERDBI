@@ -31,3 +31,17 @@ export function hasWindowEthereum(): boolean {
 export function connectWallet(config: Config, connector: Connector): Promise<WalletResult> {
   return runWalletRequest(() => connect(config, { connector }));
 }
+
+/**
+ * 지갑 연결 버튼 문구. 지갑이 여러 개면 사용자가 고를 수 있게 지갑 이름을 붙인다(지갑 설계 4절).
+ * 기본 injected 커넥터는 이름이 지갑을 가리키지 않으므로 "지갑"으로 둔다.
+ * showName을 넘기지 않으면 로그인 화면처럼 EIP-6963으로 찾은 지갑에 이름을 붙인다.
+ */
+export function connectButtonLabel(
+  connector: Pick<Connector, "id" | "name">,
+  action: string,
+  showName = true,
+): string {
+  if (!showName || connector.id === GENERIC_INJECTED_ID) return `지갑 ${action}`;
+  return `${connector.name} ${action}`;
+}

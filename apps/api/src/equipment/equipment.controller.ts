@@ -103,7 +103,7 @@ export class EquipmentController {
       "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게도 가능·불가만 보인다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
   })
   @ApiOkResponse({ type: EquipmentPageResponse })
-  @ApiProblems("validation-failed")
+  @ApiProblems("validation-failed", "chain-unavailable")
   async list(@Query() query: EquipmentListQuery): Promise<EquipmentPageResponse> {
     const page = await this.equipment.search(query.q, { page: query.page, size: query.size });
     return {
@@ -174,7 +174,7 @@ export class EquipmentController {
       },
     },
   })
-  @ApiProblems("not-found")
+  @ApiProblems("not-found", "chain-unavailable")
   async get(
     @CurrentUser() user: User,
     @Param("id") id: string,
@@ -196,7 +196,7 @@ export class EquipmentController {
   })
   @ApiParam(ID_PARAM)
   @ApiOkResponse({ type: BadgeHistoryPageResponse })
-  @ApiProblems("validation-failed", "not-found")
+  @ApiProblems("validation-failed", "not-found", "chain-unavailable")
   async badges(
     @CurrentUser() user: User,
     @Param("id") id: string,

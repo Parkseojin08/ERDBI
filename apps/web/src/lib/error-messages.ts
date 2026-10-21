@@ -34,6 +34,17 @@ export const apiErrorMessages: Record<ErrorCode, string> = {
     "노드 또는 컨트랙트를 읽을 수 없습니다. 로컬 노드가 켜져 있고 컨트랙트가 배포됐는지 확인하세요.",
 };
 
+/** 신청 상세에서 API가 not-found일 때의 확정 문구(개발 6단계 2.4). */
+export const requestNotFoundMessage = "신청을 찾을 수 없습니다.";
+
+/** 신청 상세의 오류 문구. not-found만 확정 문구를 그대로 쓰고 나머지는 기존 문구를 붙인다. */
+export function describeRequestDetailError(error: unknown): string {
+  if (error instanceof ApiError && error.code === "not-found") {
+    return requestNotFoundMessage;
+  }
+  return `신청을 불러오지 못했습니다. ${describeError(error)}`;
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) return apiErrorMessages[error.code];
   if (error instanceof ApiUnreachableError) {

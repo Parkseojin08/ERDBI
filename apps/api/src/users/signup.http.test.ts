@@ -42,7 +42,7 @@ describe("POST /api/me (가입)", () => {
       address: wallet.address,
       registered: true,
       isAdmin: false,
-      user: { id: expect.any(String), ...VALID },
+      user: { ...VALID },
     });
 
     const cookies = parseSetCookies(response);

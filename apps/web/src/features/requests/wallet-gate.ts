@@ -6,6 +6,9 @@ export const WALLET_REQUIRED_ALERT = "지갑을 연결해 주세요.";
 export const NO_WALLET_NOTICE =
   "브라우저에서 지갑을 찾지 못했습니다. MetaMask 확장을 설치하고 켠 뒤 다시 신청하세요.";
 
+/** 지갑이 여러 개일 때 연결 창 대신 보이는 안내. 사용자가 지갑을 고른 뒤 다시 신청한다. */
+export const CHOOSE_WALLET_NOTICE = "연결할 지갑을 고른 뒤 다시 신청하세요.";
+
 export type WalletGateDeps = {
   /** 지갑 상태가 connected인지. */
   connected: boolean;

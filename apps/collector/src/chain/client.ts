@@ -46,6 +46,34 @@ export function confirmedBlockNumber(latest: number, confirmations: number): num
   return Math.max(0, latest - confirmations);
 }
 
+/** 지정 번호 블록의 번호·해시. */
+async function readBlockPointer(
+  client: PublicClient,
+  blockNumber: number,
+): Promise<ChainBlockPointer> {
+  const block = await client.getBlock({ blockNumber: BigInt(blockNumber) });
+  return {
+    number: Number(block.number),
+    hash: normalizeHash(block.hash),
+  };
+}
+
+/**
+ * 읽기 전에 블록 조회로 정하는 확정 끝 블록의 번호·해시(6.1의 4, 6.2의 2).
+ * 그 응답의 번호·해시를 그대로 쓴다(반영 뒤 다시 조회하지 않는다).
+ */
+export async function getConfirmedBlock(
+  client: PublicClient,
+  confirmations: number,
+): Promise<ChainBlockPointer> {
+  const latest = await getLatestBlock(client);
+  const blockNumber = confirmedBlockNumber(latest.number, confirmations);
+  if (blockNumber === latest.number) {
+    return latest;
+  }
+  return readBlockPointer(client, blockNumber);
+}
+
 /** 같은 번호 블록의 해시(소문자). 블록이 없으면 null이다(초기화 감지용). */
 export async function getBlockHash(
   client: PublicClient,

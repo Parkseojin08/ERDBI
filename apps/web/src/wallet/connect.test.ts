@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { getConnection, getConnectors } from "wagmi/actions";
 import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "../test/fake-wallet.ts";
 import { walletConfig } from "./config.ts";
-import { connectWallet, selectableConnectors } from "./connect.ts";
+import { connectButtonLabel, connectWallet, selectableConnectors } from "./connect.ts";
 import { isUserRejection } from "./errors.ts";
 
 afterEach(() => {
@@ -113,5 +113,24 @@ describe("사용자 거부 판별", () => {
     expect(isUserRejection(new Error("x"))).toBe(false);
     expect(isUserRejection(undefined)).toBe(false);
     expect(isUserRejection("4001")).toBe(false);
+  });
+});
+
+describe("지갑 연결 버튼 문구", () => {
+  const metaMask = { id: "io.metamask", name: "MetaMask" };
+  const generic = { id: "injected", name: "Injected" };
+
+  test("EIP-6963으로 찾은 지갑에는 이름을 붙인다", () => {
+    expect(connectButtonLabel(metaMask, "연결")).toBe("MetaMask 연결");
+    expect(connectButtonLabel(metaMask, "다시 연결", true)).toBe("MetaMask 다시 연결");
+  });
+
+  test("이름을 붙이지 않으면 '지갑'으로 둔다", () => {
+    expect(connectButtonLabel(metaMask, "다시 연결", false)).toBe("지갑 다시 연결");
+  });
+
+  test("기본 injected 커넥터는 항상 '지갑'으로 둔다", () => {
+    expect(connectButtonLabel(generic, "연결")).toBe("지갑 연결");
+    expect(connectButtonLabel(generic, "다시 연결", true)).toBe("지갑 다시 연결");
   });
 });

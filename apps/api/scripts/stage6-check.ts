@@ -2,6 +2,8 @@
 // 완료 조건 1~9번의 API 쪽을 확인한다. 10·11·13번은 수집기를 멈춰야 해서 제외한다.
 // 전제: npm run db:migrate, npm run node, npm run contract:deploy, npm run collector, npm run api
 // (배지 사본은 실제 수집기가 채우게 한다. 수집기가 떠 있어야 처리 중 → 반영됨이 된다).
+// 발급·수령·반납은 evm_setAutomine false로 자동 채굴을 끄고 보낸 뒤 evm_mine으로 채굴한다.
+// 끝나면(실패 포함) 자동 채굴을 다시 켠다.
 // users에 Hardhat 1·3·4번 계정 행이 있으면 멈춘다. 만든 사용자·장비·신청은 끝에 지운다.
 // badge·badge_event·sync_state에는 직접 쓰지 않는다(읽기와 대조만 한다).
 // 실행 뒤 badge·badge_event에는 이 스크립트의 배지 행이 남는다. 통합 테스트의 가드(세 테이블 빈 것)와
@@ -149,6 +151,45 @@ async function waitResult(client: ApiClient, hash: string, result: string): Prom
   }
 }
 
+/** 노드 JSON-RPC를 직접 부른다(자동 채굴 끄기·켜기, 수동 채굴). 개발자 실행 예외다. */
+async function nodeRpc(method: string, params: unknown[] = []): Promise<void> {
+  const response = await fetch(config.rpcHttpUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const reply: unknown = await response.json();
+  if (prop(reply, "error") !== undefined) {
+    throw new Error(`${method} 실패: ${JSON.stringify(prop(reply, "error"))}`);
+  }
+}
+
+/**
+ * 자동 채굴을 끈 채 트랜잭션을 보내 채굴 전 판정(처리 중)을 읽고, 1블록 채굴한 뒤
+ * 반영됨까지 기다린다. 채굴 직후 신청 상세가 처리 중인지는 수집기 속도에 따라 못 볼 수
+ * 있어 단정하지 않고 INFO로만 남긴다. 자동 채굴은 성공·실패와 관계없이 다시 켠다.
+ */
+async function sendThenMine(
+  viewer: ApiClient,
+  requestId: string,
+  write: () => Promise<`0x${string}`>,
+): Promise<{ hash: string; beforeMine: Reply; afterMine: Reply; confirmed: Reply }> {
+  await nodeRpc("evm_setAutomine", [false]);
+  try {
+    const hash = (await write()).toLowerCase();
+    const beforeMine = await send(viewer, "GET", `/api/transactions/${hash}`);
+    await nodeRpc("evm_mine");
+    const afterMine = await send(viewer, "GET", `/api/requests/${requestId}`);
+    console.log(
+      `INFO  채굴 직후 신청 상세 pending=${String(prop(afterMine.body, "pending"))} status=${String(prop(afterMine.body, "status"))}`,
+    );
+    const confirmed = await waitResult(viewer, hash, "confirmed");
+    return { hash, beforeMine, afterMine, confirmed };
+  } finally {
+    await nodeRpc("evm_setAutomine", [true]);
+  }
+}
+
 /**
  * 실패 트랜잭션을 노드의 잠금 해제 계정으로 직접 보낸다(contract:send-tx와 같은 경로).
  * 가스를 지정하면 추정 단계를 건너뛰고 채굴된 뒤 revert한다. 채굴이 비동기일 수 있어
@@ -271,13 +312,15 @@ try {
   );
 
   // 조건 1: 발급(관리자) → 수령(대여자) → 반납(관리자), 단계마다 처리 중 → 반영됨.
-  const issueHash = await adminClient.writeContract({
-    address: config.contractAddress,
-    abi: erbdiBadgeAbi,
-    functionName: "issueBadge",
-    args: [BigInt(requestId), BigInt(equipmentId), renter.address],
-  });
-  const issuing = await send(renterApi, "GET", `/api/transactions/${issueHash.toLowerCase()}`);
+  // 자동 채굴을 끄고 보낸 뒤 채굴 전 판정이 pending인지 보고, 채굴 뒤 confirmed를 기다린다.
+  const issue = await sendThenMine(renterApi, requestId, () =>
+    adminClient.writeContract({
+      address: config.contractAddress,
+      abi: erbdiBadgeAbi,
+      functionName: "issueBadge",
+      args: [BigInt(requestId), BigInt(equipmentId), renter.address],
+    }),
+  );
   const badgeId = String(
     await publicClient.readContract({
       address: config.contractAddress,
@@ -286,11 +329,11 @@ try {
       args: [BigInt(requestId)],
     }),
   );
-  const issued = await waitResult(renterApi, issueHash.toLowerCase(), "confirmed");
   check(
-    "발급 처리 중 → 반영됨",
-    prop(issuing.body, "result") === "pending" && prop(issued.body, "result") === "confirmed",
-    `발급 ${issueHash.toLowerCase()} 배지 ${badgeId}`,
+    "발급 처리 중(채굴 전) → 반영됨",
+    prop(issue.beforeMine.body, "result") === "pending" &&
+      prop(issue.confirmed.body, "result") === "confirmed",
+    `발급 ${issue.hash} 배지 ${badgeId} 채굴 전 ${summary(issue.beforeMine)}`,
   );
   const issuedDetail = await send(renterApi, "GET", `/api/requests/${requestId}`);
   check(
@@ -321,36 +364,70 @@ try {
     summary(active),
   );
 
-  const receiveHash = await renterClient.writeContract({
-    address: config.contractAddress,
-    abi: erbdiBadgeAbi,
-    functionName: "receiveBadge",
-    args: [BigInt(badgeId)],
-  });
-  const received = await waitResult(renterApi, receiveHash.toLowerCase(), "confirmed");
+  const receive = await sendThenMine(renterApi, requestId, () =>
+    renterClient.writeContract({
+      address: config.contractAddress,
+      abi: erbdiBadgeAbi,
+      functionName: "receiveBadge",
+      args: [BigInt(badgeId)],
+    }),
+  );
   check(
-    "수령 처리 중 → 반영됨",
-    prop(received.body, "result") === "confirmed",
-    `수령 ${receiveHash.toLowerCase()}`,
+    "수령 처리 중(채굴 전) → 반영됨",
+    prop(receive.beforeMine.body, "result") === "pending" &&
+      prop(receive.confirmed.body, "result") === "confirmed",
+    `수령 ${receive.hash} 채굴 전 ${summary(receive.beforeMine)}`,
   );
 
-  const returnHash = await adminClient.writeContract({
-    address: config.contractAddress,
-    abi: erbdiBadgeAbi,
-    functionName: "returnBadge",
-    args: [BigInt(badgeId)],
-  });
-  const returned = await waitResult(adminApi, returnHash.toLowerCase(), "confirmed");
+  // 조건 5: 장비 상세 역할별 노출(수령 반영 뒤, 유효 대여권이 있는 동안).
+  const renterDetail = await send(renterApi, "GET", `/api/equipment/${equipmentId}`);
   check(
-    "반납 처리 중 → 반영됨",
-    prop(returned.body, "result") === "confirmed",
-    `반납 ${returnHash.toLowerCase()}`,
+    "대여자는 대여 가능·불가만(holder 필드 없음)",
+    renterDetail.status === 200 &&
+      typeof prop(renterDetail.body, "available") === "boolean" &&
+      !hasKey(renterDetail.body, "holder"),
+    summary(renterDetail),
+  );
+  const adminDetail = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
+  const holder = prop(adminDetail.body, "holder");
+  check(
+    "관리자는 권한자 정보(배지 식별자·대여자·배지 상태)",
+    adminDetail.status === 200 &&
+      typeof holder === "object" &&
+      holder !== null &&
+      prop(holder, "badgeId") === badgeId &&
+      prop(prop(holder, "borrower"), "address") === renter.address &&
+      prop(holder, "badgeStatus") === "RENTED",
+    summary(adminDetail),
+  );
+
+  const giveBack = await sendThenMine(renterApi, requestId, () =>
+    adminClient.writeContract({
+      address: config.contractAddress,
+      abi: erbdiBadgeAbi,
+      functionName: "returnBadge",
+      args: [BigInt(badgeId)],
+    }),
+  );
+  check(
+    "반납 처리 중(채굴 전) → 반영됨",
+    prop(giveBack.beforeMine.body, "result") === "pending" &&
+      prop(giveBack.confirmed.body, "result") === "confirmed",
+    `반납 ${giveBack.hash} 채굴 전 ${summary(giveBack.beforeMine)}`,
   );
   const returnedDetail = await send(renterApi, "GET", `/api/requests/${requestId}`);
   check(
     "반납 반영 뒤 신청 상세 RETURNED",
     prop(returnedDetail.body, "status") === "RETURNED",
     summary(returnedDetail),
+  );
+  const returnedEquipment = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
+  check(
+    "반납 반영 뒤 관리자 장비 상세의 holder는 null",
+    returnedEquipment.status === 200 &&
+      hasKey(returnedEquipment.body, "holder") &&
+      prop(returnedEquipment.body, "holder") === null,
+    summary(returnedEquipment),
   );
 
   // 조건 3: 가스를 지정해 보낸 실패 트랜잭션 → 실패.
@@ -389,28 +466,6 @@ try {
     args: [ninth.account.address],
   });
   await publicClient.waitForTransactionReceipt({ hash: revokeHash });
-
-  // 조건 5: 장비 상세 역할별 노출.
-  const renterDetail = await send(renterApi, "GET", `/api/equipment/${equipmentId}`);
-  check(
-    "대여자는 대여 가능·불가만(holder 필드 없음)",
-    renterDetail.status === 200 &&
-      typeof prop(renterDetail.body, "available") === "boolean" &&
-      !hasKey(renterDetail.body, "holder"),
-    summary(renterDetail),
-  );
-  const adminDetail = await send(adminApi, "GET", `/api/equipment/${equipmentId}`);
-  const holder = prop(adminDetail.body, "holder");
-  check(
-    "관리자는 권한자 정보(배지 식별자·대여자·배지 상태)",
-    adminDetail.status === 200 &&
-      typeof holder === "object" &&
-      holder !== null &&
-      "badgeId" in holder &&
-      "borrower" in holder &&
-      "badgeStatus" in holder,
-    summary(adminDetail),
-  );
 
   // 조건 6·7: 본인 배지 이력만, 이력 항목.
   const othersBadges = await send(otherApi, "GET", `/api/equipment/${equipmentId}/badges?size=100`);
@@ -469,6 +524,13 @@ try {
   failures += 1;
   console.error(`FAIL  중단: ${error instanceof Error ? error.message : String(error)}`);
 } finally {
+  // 중간에 실패해도 자동 채굴은 켜 둔다(노드 기본값으로 되돌림).
+  await nodeRpc("evm_setAutomine", [true]).catch((error: unknown) => {
+    failures += 1;
+    console.error(
+      `FAIL  자동 채굴 다시 켜기: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
   await pool.query("DELETE FROM request WHERE id = ANY($1::bigint[])", [createdRequests]);
   await pool.query("DELETE FROM equipment WHERE id = ANY($1::bigint[])", [createdEquipment]);
   await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [

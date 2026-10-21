@@ -165,7 +165,7 @@ export class RequestsController {
     schema: { type: "string", pattern: ROW_ID_PATTERN },
   })
   @ApiOkResponse({ type: RentalRequestDetailResponse })
-  @ApiProblems("not-found")
+  @ApiProblems("not-found", "chain-unavailable")
   async get(
     @CurrentUser() user: User,
     @Param("id") id: string,

@@ -5,7 +5,8 @@ import { type Abi, encodeErrorResult, type Hex } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { connect } from "wagmi/actions";
 import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "../test/fake-wallet.ts";
-import { requestIssue, requestReceive } from "./actions.ts";
+import { signBlockMessages } from "../wallet/sign-guard.ts";
+import { requestIssue, requestReceive, requestReturn } from "./actions.ts";
 import { revertUnitMessages, SIGN_REJECTED_MESSAGE, TX_FAILED_MESSAGE } from "./revert.ts";
 import { loadTxHashes } from "./storage.ts";
 
@@ -146,5 +147,33 @@ describe("전환 요청", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+  test("지갑이 끊겼으면 서명을 요청하지 않고 안내한다", async () => {
+    const wallet = createFakeWallet({ accounts: [hardhatAccount(1)], chainId: 31337 });
+    const config = createFakeWalletConfig(wallet);
+
+    const result = await requestReturn(config, "5");
+
+    expect(result).toEqual({ kind: "blocked", message: signBlockMessages.disconnected });
+    expect(wallet.callsOf("eth_sendTransaction")).toHaveLength(0);
+    expect(loadTxHashes()).toEqual([]);
+  });
+
+  test("체인이 다르면 서명을 요청하지 않고 안내한다", async () => {
+    const wallet = createFakeWallet({
+      accounts: [hardhatAccount(3)],
+      chainId: 1,
+      knownChainIds: [1, 31337],
+    });
+    const config = createFakeWalletConfig(wallet);
+    const connector = config.connectors[0];
+    if (!connector) throw new Error("커넥터가 없다");
+    await connect(config, { connector });
+
+    const result = await requestReceive(config, "5");
+
+    expect(result).toEqual({ kind: "blocked", message: signBlockMessages["wrong-chain"] });
+    expect(wallet.callsOf("eth_sendTransaction")).toHaveLength(0);
+    expect(loadTxHashes()).toEqual([]);
   });
 });

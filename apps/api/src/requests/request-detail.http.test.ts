@@ -243,6 +243,35 @@ describe("신청 상세·발급 입력 경로", () => {
       expect(stale.body).toMatchObject({ status: "REQUESTED", pending: true, badge: null });
     });
 
+    test("같은 배지·같은 상태라도 사본의 신청·장비·대여자가 다르면 처리 중이다", async () => {
+      issueBadge(ctx, requestId, owner.wallet.address);
+      const matching = {
+        id: "21",
+        requestId,
+        equipmentId: "1",
+        borrowerAddress: owner.wallet.address,
+        status: "ISSUED" as const,
+        issuedAt: null,
+        receivedAt: null,
+        returnedAt: null,
+        issuerAddress: null,
+      };
+      ctx.badges.badges.set("21", matching);
+      expect(
+        (await get(`/api/requests/${requestId}`, owner.access).expect(200)).body,
+      ).toMatchObject({ status: "ISSUED", pending: false });
+
+      for (const diff of [
+        { requestId: "999" },
+        { equipmentId: "2" },
+        { borrowerAddress: other.wallet.address },
+      ]) {
+        ctx.badges.badges.set("21", { ...matching, ...diff });
+        const response = await get(`/api/requests/${requestId}`, owner.access).expect(200);
+        expect(response.body).toMatchObject({ status: "ISSUED", pending: true });
+      }
+    });
+
     test("배지 값이 신청과 다르면 불일치 사유 배열로 보인다", async () => {
       ctx.chain.badges.set("23", {
         requestId,

@@ -47,7 +47,9 @@ export function RootLayout() {
   return (
     <div className="app">
       <header className="app-header">
-        <span className="app-title">ERBDI 장비 대여권</span>
+        <span className="app-title">
+          <Link to="/">ERBDI 장비 대여권</Link>
+        </span>
         <nav className="app-nav" aria-label="메뉴">
           {menu.common.map((item) => (
             <MenuEntry key={item.label} item={item} />

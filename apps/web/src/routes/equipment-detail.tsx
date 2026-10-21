@@ -7,7 +7,7 @@ import { useConfig } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
-import { SignGuardNotice } from "../components/sign-guard-notice.tsx";
+import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import { historyTypeLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
@@ -35,6 +35,7 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
+  const signState = useSignButtonState();
 
   const detail = useQuery({
     queryKey: ["equipment", "detail", id],
@@ -126,12 +127,13 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
           {message}
         </p>
       )}
-      <SignGuardNotice />
+      {/* 끊김·체인 다름이면 반납 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
+      {canReturn && signState === "blocked" && <SignGuardNotice />}
       <div className="actions">
         <Link to="/equipment/$id/request" params={{ id: equipment.id }} className="button-link">
           신청
         </Link>
-        {canReturn && holder && (
+        {signState === "ready" && canReturn && holder && (
           <button type="button" disabled={busy} onClick={() => handleReturn(holder.badgeId)}>
             반납 확인
           </button>

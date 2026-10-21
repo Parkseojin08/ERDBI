@@ -1,5 +1,6 @@
 // 이벤트 1개 = DB 트랜잭션 1개(이벤트 저장, badge 갱신, 마지막 반영 블록 갱신).
 // 트랜잭션의 첫 문장은 실행 토큰 확인이다. 0행이면 취소하고 처리를 멈춘다.
+// 3개 이벤트가 아닌 로그는 반영할 것이 없으므로 DB를 쓰지 않는다(마지막 반영 블록도 그대로).
 import {
   badgeEventTypeOf,
   type DecodedBadgeEvent,
@@ -45,7 +46,8 @@ export async function applyChainLog(
   }
   const decoded = decodeBadgeLog({ topics: log.topics, data: log.data });
   if (decoded.kind === "ignored") {
-    await advanceLastAppliedOnly(pool, runToken, log);
+    // 배지 3개 이벤트가 아닌 로그(관리자 등록·해제 등)는 반영하지 않으므로
+    // 마지막 반영 블록(반영한 이벤트 중 가장 뒤 블록, 4.1)도 옮기지 않는다.
     return { result: "ignored" };
   }
   const client = await pool.connect();
@@ -207,30 +209,6 @@ async function applyValidTransition(
       break;
     case "ignored":
       throw new Error("무시한 로그는 반영하지 않는다");
-  }
-}
-
-/**
- * 3개 외 로그는 반영할 것이 없지만 마지막 반영 블록만 앞으로 옮긴다.
- * 되돌린 범위를 다시 읽을 때 뒤로 가지 않게 단조 증가만 한다.
- */
-async function advanceLastAppliedOnly(pool: Pool, runToken: string, log: ChainLog): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await assertRunToken(client, runToken);
-    const state = await getSyncState(client);
-    if (state?.lastAppliedBlockNumber === null || state?.lastAppliedBlockNumber === undefined) {
-      await updateLastAppliedBlock(client, log.blockNumber, log.blockHash);
-    } else if (log.blockNumber > state.lastAppliedBlockNumber) {
-      await updateLastAppliedBlock(client, log.blockNumber, log.blockHash);
-    }
-    await client.query("COMMIT");
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
   }
 }
 

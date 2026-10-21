@@ -1,9 +1,6 @@
 import { ApiProperty } from "@nestjs/swagger";
 
 export class UserProfile {
-  @ApiProperty({ description: "사용자 식별자(UUID v7)", format: "uuid" })
-  id!: string;
-
   @ApiProperty({ description: "이름", maxLength: 50 })
   name!: string;
 
