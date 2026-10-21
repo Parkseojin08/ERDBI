@@ -54,7 +54,7 @@ export const schemas = {
     optional: { detail: "string", errors: "array:ProblemFieldErrorResponse" },
   },
   UserProfile: {
-    required: { id: "string", name: "string", department: "string", contact: "string" },
+    required: { name: "string", department: "string", contact: "string" },
     optional: {},
   },
   MeResponse: {
