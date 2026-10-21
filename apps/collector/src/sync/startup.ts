@@ -2,7 +2,7 @@
 // 구독 시작·대기 큐 처리는 main.ts가 맡는다(3을 4보다 먼저 해야 빠짐이 없다).
 import { detectChainReset } from "@erbdi/shared";
 import type { Client } from "pg";
-import { getBlockHash } from "../chain/client.ts";
+import { type ChainBlockPointer, getBlockHash } from "../chain/client.ts";
 import type { CollectorConfig } from "../config.ts";
 import {
   assertRunToken,
@@ -75,16 +75,15 @@ export async function checkAndResetIfNeeded(
 }
 
 /** 확인 완료 블록을 끝 블록의 번호·해시로 옮긴다(이벤트가 없는 블록도 해시가 있다). */
-export async function advanceCheckedTo(ctx: CollectorContext, blockNumber: number): Promise<void> {
-  const hash = await getBlockHash(ctx.http, blockNumber);
-  if (hash === null) {
-    throw new Error(`확인 완료 블록으로 옮길 블록이 없다: ${blockNumber}`);
-  }
+export async function advanceCheckedTo(
+  ctx: CollectorContext,
+  endBlock: ChainBlockPointer,
+): Promise<void> {
   const client = await ctx.pool.connect();
   try {
     await client.query("BEGIN");
     await assertRunToken(client, ctx.getRunToken());
-    await updateCheckedBlock(client, blockNumber, hash);
+    await updateCheckedBlock(client, endBlock.number, endBlock.hash);
     await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

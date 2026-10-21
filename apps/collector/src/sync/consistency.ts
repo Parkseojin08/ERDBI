@@ -8,13 +8,7 @@ import { badgeStatusCodeFromContract, decodeBadgeLog } from "@erbdi/shared";
 import { storeFoundEvent } from "../apply/apply-event.ts";
 import { restoreBadgeFromChain } from "../apply/restore-state.ts";
 import type { ChainLog } from "../chain/client.ts";
-import {
-  confirmedBlockNumber,
-  fetchLogs,
-  getLatestBlock,
-  readBadgeView,
-  resolveBlockTimes,
-} from "../chain/client.ts";
+import { fetchLogs, getConfirmedBlock, readBadgeView, resolveBlockTimes } from "../chain/client.ts";
 import { listActiveBadges } from "../db/badge.ts";
 import { hasBadgeEvent } from "../db/badge-event.ts";
 import { getSyncState } from "../db/sync-state.ts";
@@ -60,13 +54,12 @@ export async function runConsistencyCheck(
   } finally {
     client.release();
   }
-  const latest = await getLatestBlock(ctx.http);
-  const endBlock = confirmedBlockNumber(latest.number, ctx.config.confirmations);
+  const endBlock = await getConfirmedBlock(ctx.http, ctx.config.confirmations);
 
   let foundEvents = 0;
   const restoredBadges: bigint[] = [];
-  if (endBlock >= fromBlock) {
-    const logs = await fetchLogs(ctx.http, ctx.config.contractAddress, fromBlock, endBlock);
+  if (endBlock.number >= fromBlock) {
+    const logs = await fetchLogs(ctx.http, ctx.config.contractAddress, fromBlock, endBlock.number);
     const times = await resolveBlockTimes(ctx.http, sortChainLogs(logs));
     const pendingKeys = pendingKeysOf(pending);
     const checkClient = await ctx.pool.connect();
@@ -96,7 +89,7 @@ export async function runConsistencyCheck(
             ctx.pool,
             {
               readBadge: (badgeId) =>
-                readBadgeView(ctx.http, ctx.config.contractAddress, badgeId, endBlock),
+                readBadgeView(ctx.http, ctx.config.contractAddress, badgeId, endBlock.number),
             },
             stored.badgeId,
             ctx.getRunToken(),
@@ -124,7 +117,7 @@ export async function runConsistencyCheck(
         ctx.http,
         ctx.config.contractAddress,
         BigInt(badge.id),
-        endBlock,
+        endBlock.number,
       );
       const chainCode = view === null ? null : badgeStatusCodeFromContract(view.status);
       if (chainCode === badge.status) {
@@ -134,7 +127,7 @@ export async function runConsistencyCheck(
         ctx.pool,
         {
           readBadge: (badgeId) =>
-            readBadgeView(ctx.http, ctx.config.contractAddress, badgeId, endBlock),
+            readBadgeView(ctx.http, ctx.config.contractAddress, badgeId, endBlock.number),
         },
         BigInt(badge.id),
         ctx.getRunToken(),

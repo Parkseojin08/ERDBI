@@ -7,10 +7,9 @@ import { applyChainLog } from "../apply/apply-event.ts";
 import { restoreBadgeFromChain } from "../apply/restore-state.ts";
 import type { ChainLog } from "../chain/client.ts";
 import {
-  confirmedBlockNumber,
   fetchLogs,
   getBlockTime,
-  getLatestBlock,
+  getConfirmedBlock,
   readBadgeView,
   resolveBlockTimes,
 } from "../chain/client.ts";
@@ -55,13 +54,12 @@ export async function recoverToConfirmed(ctx: CollectorContext): Promise<Recover
   } finally {
     client.release();
   }
-  const latest = await getLatestBlock(ctx.http);
-  const toBlock = confirmedBlockNumber(latest.number, ctx.config.confirmations);
-  if (toBlock < fromBlock) {
-    return { fromBlock, toBlock, applied: 0, skipped: 0, restored: [] };
+  const endBlock = await getConfirmedBlock(ctx.http, ctx.config.confirmations);
+  if (endBlock.number < fromBlock) {
+    return { fromBlock, toBlock: endBlock.number, applied: 0, skipped: 0, restored: [] };
   }
-  const outcome = await recoverRange(ctx, fromBlock, toBlock);
-  await advanceCheckedTo(ctx, toBlock);
+  const outcome = await recoverRange(ctx, fromBlock, endBlock.number);
+  await advanceCheckedTo(ctx, endBlock);
   return outcome;
 }
 
