@@ -6,6 +6,7 @@ import {
   type LowercaseAddress,
 } from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
+import { isBadgeCopyStale } from "../badges/badge-copy.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
@@ -195,7 +196,7 @@ export class RequestsService {
       throw new ProblemException("internal-error");
     }
     const copy = await this.badges.findBadgeById(badgeId.toString());
-    const pending = copy === null || copy.status !== status;
+    const pending = isBadgeCopyStale(copy, view, status);
     const mismatchReasons = mismatchOf(
       view.equipmentId,
       view.renter,
