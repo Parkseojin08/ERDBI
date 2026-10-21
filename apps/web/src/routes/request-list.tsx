@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
-import { isRequestStatus, statusLabels } from "../features/requests/status.ts";
+import { isRequestStatus, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { api } from "../lib/api-client.ts";
 import { requestStatuses } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
@@ -87,6 +87,7 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
                       <span className={`tag tag-${item.status.toLowerCase()}`}>
                         {statusLabels[item.status]}
                       </span>
+                      {item.status === "RETURNED" && <span className="muted">{returnedNote}</span>}
                       {item.pending && <span className="tag">처리 중</span>}
                     </div>
                     <p className="reason">{item.reason}</p>
