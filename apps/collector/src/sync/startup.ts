@@ -12,6 +12,7 @@ import {
   updateRunToken,
 } from "../db/sync-state.ts";
 import { newRunToken, tryAdvisoryLock } from "../lock/lock.ts";
+import { throwIfDiscarded } from "../pipeline/queue.ts";
 import type { CollectorContext } from "./context.ts";
 import { resetCollectorData } from "./reset.ts";
 
@@ -78,11 +79,14 @@ export async function checkAndResetIfNeeded(
 export async function advanceCheckedTo(
   ctx: CollectorContext,
   endBlock: ChainBlockPointer,
+  signal?: AbortSignal,
 ): Promise<void> {
+  throwIfDiscarded(signal);
   const client = await ctx.pool.connect();
   try {
     await client.query("BEGIN");
     await assertRunToken(client, ctx.getRunToken());
+    throwIfDiscarded(signal);
     await updateCheckedBlock(client, endBlock.number, endBlock.hash);
     await client.query("COMMIT");
   } catch (error) {

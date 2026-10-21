@@ -12,7 +12,7 @@ import { fetchLogs, getConfirmedBlock, readBadgeView, resolveBlockTimes } from "
 import { listActiveBadges } from "../db/badge.ts";
 import { hasBadgeEvent } from "../db/badge-event.ts";
 import { getSyncState } from "../db/sync-state.ts";
-import { type PendingQueue, sortChainLogs } from "../pipeline/queue.ts";
+import { type PendingQueue, sortChainLogs, throwIfDiscarded } from "../pipeline/queue.ts";
 import type { CollectorContext } from "./context.ts";
 import { recoverToConfirmed } from "./recovery.ts";
 import { advanceCheckedTo, checkAndResetIfNeeded } from "./startup.ts";
@@ -30,10 +30,12 @@ export interface ConsistencyOutcome {
 export async function runConsistencyCheck(
   ctx: CollectorContext,
   pending: PendingQueue<ChainLog>,
+  signal?: AbortSignal,
 ): Promise<ConsistencyOutcome> {
+  throwIfDiscarded(signal);
   const reset = await checkAndResetIfNeeded(ctx);
   if (reset.reset) {
-    const recovered = await recoverToConfirmed(ctx);
+    const recovered = await recoverToConfirmed(ctx, signal);
     return {
       reset: true,
       resetReason: reset.reason,
@@ -54,7 +56,9 @@ export async function runConsistencyCheck(
   } finally {
     client.release();
   }
+  throwIfDiscarded(signal);
   const endBlock = await getConfirmedBlock(ctx.http, ctx.config.confirmations);
+  throwIfDiscarded(signal);
 
   let foundEvents = 0;
   const restoredBadges: bigint[] = [];
@@ -65,6 +69,7 @@ export async function runConsistencyCheck(
     const checkClient = await ctx.pool.connect();
     try {
       for (const log of sortChainLogs(logs)) {
+        throwIfDiscarded(signal);
         if (
           log.removed ||
           decodeBadgeLog({ topics: log.topics, data: log.data }).kind === "ignored"
@@ -102,7 +107,7 @@ export async function runConsistencyCheck(
     } finally {
       checkClient.release();
     }
-    await advanceCheckedTo(ctx, endBlock);
+    await advanceCheckedTo(ctx, endBlock, signal);
   }
 
   const pendingBadgeIds = pendingBadgeIdsOf(pending);
@@ -110,6 +115,7 @@ export async function runConsistencyCheck(
   try {
     const active = await listActiveBadges(badgeClient);
     for (const badge of active) {
+      throwIfDiscarded(signal);
       if (pendingBadgeIds.has(badge.id)) {
         continue;
       }

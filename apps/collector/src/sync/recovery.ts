@@ -14,7 +14,7 @@ import {
   resolveBlockTimes,
 } from "../chain/client.ts";
 import { getSyncState } from "../db/sync-state.ts";
-import { sortChainLogs } from "../pipeline/queue.ts";
+import { sortChainLogs, throwIfDiscarded } from "../pipeline/queue.ts";
 import type { CollectorContext } from "./context.ts";
 import { advanceCheckedTo } from "./startup.ts";
 
@@ -31,18 +31,23 @@ export async function recoverRange(
   ctx: CollectorContext,
   fromBlock: number,
   toBlock: number,
+  signal?: AbortSignal,
 ): Promise<RecoverOutcome> {
   if (toBlock < fromBlock) {
     return { fromBlock, toBlock, applied: 0, skipped: 0, restored: [] };
   }
+  throwIfDiscarded(signal);
   const logs = await fetchLogs(ctx.http, ctx.config.contractAddress, fromBlock, toBlock);
   const sorted = sortChainLogs(logs);
   const times = await resolveBlockTimes(ctx.http, sorted);
-  return applyLogsInOrder(ctx, sorted, times);
+  return applyLogsInOrder(ctx, sorted, times, signal);
 }
 
 /** 확인 완료 블록 다음부터 확정 블록까지 복구하고 확인 완료 블록을 옮긴다. */
-export async function recoverToConfirmed(ctx: CollectorContext): Promise<RecoverOutcome> {
+export async function recoverToConfirmed(
+  ctx: CollectorContext,
+  signal?: AbortSignal,
+): Promise<RecoverOutcome> {
   const client = await ctx.pool.connect();
   let fromBlock: number;
   try {
@@ -54,12 +59,14 @@ export async function recoverToConfirmed(ctx: CollectorContext): Promise<Recover
   } finally {
     client.release();
   }
+  throwIfDiscarded(signal);
   const endBlock = await getConfirmedBlock(ctx.http, ctx.config.confirmations);
+  throwIfDiscarded(signal);
   if (endBlock.number < fromBlock) {
     return { fromBlock, toBlock: endBlock.number, applied: 0, skipped: 0, restored: [] };
   }
-  const outcome = await recoverRange(ctx, fromBlock, endBlock.number);
-  await advanceCheckedTo(ctx, endBlock);
+  const outcome = await recoverRange(ctx, fromBlock, endBlock.number, signal);
+  await advanceCheckedTo(ctx, endBlock, signal);
   return outcome;
 }
 
@@ -87,6 +94,7 @@ export async function applyLogsInOrder(
   ctx: CollectorContext,
   logs: readonly ChainLog[],
   times: ReadonlyMap<number, Date>,
+  signal?: AbortSignal,
 ): Promise<RecoverOutcome> {
   const fromBlock = logs.length === 0 ? 0 : (logs[0]?.blockNumber ?? 0);
   const toBlock = logs.length === 0 ? 0 : (logs[logs.length - 1]?.blockNumber ?? 0);
@@ -94,6 +102,7 @@ export async function applyLogsInOrder(
   let skipped = 0;
   const restored: bigint[] = [];
   for (const log of logs) {
+    throwIfDiscarded(signal);
     const blockTime = times.get(log.blockNumber);
     if (blockTime === undefined) {
       throw new Error(`블록 시각이 없다: ${log.blockNumber}`);

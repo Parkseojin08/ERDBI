@@ -1,6 +1,6 @@
 // 처리 순서를 확인한다(DB·노드 없이 돈다).
 import { describe, expect, test } from "vitest";
-import { PendingQueue, SerialPipeline, sortChainLogs } from "./queue.ts";
+import { PathDiscardedError, PendingQueue, SerialPipeline, sortChainLogs } from "./queue.ts";
 
 describe("SerialPipeline", () => {
   test("작업을 시작한 순서대로 한 번에 하나씩 실행한다", async () => {
@@ -28,6 +28,35 @@ describe("SerialPipeline", () => {
     });
     await expect(failing).rejects.toThrow("실패");
     await expect(pipeline.run(async () => "다음")).resolves.toBe("다음");
+  });
+
+  test("진행 중 작업과 대기 중 작업을 버리고 다음 작업은 실행한다", async () => {
+    const pipeline = new SerialPipeline();
+    const order: string[] = [];
+    const started = Promise.withResolvers<void>();
+    const running = pipeline.run(
+      (signal) =>
+        new Promise<void>((_resolve, reject) => {
+          order.push("running");
+          started.resolve();
+          signal.addEventListener("abort", () => reject(new PathDiscardedError()));
+        }),
+    );
+    const queued = pipeline.run(async () => {
+      order.push("queued");
+    });
+    const queuedResult = expect(queued).rejects.toBeInstanceOf(PathDiscardedError);
+    await started.promise;
+    pipeline.discard();
+    await expect(running).rejects.toBeInstanceOf(PathDiscardedError);
+    await queuedResult;
+    await expect(
+      pipeline.run(async () => {
+        order.push("next");
+        return "ok";
+      }),
+    ).resolves.toBe("ok");
+    expect(order).toEqual(["running", "next"]);
   });
 });
 
