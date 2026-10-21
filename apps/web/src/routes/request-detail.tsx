@@ -12,7 +12,7 @@ import { requestDetailActions } from "../features/requests/request-detail-action
 import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { RentalRequestDetail } from "../lib/api-schema.ts";
-import { describeError } from "../lib/error-messages.ts";
+import { describeError, describeRequestDetailError } from "../lib/error-messages.ts";
 import { requestIssue, requestReceive, type TxRequestResult } from "../tx/actions.ts";
 import { logTxFailure } from "../tx/diagnostics.ts";
 
@@ -93,7 +93,7 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
     return (
       <section className="card stack">
         <p className="error" role="alert">
-          신청을 불러오지 못했습니다. {describeError(detail.error)}
+          {describeRequestDetailError(detail.error)}
         </p>
         <Link to="/requests">신청 목록으로</Link>
       </section>
