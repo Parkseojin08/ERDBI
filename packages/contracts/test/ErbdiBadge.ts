@@ -736,16 +736,12 @@ describe("ErbdiBadge", async () => {
         { name: "requestId", type: "uint256", indexed: false },
         { name: "equipmentId", type: "uint256", indexed: false },
         { name: "renter", type: "address", indexed: true },
-        { name: "admin", type: "address", indexed: true },
       ],
       BadgeReceived: [
         { name: "badgeId", type: "uint256", indexed: true },
         { name: "renter", type: "address", indexed: true },
       ],
-      BadgeReturned: [
-        { name: "badgeId", type: "uint256", indexed: true },
-        { name: "admin", type: "address", indexed: true },
-      ],
+      BadgeReturned: [{ name: "badgeId", type: "uint256", indexed: true }],
     } as const;
 
     it("ABI의 발급·수령·반납 이벤트 값·타입·indexed 위치가 수집기 문서 3.2와 같다", () => {
@@ -772,7 +768,7 @@ describe("ErbdiBadge", async () => {
       }
     });
 
-    it("발급 로그: topic0 = 서명, topic1 = 배지, topic2 = 대여자, topic3 = 관리자, data = 신청·장비", async () => {
+    it("발급 로그: topic0 = 서명, topic1 = 배지, topic2 = 대여자, data = 신청·장비 (관리자 주소 없음)", async () => {
       const { contract } = await networkHelpers.loadFixture(deployFixture);
       const hash = await contract.write.issueBadge([REQ_1, EQ_1, renterAAddress], {
         account: admin1.account,
@@ -788,15 +784,13 @@ describe("ErbdiBadge", async () => {
 
       const log = receipt.logs.find(
         (item) =>
-          item.topics[0] ===
-          toEventSelector("BadgeIssued(uint256,uint256,uint256,address,address)"),
+          item.topics[0] === toEventSelector("BadgeIssued(uint256,uint256,uint256,address)"),
       );
       assert.ok(log !== undefined, "BadgeIssued 로그가 있다");
       assert.equal(log.address.toLowerCase(), contract.address.toLowerCase());
-      assert.equal(log.topics.length, 4);
+      assert.equal(log.topics.length, 3);
       assert.equal(log.topics[1], pad(toHex(1n)));
       assert.equal(log.topics[2], topicOf(renterAAddress));
-      assert.equal(log.topics[3], topicOf(admin1Address));
       assert.equal(log.data, `0x${pad(toHex(REQ_1)).slice(2)}${pad(toHex(EQ_1)).slice(2)}`);
 
       const [decoded] = parseEventLogs({
@@ -809,7 +803,6 @@ describe("ErbdiBadge", async () => {
         requestId: REQ_1,
         equipmentId: EQ_1,
         renter: renterAAddress,
-        admin: admin1Address,
       });
     });
 
@@ -833,7 +826,7 @@ describe("ErbdiBadge", async () => {
       assert.deepEqual(decoded?.args, { badgeId, renter: renterAAddress });
     });
 
-    it("반납 로그: topic1 = 배지, topic2 = 관리자(서명자), data 없음, 다른 로그 없음", async () => {
+    it("반납 로그: topic0 = 서명, topic1 = 배지만(관리자 주소 없음), data 없음, 다른 로그 없음", async () => {
       const { contract } = await networkHelpers.loadFixture(deployFixture);
       const badgeId = await issue(contract, REQ_1, EQ_1, renterAAddress);
       await receive(contract, badgeId, renterA);
@@ -843,15 +836,14 @@ describe("ErbdiBadge", async () => {
 
       assert.equal(receipt.logs.length, 1);
       const [log] = receipt.logs;
-      assert.equal(log?.topics[0], toEventSelector("BadgeReturned(uint256,address)"));
-      assert.equal(log?.topics.length, 3);
+      assert.equal(log?.topics[0], toEventSelector("BadgeReturned(uint256)"));
+      assert.equal(log?.topics.length, 2);
       assert.equal(log?.topics[1], pad(toHex(badgeId)));
-      assert.equal(log?.topics[2], topicOf(admin2Address));
       assert.equal(log?.data, "0x");
 
       const [decoded] = parseEventLogs({ abi: erbdiBadgeAbi, logs: receipt.logs });
       assert.equal(decoded?.eventName, "BadgeReturned");
-      assert.deepEqual(decoded?.args, { badgeId, admin: admin2Address });
+      assert.deepEqual(decoded?.args, { badgeId });
     });
 
     it("관리자 등록·해제 이벤트는 관리자 주소만 담는다", () => {

@@ -9,7 +9,8 @@ import {IERC5192} from "./IERC5192.sol";
 /// @notice 장비 대여권 디지털 배지. 신청 1건마다 배지 1개를 발급하고, 발급·수령·반납을 역할별 지갑 서명으로 기록한다.
 /// @dev ERC-721 + ERC-5192(양도 불가). 전송·위임은 항상 실패하고, 소각과 tokenURI는 없다.
 ///      규칙(관리자 권한, 장비별 중복 대여, 상태 전환)은 이 컨트랙트가 강제한다.
-///      저장 데이터는 스마트 계약 설계 6절 표의 것만 둔다. 시각과 발급·반납 관리자 주소는 이벤트에만 남긴다.
+///      저장 데이터는 스마트 계약 설계 6절 표의 것만 둔다. 시각과 발급·반납 관리자 주소는 저장하지도 이벤트에 담지도 않는다.
+///      발급·반납 주체는 트랜잭션을 보낸 주소(서명자)로 확인한다(원본 2.1·2.3, 2026-10-21 결정).
 ///
 ///      ERC-721 부분은 OpenZeppelin 5의 IERC721·ERC165를 쓰고 저장·발급만 직접 구현한다.
 ///      OpenZeppelin ERC721 구현을 상속하면 tokenURI·name·symbol(IERC721Metadata)이 함께 따라와
@@ -49,20 +50,19 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
     // 이벤트 (이벤트 수집기와 기록 데이터 3.2). 배지 식별자가 첫 indexed이고 시각 값은 없다.
     // ---------------------------------------------------------------------
 
-    /// @notice 발급(없음 -> 수령 전 승인). indexed: 배지·대여자·관리자.
+    /// @notice 발급(없음 -> 수령 전 승인). indexed: 배지·대여자. 발급 주체(관리자)는 트랜잭션 서명자로 확인하며 이벤트에 담지 않는다.
     event BadgeIssued(
         uint256 indexed badgeId,
         uint256 requestId,
         uint256 equipmentId,
-        address indexed renter,
-        address indexed admin
+        address indexed renter
     );
 
     /// @notice 수령(수령 전 승인 -> 대여 중). indexed: 배지·대여자.
     event BadgeReceived(uint256 indexed badgeId, address indexed renter);
 
-    /// @notice 반납(대여 중 -> 반납). indexed: 배지·관리자.
-    event BadgeReturned(uint256 indexed badgeId, address indexed admin);
+    /// @notice 반납(대여 중 -> 반납). indexed: 배지. 반납 확인 관리자는 트랜잭션 서명자로 확인하며 이벤트에 담지 않는다.
+    event BadgeReturned(uint256 indexed badgeId);
 
     /// @notice 관리자 등록. 담는 값은 관리자 주소뿐이다(스마트 계약 설계 3절). 수집기는 읽지 않는다.
     event AdminRegistered(address indexed admin);
@@ -168,7 +168,7 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
         // 표준 로그(Transfer, Locked)는 수집기가 읽지 않는다(수집기 문서 3.3).
         emit Transfer(address(0), renter, badgeId);
         emit Locked(badgeId);
-        emit BadgeIssued(badgeId, requestId, equipmentId, renter, msg.sender);
+        emit BadgeIssued(badgeId, requestId, equipmentId, renter);
     }
 
     /// @notice 대여자가 배지를 수령한다. 상태가 대여 중으로 바뀐다.
@@ -199,7 +199,7 @@ contract ErbdiBadge is ERC165, IERC721, IERC5192 {
         badge.status = BadgeStatus.Returned;
         delete _activeBadgeByEquipment[badge.equipmentId];
 
-        emit BadgeReturned(badgeId, msg.sender);
+        emit BadgeReturned(badgeId);
     }
 
     /// @notice 관리자 목록에 주소를 추가한다.
