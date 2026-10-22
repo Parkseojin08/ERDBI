@@ -171,27 +171,58 @@ describe("장비 사용 중지·재개 경로", () => {
   });
 
   describe("중지 장비의 조회", () => {
-    test("대여자·관리자 목록에 suspended: true, available: false로 나온다", async () => {
+    test("대여자 목록: 중지 장비가 남고 available: false만 있다(suspended 키 없음)", async () => {
       const id = await register("목록 중지 장비");
       await post(`/${id}/suspend`, admin).expect(200);
 
-      for (const access of [renter, admin]) {
-        const page = await get("?size=100", access).expect(200);
-        const item = page.body.items.find((row: { id: string }) => row.id === id);
-        expect(item).toMatchObject({ id, suspended: true, available: false });
+      const page = await get("?size=100", renter).expect(200);
+      const item = page.body.items.find((row: { id: string }) => row.id === id);
+      expect(item).toMatchObject({ id, available: false });
+      for (const row of page.body.items) {
+        expect(row).not.toHaveProperty("suspended");
       }
     });
 
-    test("대여자 상세: suspended: true, available: false이고 권한자 정보는 없다", async () => {
+    test("관리자 목록: 행마다 suspended가 있고 중지 장비는 true, available: false다", async () => {
+      const id = await register("관리자 목록 중지 장비");
+      const other = await register("관리자 목록 사용 장비");
+      await post(`/${id}/suspend`, admin).expect(200);
+
+      const page = await get("?size=100", admin).expect(200);
+      const find = (target: string) =>
+        page.body.items.find((row: { id: string }) => row.id === target);
+      expect(find(id)).toMatchObject({ suspended: true, available: false });
+      expect(find(other)).toMatchObject({ suspended: false, available: true });
+      for (const row of page.body.items) {
+        expect(typeof row.suspended).toBe("boolean");
+      }
+    });
+
+    test("대여자 상세: available: false만 있고 suspended·holder 키가 없다", async () => {
       const id = await register("상세 중지 장비");
       await post(`/${id}/suspend`, admin).expect(200);
 
       const detail = await get(`/${id}`, renter).expect(200);
-      expect(detail.body).toMatchObject({ id, suspended: true, available: false });
+      expect(detail.body).toMatchObject({ id, available: false });
+      expect(detail.body).not.toHaveProperty("suspended");
       expect(detail.body).not.toHaveProperty("holder");
+    });
+
+    test("관리자 상세: suspended: true, available: false, holder: null이다", async () => {
+      const id = await register("관리자 상세 중지 장비");
+      await post(`/${id}/suspend`, admin).expect(200);
 
       const adminDetail = await get(`/${id}`, admin).expect(200);
       expect(adminDetail.body).toMatchObject({ suspended: true, available: false, holder: null });
+    });
+
+    test("관리자 해제 직후 같은 토큰의 목록·상세에는 suspended가 없다", async () => {
+      const id = await register("해제 조회 장비");
+      ctx.chain.admins.delete(adminWallet.address);
+
+      expect((await get(`/${id}`, admin).expect(200)).body).not.toHaveProperty("suspended");
+      const page = await get("?size=100", admin).expect(200);
+      expect(page.body.items[0]).not.toHaveProperty("suspended");
     });
 
     test("재개하면 다시 대여 가능으로 보인다", async () => {
@@ -199,10 +230,27 @@ describe("장비 사용 중지·재개 경로", () => {
       await post(`/${id}/suspend`, admin).expect(200);
       await post(`/${id}/resume`, admin).expect(200);
 
-      expect((await get(`/${id}`, renter).expect(200)).body).toMatchObject({
+      expect((await get(`/${id}`, renter).expect(200)).body).toMatchObject({ available: true });
+      expect((await get(`/${id}`, admin).expect(200)).body).toMatchObject({
         suspended: false,
         available: true,
       });
+    });
+
+    test("대여자의 신청은 409 equipment-suspended다(문구는 대여 불가와 같은 뜻)", async () => {
+      const id = await register("신청 중지 장비");
+      await post(`/${id}/suspend`, admin).expect(200);
+      ctx.requests.equipment.set(id, "신청 중지 장비");
+      ctx.requests.suspendedEquipment.add(id);
+
+      const response = await request(ctx.server)
+        .post("/api/requests")
+        .set("Origin", ctx.config.webOrigin)
+        .set("Cookie", cookieHeader({ erbdi_access: renter }))
+        .send({ equipmentId: id, reason: "사유" })
+        .expect(409);
+      expect(response.body).toMatchObject({ status: 409, code: "equipment-suspended" });
+      expect(response.body.title).toContain("대여할 수 없는");
     });
   });
 });

@@ -334,12 +334,31 @@ describe("OpenAPI 명세", () => {
         .get("/api/equipment")
         .set("Cookie", cookie)
         .expect(200);
-      expectMatchesSchema(equipmentPage.body, "EquipmentPage");
-      expectMatchesSchema(equipmentPage.body.items[0], "EquipmentListItem");
-      // 목록 항목은 장비 필드에 대여 가능 여부를 더한 것이다.
+      // 시험 지갑이 관리자라 관리자 목록(행에 사용 중지 여부 포함)이 온다.
+      expectMatchesSchema(equipmentPage.body, "EquipmentAdminPage");
+      expectMatchesSchema(equipmentPage.body.items[0], "EquipmentAdminListItem");
       expect(Object.keys(equipmentPage.body.items[0]).toSorted()).toEqual(
+        Object.keys(schema("EquipmentAdminListItem").properties ?? {}).toSorted(),
+      );
+
+      // 관리자를 해제하면 같은 토큰으로 대여자 모양(사용 중지 여부 없음)을 받는다.
+      ctx.chain.admins.delete(wallet.address);
+      const renterPage = await request(ctx.server)
+        .get("/api/equipment")
+        .set("Cookie", cookie)
+        .expect(200);
+      expectMatchesSchema(renterPage.body, "EquipmentPage");
+      expect(Object.keys(renterPage.body.items[0]).toSorted()).toEqual(
         Object.keys(schema("EquipmentListItem").properties ?? {}).toSorted(),
       );
+      const renterDetail = await request(ctx.server)
+        .get(`/api/equipment/${id}`)
+        .set("Cookie", cookie)
+        .expect(200);
+      expect(Object.keys(renterDetail.body).toSorted()).toEqual(
+        Object.keys(schema("EquipmentDetail").properties ?? {}).toSorted(),
+      );
+      ctx.chain.admins.add(wallet.address);
 
       ctx.requests.equipment.set(id, "새 이름");
       const body = { equipmentId: id, reason: "사유" };

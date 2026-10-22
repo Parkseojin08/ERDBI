@@ -222,22 +222,22 @@ describe("EquipmentService", () => {
     });
 
     test("검색어가 없으면 전체를 최근 등록 순으로 돌려준다", async () => {
-      const page = await service.search(undefined, { page: 1, size: 10 });
+      const page = await service.search(ADMIN, undefined, { page: 1, size: 10 });
 
       expect(page).toMatchObject({ total: 3, page: 1, size: 10 });
       expect(page.items.map((item) => item.name)).toEqual(["카메라", "노트북 B", "노트북 A"]);
     });
 
     test("장비명으로 검색한다(검색어의 앞뒤 공백은 없앤다)", async () => {
-      const page = await service.search("  노트북 ", { page: 1, size: 10 });
+      const page = await service.search(ADMIN, "  노트북 ", { page: 1, size: 10 });
       expect(page.items.map((item) => item.name)).toEqual(["노트북 B", "노트북 A"]);
-      expect((await service.search("   ", { page: 1, size: 10 })).total).toBe(3);
+      expect((await service.search(ADMIN, "   ", { page: 1, size: 10 })).total).toBe(3);
     });
 
     test("대여 가능 여부를 돌려준다", async () => {
       repository.unavailable.add("2");
 
-      const page = await service.search(undefined, { page: 1, size: 10 });
+      const page = await service.search(ADMIN, undefined, { page: 1, size: 10 });
       expect(page.items.map((item) => [item.id, item.available])).toEqual([
         ["3", true],
         ["2", false],
@@ -246,7 +246,7 @@ describe("EquipmentService", () => {
     });
 
     test("페이지 번호와 크기로 나눈다", async () => {
-      const second = await service.search(undefined, { page: 2, size: 2 });
+      const second = await service.search(ADMIN, undefined, { page: 2, size: 2 });
       expect(second).toMatchObject({ total: 3, page: 2, size: 2 });
       expect(second.items.map((item) => item.name)).toEqual(["노트북 A"]);
     });
@@ -320,35 +320,73 @@ describe("EquipmentService", () => {
       expect(await service.resume("99")).toBeNull();
     });
 
-    test("중지 장비는 목록에 남고 대여 불가(available: false)·중지 표시로 보인다", async () => {
+    test("중지 장비는 목록에 남고 대여 불가(available: false)다. 관리자 목록만 isAdmin이 true다", async () => {
       await service.suspend("2");
 
-      const page = await service.search(undefined, { page: 1, size: 10 });
-      expect(page.total).toBe(3);
-      expect(page.items.map((item) => [item.id, item.suspended, item.available])).toEqual([
+      const admin = await service.search(ADMIN, undefined, { page: 1, size: 10 });
+      expect(admin.isAdmin).toBe(true);
+      expect(admin.total).toBe(3);
+      expect(admin.items.map((item) => [item.id, item.suspended, item.available])).toEqual([
         ["3", false, true],
         ["2", true, false],
         ["1", false, true],
       ]);
+
+      const renter = await service.search(RENTER, undefined, { page: 1, size: 10 });
+      expect(renter.isAdmin).toBe(false);
+      expect(renter.total).toBe(3);
+      expect(renter.items.map((item) => [item.id, item.available])).toEqual([
+        ["3", true],
+        ["2", false],
+        ["1", true],
+      ]);
+    });
+
+    test("목록은 노드를 읽지 못하면 chain-unavailable이다(관리자 여부를 읽는다)", async () => {
+      chain.unavailable = true;
+
+      await expect(service.search(RENTER, undefined, { page: 1, size: 10 })).rejects.toMatchObject({
+        code: "chain-unavailable",
+      });
     });
 
     test("재개하면 목록에서 다시 대여 가능이다", async () => {
       await service.suspend("2");
       await service.resume("2");
 
-      const page = await service.search(undefined, { page: 1, size: 10 });
+      const page = await service.search(ADMIN, undefined, { page: 1, size: 10 });
       expect(page.items.find((item) => item.id === "2")).toMatchObject({
         suspended: false,
         available: true,
       });
     });
 
-    test("대여자도 중지 장비 상세를 본다(suspended: true)", async () => {
+    test("대여자도 중지 장비 상세를 본다. available: false만 있고 suspended·holder 필드가 없다", async () => {
       await service.suspend("2");
 
       const detail = await service.getDetail(RENTER, "2");
-      expect(detail).toMatchObject({ id: "2", suspended: true, available: false });
+      expect(detail).toMatchObject({ id: "2", available: false });
+      expect(detail).not.toHaveProperty("suspended");
       expect(detail).not.toHaveProperty("holder");
+    });
+
+    test("대여자 상세: 중지되지 않은 장비에도 suspended 필드가 없다", async () => {
+      const detail = await service.getDetail(RENTER, "1");
+      expect(detail).toMatchObject({ id: "1", available: true });
+      expect(detail).not.toHaveProperty("suspended");
+    });
+
+    test("관리자 상세: 대여 중 장비도 suspended를 준다", async () => {
+      chain.badges.set("7", {
+        requestId: "1",
+        equipmentId: "1",
+        renter: RENTER.walletAddress,
+        status: 2,
+      });
+
+      const detail = await service.getDetail(ADMIN, "1");
+      expect(detail).toMatchObject({ id: "1", suspended: false, available: false });
+      expect(detail.holder).toMatchObject({ badgeId: "7", badgeStatus: "RENTED" });
     });
 
     test("관리자 상세: 중지 장비는 대여 불가이고 holder는 null이다", async () => {

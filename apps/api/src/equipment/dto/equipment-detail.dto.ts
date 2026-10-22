@@ -3,15 +3,18 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
 import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
 import { BadgeHistoryItemResponse } from "../../requests/dto/request-detail.dto.ts";
-import { EquipmentResponse } from "./equipment.dto.ts";
+import { EquipmentFields, SUSPENDED_PROPERTY } from "./equipment.dto.ts";
 
 /** 관리자 장비 상세의 권한자 정보에 붙는 불일치 사유 */
 export const HOLDER_MISMATCH_REASONS = ["equipment", "renter", "missing-request"] as const;
 export type HolderMismatchReason = (typeof HOLDER_MISMATCH_REASONS)[number];
 
+/** 장비 상세(대여자). 권한자 정보와 사용 중지 여부 필드가 없다 */
 @ApiSchema({ name: "EquipmentDetail" })
-export class EquipmentDetailResponse extends EquipmentResponse {
-  @ApiProperty({ description: "대여 가능 여부(컨트랙트 기준). 유효 대여권이 있으면 false." })
+export class EquipmentDetailResponse extends EquipmentFields {
+  @ApiProperty({
+    description: "대여 가능 여부. 컨트랙트에 유효 대여권이 있거나 사용 중지 장비(DB)면 false.",
+  })
   available!: boolean;
 
   @ApiProperty({ description: "컨트랙트 값과 DB 사본이 다르면 true." })
@@ -78,6 +81,9 @@ export class HolderResponse {
 
 @ApiSchema({ name: "EquipmentAdminDetail" })
 export class EquipmentAdminDetailResponse extends EquipmentDetailResponse {
+  @ApiProperty(SUSPENDED_PROPERTY)
+  suspended!: boolean;
+
   @ApiPropertyOptional({
     description: "권한자 정보(관리자 응답에만 있다). 유효 대여권이 없으면 null이다.",
     type: HolderResponse,

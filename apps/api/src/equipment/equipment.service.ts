@@ -52,7 +52,8 @@ export interface EquipmentDetail {
   readonly photoId: string | null;
   readonly categoryId: string | null;
   readonly categoryName: string | null;
-  readonly suspended: boolean;
+  /** 사용 중지 여부. 관리자 응답에만 있다(대여자는 available만 본다) */
+  readonly suspended?: boolean;
   readonly available: boolean;
   readonly pending: boolean;
   readonly holder?: {
@@ -205,12 +206,16 @@ export class EquipmentService {
 
   /**
    * 장비명 검색 목록. 대여 가능 여부는 DB 사본이다. 노드를 읽지 못하면 503이다.
-   * 사용 중지 장비는 모든 역할에 대여 불가(available: false)로 보인다(저장소가 계산한다).
+   * 사용 중지 장비는 모든 역할의 목록에 남고 대여 불가(available: false)다(저장소가 계산한다).
+   * 사용 중지 여부(suspended)는 관리자 응답에만 넣는다. 그래서 요청마다 컨트랙트에서 관리자 여부를 읽고
+   * isAdmin으로 돌려준다(응답 모양은 컨트롤러가 정한다).
    */
   async search(
+    user: User,
     q: string | undefined,
     page: PageRequest,
-  ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean }> {
+  ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean; isAdmin: boolean }> {
+    const isAdmin = await this.chain.isAdmin(user.walletAddress);
     const overview = await this.pending.overview();
     const keyword = q?.trim();
     const { items, total } = await this.equipment.search({
@@ -226,14 +231,15 @@ export class EquipmentService {
       page: page.page,
       size: page.size,
       syncPending: overview.reset,
+      isAdmin,
     };
   }
 
   /**
    * 장비 상세(7.4·7.5절). 값의 원천은 컨트랙트다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다.
    * 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다.
-   * 사용 중지 장비도 이력 조회를 위해 상세를 보인다(suspended: true). 중지 장비는 컨트랙트에
-   * 유효 대여권이 없어도 대여 불가(available: false)다. 신청·발급은 막는다.
+   * 사용 중지 장비도 이력 조회를 위해 상세를 보인다. 중지 장비는 컨트랙트에 유효 대여권이 없어도
+   * 대여 불가(available: false)다. 사용 중지 여부(suspended)는 관리자 응답에만 넣는다.
    */
   async getDetail(user: User, id: string): Promise<EquipmentDetail> {
     const equipment = await this.equipment.findById(id);
@@ -251,11 +257,10 @@ export class EquipmentService {
         photoId: equipment.photoId,
         categoryId: equipment.categoryId,
         categoryName: equipment.categoryName,
-        suspended: equipment.suspended,
         available: !equipment.suspended,
         pending: copy !== null,
       };
-      return isAdmin ? { ...base, holder: null } : base;
+      return isAdmin ? { ...base, suspended: equipment.suspended, holder: null } : base;
     }
     const view = await this.chain.badgeOf(activeId);
     if (view === null) {
@@ -274,7 +279,6 @@ export class EquipmentService {
       photoId: equipment.photoId,
       categoryId: equipment.categoryId,
       categoryName: equipment.categoryName,
-      suspended: equipment.suspended,
       available: false,
       pending,
     };
@@ -286,6 +290,7 @@ export class EquipmentService {
     const mismatchReasons = holderMismatchOf(view.equipmentId, view.renter, id, holderRequest);
     return {
       ...base,
+      suspended: equipment.suspended,
       holder: {
         badgeId: activeId.toString(),
         borrower: {
