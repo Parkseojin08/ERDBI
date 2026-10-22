@@ -60,6 +60,9 @@ describe("OpenAPI 명세", () => {
   const security = (path: string, method: "get" | "post" | "patch") =>
     document.paths[path]?.[method]?.security;
 
+  const conflict = (path: string, method: "get" | "post") =>
+    JSON.stringify(document.paths[path]?.[method]?.responses?.["409"] ?? {});
+
   const forbidden = (path: string, method: "get" | "post" | "patch" | "delete") =>
     document.paths[path]?.[method]?.responses?.["403"];
 
@@ -107,6 +110,9 @@ describe("OpenAPI 명세", () => {
       "POST /api/auth/refresh",
       "POST /api/equipment",
       "POST /api/equipment-categories",
+      // 장비 사용 중지·재개: 원본에 없는 기능, 사용자 결정(2026-10-21)으로 추가
+      "POST /api/equipment/{id}/resume",
+      "POST /api/equipment/{id}/suspend",
       "POST /api/me",
       "POST /api/me/withdraw",
       "POST /api/requests",
@@ -162,6 +168,8 @@ describe("OpenAPI 명세", () => {
       ["/api/equipment", "post"],
       ["/api/equipment/{id}", "get"],
       ["/api/equipment/{id}", "patch"],
+      ["/api/equipment/{id}/suspend", "post"],
+      ["/api/equipment/{id}/resume", "post"],
       ["/api/equipment/{id}/badges", "get"],
       ["/api/equipment/{id}/photo", "get"],
       ["/api/requests", "get"],
@@ -230,6 +238,12 @@ describe("OpenAPI 명세", () => {
     });
   });
 
+  test("equipment-suspended는 관리자 발급 입력에만 적고 대여자 신청 409에는 없다", () => {
+    expect(conflict("/api/requests", "post")).toContain("equipment-unavailable");
+    expect(conflict("/api/requests", "post")).not.toContain("equipment-suspended");
+    expect(conflict("/api/requests/{id}/issue-input", "get")).toContain("equipment-suspended");
+  });
+
   test("가입·관리자 권한 경로와 GET /api/me는 403 account-withdrawn을 적는다", () => {
     for (const [path, method] of [
       ["/api/me", "get"],
@@ -239,6 +253,8 @@ describe("OpenAPI 명세", () => {
       ["/api/equipment", "post"],
       ["/api/equipment/{id}", "get"],
       ["/api/equipment/{id}", "patch"],
+      ["/api/equipment/{id}/suspend", "post"],
+      ["/api/equipment/{id}/resume", "post"],
       ["/api/equipment/{id}/badges", "get"],
       ["/api/equipment/{id}/photo", "get"],
       ["/api/equipment-categories", "get"],
@@ -327,12 +343,31 @@ describe("OpenAPI 명세", () => {
         .get("/api/equipment")
         .set("Cookie", cookie)
         .expect(200);
-      expectMatchesSchema(equipmentPage.body, "EquipmentPage");
-      expectMatchesSchema(equipmentPage.body.items[0], "EquipmentListItem");
-      // 목록 항목은 장비 필드에 대여 가능 여부를 더한 것이다.
+      // 시험 지갑이 관리자라 관리자 목록(행에 사용 중지 여부 포함)이 온다.
+      expectMatchesSchema(equipmentPage.body, "EquipmentAdminPage");
+      expectMatchesSchema(equipmentPage.body.items[0], "EquipmentAdminListItem");
       expect(Object.keys(equipmentPage.body.items[0]).toSorted()).toEqual(
+        Object.keys(schema("EquipmentAdminListItem").properties ?? {}).toSorted(),
+      );
+
+      // 관리자를 해제하면 같은 토큰으로 대여자 모양(사용 중지 여부 없음)을 받는다.
+      ctx.chain.admins.delete(wallet.address);
+      const renterPage = await request(ctx.server)
+        .get("/api/equipment")
+        .set("Cookie", cookie)
+        .expect(200);
+      expectMatchesSchema(renterPage.body, "EquipmentPage");
+      expect(Object.keys(renterPage.body.items[0]).toSorted()).toEqual(
         Object.keys(schema("EquipmentListItem").properties ?? {}).toSorted(),
       );
+      const renterDetail = await request(ctx.server)
+        .get(`/api/equipment/${id}`)
+        .set("Cookie", cookie)
+        .expect(200);
+      expect(Object.keys(renterDetail.body).toSorted()).toEqual(
+        Object.keys(schema("EquipmentDetail").properties ?? {}).toSorted(),
+      );
+      ctx.chain.admins.add(wallet.address);
 
       ctx.requests.equipment.set(id, "새 이름");
       const body = { equipmentId: id, reason: "사유" };

@@ -89,6 +89,7 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
         photoId: null,
         categoryId: null,
         categoryName: null,
+        suspended: false,
       });
       expect(await equipment.findById(created.id)).toEqual(created);
     });
@@ -117,6 +118,7 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
           photoId: first,
           categoryId: null,
           categoryName: null,
+          suspended: false,
         },
         previousPhotoId: first,
       });
@@ -130,6 +132,7 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
           photoId: second,
           categoryId: null,
           categoryName: null,
+          suspended: false,
         },
         previousPhotoId: first,
       });

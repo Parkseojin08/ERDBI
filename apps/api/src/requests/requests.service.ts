@@ -83,10 +83,19 @@ export class RequestsService {
 
   /**
    * 신청. 만든 직후에는 배지가 없어 상태가 신청이다. 장비가 없으면 null.
-   * 대여 불가 장비(유효 배지 사본이 있음)면 equipment-unavailable(409)로 거부한다.
+   * 사용 중지 장비와 대여 불가 장비(유효 배지 사본이 있음)는 같은 equipment-unavailable(409)로
+   * 거부한다. 대여자는 대여 가능·불가만 보므로 이 경로에서는 중지 상태를 드러내지 않는다
+   * (사용자 결정 2026-10-22).
    * 이 검사는 DB 사본 기준의 사전 검사이고, 최종 판단은 발급 때 컨트랙트가 한다.
    */
   async create(user: User, input: NewRequestInput): Promise<RentalRequest | null> {
+    const suspended = await this.requests.isEquipmentSuspended(input.equipmentId);
+    if (suspended === null) {
+      return null;
+    }
+    if (suspended) {
+      throw new ProblemException("equipment-unavailable");
+    }
     const available = await this.requests.isEquipmentAvailable(input.equipmentId);
     if (available === null) {
       return null;
@@ -137,7 +146,8 @@ export class RequestsService {
   /**
    * 발급 입력값(7.3절). 신청에서 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다.
    * 관리자가 본인 신청에도 발급할 수 있다(컨트랙트 발급의 호출자 = 대여자 검사는 없다).
-   * 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 배지 있음.
+   * 사전 확인 순서: 신청에 배지 있음 → 장비 사용 중지(DB) → 장비에 유효 배지 있음.
+   * 컨트랙트는 DB의 사용 중지를 모르므로 중지 확인은 API만 하는 사전 검사다.
    * 최종 판단은 컨트랙트가 한다. 이 검사는 사전 검사다.
    */
   async issueInput(id: string): Promise<IssueInputResponse> {
@@ -151,6 +161,9 @@ export class RequestsService {
     }
     if ((await this.chain.badgeIdByRequest(BigInt(rowId))) !== 0n) {
       throw new ProblemException("request-already-issued");
+    }
+    if ((await this.requests.isEquipmentSuspended(request.equipmentId)) === true) {
+      throw new ProblemException("equipment-suspended");
     }
     if ((await this.chain.activeBadgeIdByEquipment(BigInt(request.equipmentId))) !== 0n) {
       throw new ProblemException("equipment-badge-active");

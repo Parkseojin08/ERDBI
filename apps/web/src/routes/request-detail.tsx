@@ -1,5 +1,6 @@
 // 신청 상세. 배지 상태·이력·불일치를 보이고, 대여자는 수령 확인에,
 // 관리자는 발급에 서명한다. 버튼 조건은 API 응답으로 정한다.
+// 사용 중지된 장비(장비 상세의 suspended, 발급 입력 조회의 equipment-suspended)면 발급 대신 안내를 보인다.
 
 import { normalizeAddress } from "@erbdi/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,11 +14,16 @@ import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import { issueBlockedBySuspension } from "../features/equipment/suspension.ts";
 import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
 import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { RentalRequestDetail } from "../lib/api-schema.ts";
-import { describeError, describeRequestDetailError } from "../lib/error-messages.ts";
+import {
+  describeError,
+  describeRequestDetailError,
+  equipmentSuspendedMessage,
+} from "../lib/error-messages.ts";
 import { requestIssue, requestReceive, type TxRequestResult } from "../tx/actions.ts";
 import { logTxFailure } from "../tx/diagnostics.ts";
 
@@ -43,10 +49,21 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const signState = useSignButtonState();
+  // 발급 입력 조회가 equipment-suspended로 거부된 시각(장비 상세를 받은 뒤 중지된 경우).
+  // 그 뒤에 받은 장비 상세가 있으면 그 값(suspended)을 따른다.
+  const [issueSuspendedAt, setIssueSuspendedAt] = useState<number | null>(null);
 
   const detail = useQuery({
     queryKey: ["requests", "detail", id],
     queryFn: () => api.getRequest(id),
+    retry: false,
+  });
+  // 관리자가 배지 없는 신청을 볼 때만 장비 상세를 받아 사용 중지 여부를 본다(대여자는 받지 않는다).
+  const equipmentId = detail.data?.equipment.id;
+  const equipment = useQuery({
+    queryKey: ["equipment", "detail", equipmentId],
+    queryFn: () => api.getEquipment(equipmentId ?? ""),
+    enabled: isAdmin && equipmentId !== undefined && !detail.data?.badge,
     retry: false,
   });
 
@@ -62,6 +79,12 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
         setMessage(result.message);
       }
     } catch (error) {
+      if (error instanceof ApiError && error.code === "equipment-suspended") {
+        // 발급 입력 조회가 사용 중지로 거부됐다. 오류 문구 대신 발급 자리에 안내를 보이고 장비 상세를 새로 받는다.
+        setIssueSuspendedAt(Date.now());
+        void queryClient.invalidateQueries({ queryKey: ["equipment", "detail", equipmentId] });
+        return;
+      }
       // 지갑 단계 밖(입력 조회 등)의 오류도 개발 모드에서 콘솔에 남긴다. 화면 문구는 그대로다.
       logTxFailure("request-detail", error);
       setMessage(
@@ -111,7 +134,14 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   const data = detail.data;
   // 발급은 관리자이고 배지가 없는 신청, 수령 확인은 로그인 주소가 배지의 대여자인 사람이다(관리자 포함).
   const badgeId = data.badge?.id;
-  const { canIssue, canReceive } = requestDetailActions(isAdmin, data, address);
+  const actions = requestDetailActions(isAdmin, data, address);
+  const rejectedAsSuspended =
+    issueSuspendedAt !== null &&
+    (equipment.data === undefined || equipment.dataUpdatedAt <= issueSuspendedAt);
+  const issueBlocked =
+    actions.canIssue && issueBlockedBySuspension(equipment.data, rejectedAsSuspended);
+  const canIssue = actions.canIssue && !issueBlocked;
+  const { canReceive } = actions;
   const hasSignAction = canIssue || (canReceive && badgeId !== undefined);
 
   return (
@@ -157,6 +187,20 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
         <p className={feedback.error} role="alert">
           {message}
         </p>
+      )}
+      {issueBlocked && (
+        <div className={feedback.banner} role="status">
+          <p>{equipmentSuspendedMessage}</p>
+          <p>
+            <Link
+              to="/equipment/$id"
+              params={{ id: data.equipment.id }}
+              className={controls.textLink}
+            >
+              장비 상세로
+            </Link>
+          </p>
+        </div>
       )}
       {/* 끊김·체인 다름이면 발급·수령 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
       {hasSignAction && signState === "blocked" && <SignGuardNotice />}

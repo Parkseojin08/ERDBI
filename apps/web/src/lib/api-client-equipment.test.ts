@@ -21,8 +21,11 @@ const equipment = {
   hasPhoto: false,
   categoryId: null,
   categoryName: null,
+  suspended: false,
 };
-const equipmentDetail = { ...equipment, available: true, pending: false };
+// 대여자 상세에는 suspended가 없다.
+const { suspended: _suspended, ...equipmentBase } = equipment;
+const equipmentDetail = { ...equipmentBase, available: true, pending: false };
 const requester = {
   name: "가",
   department: "나",
@@ -54,6 +57,18 @@ const photoTooLarge: FetchLike = async () =>
     { status: 413, headers: { "Content-Type": "application/problem+json" } },
   );
 
+const badgeActive: FetchLike = async () =>
+  new Response(
+    JSON.stringify({
+      type: "urn:erbdi:problem:equipment-badge-active",
+      title: "t",
+      status: 409,
+      instance: "/api/equipment/12/suspend",
+      code: "equipment-badge-active",
+    }),
+    { status: 409, headers: { "Content-Type": "application/problem+json" } },
+  );
+
 const unknownStatus: FetchLike = async () =>
   json(200, { items: [{ ...rental, status: "DONE" }], total: 1, page: 1, size: 20 });
 
@@ -61,7 +76,7 @@ describe("장비", () => {
   test("목록은 검색어·쪽을 쿼리로 보내고, 값이 없는 항목은 보내지 않는다", async () => {
     const fetch = vi.fn<FetchLike>(async () =>
       json(200, {
-        items: [{ ...equipment, available: true, pending: false }],
+        items: [{ ...equipmentBase, available: true, pending: false }],
         total: 1,
         page: 2,
         size: 20,
@@ -91,6 +106,7 @@ describe("장비", () => {
     const admin = {
       ...equipmentDetail,
       available: false,
+      suspended: false,
       holder: {
         badgeId: "3",
         borrower: { ...requester, address: requester.address },
@@ -131,6 +147,79 @@ describe("장비", () => {
     const [path, init] = fetch.mock.calls[0] ?? [];
     expect(path).toBe("/api/equipment/12");
     expect(init?.method).toBe("PATCH");
+  });
+
+  test("관리자 목록은 행마다 suspended가 있는 응답으로 받는다", async () => {
+    const fetch = vi.fn<FetchLike>(async () =>
+      json(200, {
+        items: [{ ...equipmentBase, available: false, pending: false, suspended: true }],
+        total: 1,
+        page: 1,
+        size: 20,
+        syncPending: false,
+      }),
+    );
+    const page = await client(fetch).listEquipment();
+    const [item] = page.items;
+    expect(item && "suspended" in item ? item.suspended : undefined).toBe(true);
+  });
+
+  test("대여자 목록(suspended 없음)도 받고, 행 형식이 다르면 형식 오류로 본다", async () => {
+    const renter = vi.fn<FetchLike>(async () =>
+      json(200, {
+        items: [{ ...equipmentBase, available: false, pending: false }],
+        total: 1,
+        page: 1,
+        size: 20,
+        syncPending: false,
+      }),
+    );
+    const page = await client(renter).listEquipment();
+    expect(page.items[0] && "suspended" in page.items[0]).toBe(false);
+
+    const broken = vi.fn<FetchLike>(async () =>
+      json(200, { items: [{ id: "12" }], total: 1, page: 1, size: 20, syncPending: false }),
+    );
+    await expect(client(broken).listEquipment()).rejects.toThrow("명세");
+  });
+
+  test("suspended가 있으면 holder가 없어도 관리자 상세로 받는다", async () => {
+    const admin = { ...equipmentDetail, available: false, suspended: true };
+    const fetch = vi.fn<FetchLike>(async () => json(200, admin));
+    const detail = await client(fetch).getEquipment("12");
+    expect("suspended" in detail && detail.suspended).toBe(true);
+  });
+
+  test("holder만 있고 suspended가 없는 관리자 상세는 형식 오류로 본다", async () => {
+    const fetch = vi.fn<FetchLike>(async () => json(200, { ...equipmentDetail, holder: null }));
+    await expect(client(fetch).getEquipment("12")).rejects.toThrow("명세");
+  });
+
+  test("사용 중지·재개는 본문 없이 POST로 보내고 장비를 받는다", async () => {
+    const fetch = vi.fn<FetchLike>(async (path) =>
+      json(200, { ...equipment, suspended: path.endsWith("/suspend") }),
+    );
+    await expect(client(fetch).suspendEquipment("12")).resolves.toEqual({
+      ...equipment,
+      suspended: true,
+    });
+    await expect(client(fetch).resumeEquipment("12")).resolves.toEqual({
+      ...equipment,
+      suspended: false,
+    });
+    const [suspendPath, suspendInit] = fetch.mock.calls[0] ?? [];
+    expect(suspendPath).toBe("/api/equipment/12/suspend");
+    expect(suspendInit?.method).toBe("POST");
+    expect(suspendInit?.body).toBeUndefined();
+    expect(fetch.mock.calls[1]?.[0]).toBe("/api/equipment/12/resume");
+  });
+
+  test("대여권이 유효한 장비의 중지는 equipment-badge-active로 받는다", async () => {
+    const error = await client(badgeActive)
+      .suspendEquipment("12")
+      .catch((cause: unknown) => cause);
+    if (!(error instanceof ApiError)) throw new Error("ApiError가 아니다");
+    expect(error.code).toBe("equipment-badge-active");
   });
 
   test("사진 주소는 /api 아래 경로다", () => {

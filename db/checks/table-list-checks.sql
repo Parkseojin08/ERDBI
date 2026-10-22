@@ -1,5 +1,5 @@
 -- DB 테이블 목록(Notion) 5절 확인 항목 재실행 스크립트.
--- 마이그레이션(0001·0002·0004)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
+-- 마이그레이션(0001·0002·0004·0005)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
 -- PASS/FAIL을 NOTICE로 출력하고, FAIL이 하나라도 있으면 마지막에 예외를 낸다.
 -- 모든 작업은 한 트랜잭션 안에서 하고 끝에서 ROLLBACK하므로 데이터·임시 객체를 남기지 않는다.
 -- 실행: npm run db:check  또는  psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/checks/table-list-checks.sql
@@ -394,6 +394,35 @@ BEGIN
   PERFORM pg_temp.expect('0004 is_user NULL', '거부 (23502)', format(
     'INSERT INTO users (name, department, contact, wallet_address, is_user) VALUES (%L, %L, %L, %L, NULL)',
     '확인12', '부서', '연락처', '0x' || repeat('c', 40)));
+END;
+$$;
+
+-- 27. 0005 장비 사용 중지 컬럼 (사용자 결정 2026-10-21): 기본 NULL(사용 중), 중지·재개
+DO $$
+DECLARE
+  v_type      TEXT;
+  v_nullable  TEXT;
+  v_equipment BIGINT;
+  v_default   TEXT;
+  v_suspended TEXT;
+  v_resumed   TEXT;
+BEGIN
+  SELECT data_type, is_nullable INTO v_type, v_nullable FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'equipment' AND column_name = 'suspended_at';
+  PERFORM pg_temp.record('0005 equipment.suspended_at 컬럼', 'timestamp with time zone, NULL 허용',
+    coalesce(v_type, '없음') || ', ' || CASE WHEN v_nullable = 'YES' THEN 'NULL 허용' ELSE 'NOT NULL' END);
+
+  INSERT INTO equipment (name) VALUES ('확인 장비 중지') RETURNING id INTO v_equipment;
+  SELECT CASE WHEN suspended_at IS NULL THEN 'NULL' ELSE '값 있음' END INTO v_default
+    FROM equipment WHERE id = v_equipment;
+  UPDATE equipment SET suspended_at = now() WHERE id = v_equipment;
+  SELECT CASE WHEN suspended_at IS NULL THEN 'NULL' ELSE '값 있음' END INTO v_suspended
+    FROM equipment WHERE id = v_equipment;
+  UPDATE equipment SET suspended_at = NULL WHERE id = v_equipment;
+  SELECT CASE WHEN suspended_at IS NULL THEN 'NULL' ELSE '값 있음' END INTO v_resumed
+    FROM equipment WHERE id = v_equipment;
+  PERFORM pg_temp.record('0005 장비 사용 중지·재개 (등록/중지/재개)', 'NULL/값 있음/NULL',
+    format('%s/%s/%s', v_default, v_suspended, v_resumed));
 END;
 $$;
 

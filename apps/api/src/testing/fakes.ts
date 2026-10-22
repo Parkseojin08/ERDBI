@@ -223,6 +223,7 @@ interface EquipmentRow {
   readonly name: string;
   readonly photoId: string | null;
   readonly categoryId: string | null;
+  readonly suspended: boolean;
 }
 
 /** ChainService 대역: 관리자·배지·트랜잭션·블록을 메모리에 둔다. */
@@ -368,6 +369,7 @@ export class InMemoryEquipmentRepository
       name: equipment.name,
       photoId: equipment.photoId,
       categoryId: equipment.categoryId ?? null,
+      suspended: false,
     };
     this.rows.set(created.id, created);
     return Promise.resolve(this.view(created));
@@ -387,6 +389,7 @@ export class InMemoryEquipmentRepository
       photoId: row.photoId,
       categoryId: row.categoryId,
       categoryName,
+      suspended: row.suspended,
     };
   }
 
@@ -403,9 +406,23 @@ export class InMemoryEquipmentRepository
       name: changes.name ?? current.name,
       photoId: changes.photoId ?? current.photoId,
       categoryId: changes.categoryId === undefined ? current.categoryId : changes.categoryId,
+      suspended: current.suspended,
     };
     this.rows.set(id, row);
     return Promise.resolve({ equipment: this.view(row), previousPhotoId: current.photoId });
+  }
+
+  setSuspended(id: string, suspended: boolean): Promise<Equipment | null> {
+    if (this.failWrites) {
+      return Promise.reject(new Error("DB 쓰기 실패(시험)"));
+    }
+    const current = this.rows.get(id);
+    if (current === undefined) {
+      return Promise.resolve(null);
+    }
+    const row = { ...current, suspended };
+    this.rows.set(id, row);
+    return Promise.resolve(this.view(row));
   }
 
   search(search: EquipmentSearch): Promise<{ items: EquipmentListItem[]; total: number }> {
@@ -413,7 +430,10 @@ export class InMemoryEquipmentRepository
     const matched = [...this.rows.values()]
       .filter((row) => keyword === undefined || row.name.toLowerCase().includes(keyword))
       .toReversed()
-      .map((row) => ({ ...this.view(row), available: !this.unavailable.has(row.id) }));
+      .map((row) => ({
+        ...this.view(row),
+        available: !row.suspended && !this.unavailable.has(row.id),
+      }));
     return Promise.resolve({ items: slice(matched, search), total: matched.length });
   }
 }
@@ -431,6 +451,15 @@ export class InMemoryRequestsRepository
   readonly badges = new Map<string, BadgeStatusCode>();
   /** 시험용: 유효 배지가 있는(대여 불가) 장비 식별자 */
   readonly unavailableEquipment = new Set<string>();
+  /** 시험용: 사용 중지된 장비 식별자 */
+  readonly suspendedEquipment = new Set<string>();
+
+  isEquipmentSuspended(equipmentId: string): Promise<boolean | null> {
+    if (!this.equipment.has(equipmentId)) {
+      return Promise.resolve(null);
+    }
+    return Promise.resolve(this.suspendedEquipment.has(equipmentId));
+  }
 
   isEquipmentAvailable(equipmentId: string): Promise<boolean | null> {
     if (!this.equipment.has(equipmentId)) {

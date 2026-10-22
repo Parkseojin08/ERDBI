@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
+import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import controls from "../components/ui/controls.module.css";
@@ -16,7 +17,7 @@ import equipmentList from "./equipment-list.module.css";
 
 const route = getRouteApi("/");
 
-/** 장비 목록(첫 화면). 장비명 검색과 대여 가능 여부를 보인다. */
+/** 장비 목록(첫 화면). 장비명 검색과 대여 가능 여부를 보인다. 관리자에게는 사용 중지 장비에 "사용 중지"를 더 보인다. */
 export function EquipmentListPage() {
   return <RegisteredGate>{(me) => <EquipmentList isAdmin={me.isAdmin} />}</RegisteredGate>;
 }
@@ -118,14 +119,9 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                     <span className={`${feedback.muted} ${feedback.hint}`}>
                       분류 {categoryLabel(item.categoryName)}
                     </span>
-                    <span
-                      className={`${feedback.tag} ${item.available ? feedback.tagOk : feedback.tagNeutral}`}
-                    >
-                      {item.available ? "대여 가능" : "대여 불가"}
-                    </span>
-                    {item.pending && (
-                      <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
-                    )}
+                    <div className={records.rowLine}>
+                      <EquipmentStatusTags item={item} />
+                    </div>
                   </div>
                   {item.available ? (
                     <Link

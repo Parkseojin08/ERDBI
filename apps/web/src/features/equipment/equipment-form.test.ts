@@ -10,6 +10,7 @@ const current: Equipment = {
   hasPhoto: true,
   categoryId: "3",
   categoryName: "전자기기",
+  suspended: false,
 };
 
 function apiError(code: ErrorCode, status: number, errors?: { field: string; message: string }[]) {
@@ -51,6 +52,7 @@ describe("장비 등록", () => {
       hasPhoto: false,
       categoryId: null,
       categoryName: null,
+      suspended: false,
     };
     const api = { createEquipment: vi.fn(async () => created) };
     const result = await createEquipment(api, { name: " 카메라 ", photo: null });
@@ -177,6 +179,7 @@ describe("장비 등록의 분류", () => {
       hasPhoto: false,
       categoryId: "5",
       categoryName: "a",
+      suspended: false,
     };
     const api = { createEquipment: vi.fn(async () => created) };
     await createEquipment(api, { name: "카메라", photo: null, categoryId: "5" });

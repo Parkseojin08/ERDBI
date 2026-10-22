@@ -9,13 +9,14 @@ import layout from "../components/ui/layout.module.css";
 import { CATEGORIES_QUERY_KEY, UNCATEGORIZED_LABEL } from "../features/categories/categories.ts";
 import {
   createEquipment,
+  type EditableEquipment,
   type EquipmentFormErrors,
   PHOTO_ACCEPT,
   updateEquipment,
 } from "../features/equipment/equipment-form.ts";
 import { bumpPhotoVersion } from "../features/equipment/photo-version.ts";
 import { api } from "../lib/api-client.ts";
-import { type Equipment, equipmentNameMaxLength } from "../lib/api-schema.ts";
+import { equipmentNameMaxLength } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 
 const editRoute = getRouteApi("/equipment/$id/edit");
@@ -64,7 +65,7 @@ export function EquipmentForm({
   current,
   embedded = false,
 }: {
-  current: Equipment | null;
+  current: EditableEquipment | null;
   embedded?: boolean;
 }) {
   const queryClient = useQueryClient();

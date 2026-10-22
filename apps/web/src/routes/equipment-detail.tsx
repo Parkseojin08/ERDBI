@@ -1,10 +1,13 @@
 // 장비 상세. 현재 상태(대여 가능·불가)·처리 중·배지 이력을 보인다.
-// 관리자는 권한자 정보와 반납 확인 서명을 쓴다. 대여자는 본인 배지만 본다.
+// 관리자는 권한자 정보와 반납 확인 서명, 사용 중지·재개를 쓴다. 대여자는 본인 배지만 보고,
+// 사용 중지 장비도 대여 불가로만 본다(대여자 응답에는 suspended가 없다).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
+import { ConfirmDialog } from "../components/confirm-dialog.tsx";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
+import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
@@ -13,6 +16,7 @@ import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
 import { categoryLabel } from "../features/categories/categories.ts";
+import { setEquipmentSuspended } from "../features/equipment/suspension.ts";
 import { historyTypeLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
@@ -41,6 +45,12 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState(1);
   const signState = useSignButtonState();
+  // 사용 중지 확인 창과 재개 진행 상태, 끝난 뒤 알림.
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [suspendBusy, setSuspendBusy] = useState(false);
+  const [suspendError, setSuspendError] = useState<string | null>(null);
+  const [resumeBusy, setResumeBusy] = useState(false);
+  const [suspendNotice, setSuspendNotice] = useState<string | null>(null);
 
   const detail = useQuery({
     queryKey: ["equipment", "detail", id],
@@ -84,6 +94,48 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
     void run(() => requestReturn(config, badgeId));
   }
 
+  // 장비 상세·목록 조회를 새로 받는다(신청 상세의 장비 조회도 같은 키를 쓴다).
+  async function refreshEquipment() {
+    await queryClient.invalidateQueries({ queryKey: ["equipment"] });
+  }
+
+  async function confirmSuspend() {
+    if (suspendBusy) return;
+    setSuspendBusy(true);
+    setSuspendError(null);
+    setSuspendNotice(null);
+    try {
+      const result = await setEquipmentSuspended(api, id, true);
+      if (result.kind === "ok") {
+        await refreshEquipment();
+        setSuspendOpen(false);
+        setSuspendNotice("사용을 중지했습니다. 대여자에게는 대여 불가로 보입니다.");
+      } else {
+        setSuspendError(result.message);
+      }
+    } finally {
+      setSuspendBusy(false);
+    }
+  }
+
+  async function handleResume() {
+    if (resumeBusy) return;
+    setResumeBusy(true);
+    setMessage(null);
+    setSuspendNotice(null);
+    try {
+      const result = await setEquipmentSuspended(api, id, false);
+      if (result.kind === "ok") {
+        await refreshEquipment();
+        setSuspendNotice("사용을 재개했습니다.");
+      } else {
+        setMessage(result.message);
+      }
+    } finally {
+      setResumeBusy(false);
+    }
+  }
+
   if (detail.isPending) {
     return (
       <section className={layout.card}>
@@ -109,6 +161,8 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const holder = "holder" in equipment ? equipment.holder : null;
   // 반납 확인은 관리자이고 대여 중인 배지다. 자기 배지라도 미리 막지 않는다.
   const canReturn = isAdmin && holder?.badgeStatus === "RENTED";
+  // 사용 중지 여부는 관리자 응답에만 있다. 필드가 없으면(대여자) 중지·재개 버튼을 그리지 않는다.
+  const suspended = isAdmin && "suspended" in equipment ? equipment.suspended : null;
 
   return (
     <section className={`${layout.card} ${layout.stack}`}>
@@ -124,20 +178,20 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         <dd>{categoryLabel(equipment.categoryName)}</dd>
         <dt>현재 상태</dt>
         <dd>
-          <span
-            className={`${feedback.tag} ${equipment.available ? feedback.tagOk : feedback.tagNeutral}`}
-          >
-            {equipment.available ? "대여 가능" : "대여 불가"}
-          </span>{" "}
-          {equipment.pending && (
-            <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
-          )}
+          <span className={records.rowLine}>
+            <EquipmentStatusTags item={equipment} />
+          </span>
         </dd>
       </dl>
       {holder && <HolderBlock holder={holder} />}
       {message && (
         <p className={feedback.error} role="alert">
           {message}
+        </p>
+      )}
+      {suspendNotice && (
+        <p className={feedback.notice} role="status">
+          {suspendNotice}
         </p>
       )}
       {/* 끊김·체인 다름이면 반납 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
@@ -169,10 +223,59 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
             수정
           </Link>
         )}
+        {suspended === false && (
+          <button
+            type="button"
+            className={controls.danger}
+            onClick={() => {
+              setSuspendError(null);
+              setSuspendNotice(null);
+              setSuspendOpen(true);
+            }}
+          >
+            사용 중지
+          </button>
+        )}
+        {suspended === true && (
+          <button
+            type="button"
+            className={controls.secondary}
+            disabled={resumeBusy}
+            aria-busy={resumeBusy}
+            onClick={() => {
+              void handleResume();
+            }}
+          >
+            {resumeBusy ? "재개하는 중" : "사용 재개"}
+          </button>
+        )}
         <Link to="/" className={controls.textLink}>
           장비 목록으로
         </Link>
       </div>
+      {suspended !== null && (
+        <ConfirmDialog
+          open={suspendOpen}
+          title="장비 사용을 중지할까요?"
+          confirmLabel="사용 중지"
+          busyLabel="중지하는 중"
+          busy={suspendBusy}
+          error={suspendError}
+          onConfirm={() => {
+            void confirmSuspend();
+          }}
+          onCancel={() => {
+            setSuspendError(null);
+            setSuspendOpen(false);
+          }}
+        >
+          <p>"{equipment.name}"의 사용을 중지합니다.</p>
+          <p>
+            중지하는 동안 대여자에게는 대여 불가로 보이고 신청과 발급을 받지 않습니다. 장비 정보와
+            이력은 그대로 남고, 사용 재개로 되돌릴 수 있습니다.
+          </p>
+        </ConfirmDialog>
+      )}
       <BadgesBlock
         items={badges.data?.items}
         total={badges.data?.total}

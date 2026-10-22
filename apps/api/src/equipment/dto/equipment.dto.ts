@@ -88,8 +88,11 @@ export class EquipmentListQuery extends PageQuery {
   q?: string;
 }
 
-@ApiSchema({ name: "Equipment" })
-export class EquipmentResponse {
+/**
+ * 모든 장비 응답에 공통인 필드. 이름 있는 스키마가 아니다(역할별 스키마가 물려받는다).
+ * 사용 중지 여부(suspended)는 관리자 스키마에만 둔다. 대여자는 대여 가능·불가만 본다(사용자 결정 2026-10-22).
+ */
+export class EquipmentFields {
   @ApiProperty({
     description: "장비 식별자. 10진수 문자열(온체인에 기록하는 값).",
     pattern: ROW_ID_PATTERN,
@@ -115,23 +118,43 @@ export class EquipmentResponse {
   categoryName!: string | null;
 }
 
+/** 관리자 응답에만 있는 사용 중지 여부의 설명 */
+export const SUSPENDED_PROPERTY = {
+  description:
+    "사용 중지면 true(관리자 응답에만 있다). 관리자가 POST /api/equipment/{id}/suspend로 중지하고 /resume으로 재개한다. 사용 중지 장비는 available이 false이고 신청·발급할 수 없다. 대여자 응답에는 이 필드가 없고 available: false만 보인다.",
+} as const;
+
+/** 장비 등록·수정·사용 중지·재개(관리자 경로)의 응답 */
+@ApiSchema({ name: "Equipment" })
+export class EquipmentResponse extends EquipmentFields {
+  @ApiProperty(SUSPENDED_PROPERTY)
+  suspended!: boolean;
+}
+
+const AVAILABLE_PROPERTY = {
+  description:
+    "대여 가능 여부(DB 사본). 유효 배지(수령 전 승인·대여 중)가 없고 사용 중지가 아니면 true. 최종 유효 여부는 컨트랙트가 기준이다.",
+} as const;
+
+/** 장비 목록의 한 행(대여자). 사용 중지 여부 필드는 없다 */
 @ApiSchema({ name: "EquipmentListItem" })
-export class EquipmentListItemResponse extends EquipmentResponse {
-  @ApiProperty({
-    description:
-      "대여 가능 여부(DB 사본). 유효 배지(수령 전 승인·대여 중)가 없으면 true. 최종 유효 여부는 컨트랙트가 기준이다.",
-  })
+export class EquipmentListItemResponse extends EquipmentFields {
+  @ApiProperty(AVAILABLE_PROPERTY)
   available!: boolean;
 
   @ApiProperty({ description: "반영 대기 이벤트가 이 장비에 걸려 있으면 true." })
   pending!: boolean;
 }
 
-@ApiSchema({ name: "EquipmentPage" })
-export class EquipmentPageResponse {
-  @ApiProperty({ description: "최근 등록한 장비가 먼저다.", type: [EquipmentListItemResponse] })
-  items!: EquipmentListItemResponse[];
+/** 장비 목록의 한 행(관리자): 사용 중지 여부를 더한다 */
+@ApiSchema({ name: "EquipmentAdminListItem" })
+export class EquipmentAdminListItemResponse extends EquipmentListItemResponse {
+  @ApiProperty(SUSPENDED_PROPERTY)
+  suspended!: boolean;
+}
 
+/** 장비 목록의 쪽 정보(이름 있는 스키마가 아니다. 역할별 목록 스키마가 물려받는다) */
+export class EquipmentPageFields {
   @ApiProperty(PAGE_FIELDS.total)
   total!: number;
 
@@ -146,4 +169,21 @@ export class EquipmentPageResponse {
       "이 응답 전체가 아직 반영 전일 수 있으면 true(초기화 미반영). 값은 DB 사본 그대로 보인다.",
   })
   syncPending!: boolean;
+}
+
+/** 장비 목록(대여자). 행에 사용 중지 여부 필드가 없다 */
+@ApiSchema({ name: "EquipmentPage" })
+export class EquipmentPageResponse extends EquipmentPageFields {
+  @ApiProperty({ description: "최근 등록한 장비가 먼저다.", type: [EquipmentListItemResponse] })
+  items!: EquipmentListItemResponse[];
+}
+
+/** 장비 목록(관리자). 행에 사용 중지 여부가 있다 */
+@ApiSchema({ name: "EquipmentAdminPage" })
+export class EquipmentAdminPageResponse extends EquipmentPageFields {
+  @ApiProperty({
+    description: "최근 등록한 장비가 먼저다. 사용 중지 장비도 들어 있다(suspended: true).",
+    type: [EquipmentAdminListItemResponse],
+  })
+  items!: EquipmentAdminListItemResponse[];
 }

@@ -84,7 +84,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 (대상 장비 + 사유)",
     description:
-      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 장비가 없으면 not-found, 대여 불가 장비(유효 배지가 있음, DB 사본 기준)면 equipment-unavailable(409)이다. 최종 판단은 발급 때 컨트랙트가 한다.",
+      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 장비가 없으면 not-found, 대여 불가 장비(유효 배지가 있음(DB 사본 기준) 또는 관리자가 사용 중지)면 equipment-unavailable(409)이다. 대여자에게는 불가 사유를 나누지 않는다. 최종 판단은 발급 때 컨트랙트가 한다.",
   })
   @ApiCreatedResponse({ type: RentalRequestResponse })
   @ApiProblems("validation-failed", "origin-not-allowed", "not-found", "equipment-unavailable")
@@ -142,7 +142,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "발급 입력값 (관리자)",
     description:
-      "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 관리자가 본인 신청에도 발급할 수 있다. 사전 확인 순서: 신청에 배지 있음 → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다.",
+      "신청에서 발급 입력값(신청·장비 식별자, 대여자 지갑 주소)을 만들어 준다. 웹은 이 값을 그대로 issueBadge에 넣고 고칠 수 없게 한다. 관리자가 본인 신청에도 발급할 수 있다. 사전 확인 순서: 신청에 배지 있음 → 장비 사용 중지(equipment-suspended) → 장비에 유효 대여권 있음. 최종 판단은 컨트랙트가 한다(사용 중지는 컨트랙트가 모르는 API 사전 검사다).",
   })
   @ApiParam({
     name: "id",
@@ -150,7 +150,12 @@ export class RequestsController {
     schema: { type: "string", pattern: ROW_ID_PATTERN },
   })
   @ApiOkResponse({ type: IssueInputResponse })
-  @ApiProblems("not-found", "request-already-issued", "equipment-badge-active")
+  @ApiProblems(
+    "not-found",
+    "request-already-issued",
+    "equipment-suspended",
+    "equipment-badge-active",
+  )
   async issueInput(@Param("id") id: string): Promise<IssueInputResponse> {
     return this.requests.issueInput(id);
   }

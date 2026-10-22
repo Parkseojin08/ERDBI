@@ -32,6 +32,7 @@ export const errorCodes = [
   "equipment-unavailable",
   "request-already-issued",
   "equipment-badge-active",
+  "equipment-suspended",
 ] as const;
 
 export type ErrorCode = (typeof errorCodes)[number];
@@ -136,6 +137,29 @@ export const schemas = {
     required: { name: "string" },
     optional: { categoryId: "string", photo: "string" },
   },
+  EquipmentAdminListItem: {
+    required: {
+      id: "string",
+      name: "string",
+      hasPhoto: "boolean",
+      categoryId: "string|null",
+      categoryName: "string|null",
+      available: "boolean",
+      pending: "boolean",
+      suspended: "boolean",
+    },
+    optional: {},
+  },
+  EquipmentAdminPage: {
+    required: {
+      items: "array:EquipmentAdminListItem",
+      total: "number",
+      page: "number",
+      size: "number",
+      syncPending: "boolean",
+    },
+    optional: {},
+  },
   Equipment: {
     required: {
       id: "string",
@@ -143,6 +167,7 @@ export const schemas = {
       hasPhoto: "boolean",
       categoryId: "string|null",
       categoryName: "string|null",
+      suspended: "boolean",
     },
     optional: {},
   },
@@ -257,6 +282,7 @@ export const schemas = {
       categoryName: "string|null",
       available: "boolean",
       pending: "boolean",
+      suspended: "boolean",
     },
     optional: { holder: "ref:Holder|null" },
   },
@@ -343,6 +369,8 @@ export type EquipmentCategory = Model<"EquipmentCategory">;
 export type EquipmentCategoryList = Model<"EquipmentCategoryList">;
 export type EquipmentCategoryRequest = Model<"EquipmentCategoryRequest">;
 export type EquipmentPage = Model<"EquipmentPage">;
+export type EquipmentAdminListItem = Model<"EquipmentAdminListItem">;
+export type EquipmentAdminPage = Model<"EquipmentAdminPage">;
 export type RentalRequestCreate = Model<"RentalRequestCreate">;
 export type RentalRequest = Model<"RentalRequest">;
 export type RentalRequestPage = Model<"RentalRequestPage">;
@@ -377,7 +405,7 @@ export const signupMaxLength = { name: 50, department: 100, contact: 100 } as co
 /**
  * 웹이 부르는 엔드포인트. request·response는 스키마 이름이고 null은 본문 없음이다.
  * 명세의 경로·메서드·성공 상태·스키마와 같은지 테스트가 검사한다.
- * responseAnyOf가 있으면 성공 응답이 그 스키마들 중 하나다(장비 상세의 역할별 응답).
+ * responseAnyOf가 있으면 성공 응답이 그 스키마들 중 하나다(장비 목록·상세의 역할별 응답).
  */
 export const endpoints = {
   nonce: {
@@ -473,6 +501,7 @@ export const endpoints = {
     status: 200,
     request: null,
     response: "EquipmentPage",
+    responseAnyOf: ["EquipmentPage", "EquipmentAdminPage"],
   },
   equipmentCreate: {
     method: "POST",
@@ -492,6 +521,21 @@ export const endpoints = {
   equipmentUpdate: {
     method: "PATCH",
     path: "/api/equipment/{id}",
+    status: 200,
+    request: null,
+    response: "Equipment",
+  },
+  // 사용 중지·재개(관리자). 본문이 없고 응답은 장비(suspended 포함)다.
+  equipmentSuspend: {
+    method: "POST",
+    path: "/api/equipment/{id}/suspend",
+    status: 200,
+    request: null,
+    response: "Equipment",
+  },
+  equipmentResume: {
+    method: "POST",
+    path: "/api/equipment/{id}/resume",
     status: 200,
     request: null,
     response: "Equipment",

@@ -8,6 +8,7 @@ import {
   type EndpointName,
   type Equipment,
   type EquipmentAdminDetail,
+  type EquipmentAdminPage,
   type EquipmentCategory,
   type EquipmentCategoryList,
   type EquipmentCategoryRequest,
@@ -107,14 +108,18 @@ export interface ApiClient {
   me(): Promise<MeResponse>;
   /** POST /api/me */
   signup(body: SignupRequest): Promise<MeResponse>;
-  /** GET /api/equipment */
-  listEquipment(query?: PageQuery & { q?: string }): Promise<EquipmentPage>;
+  /** GET /api/equipment (관리자면 행마다 suspended가 있는 EquipmentAdminPage) */
+  listEquipment(query?: PageQuery & { q?: string }): Promise<EquipmentPage | EquipmentAdminPage>;
   /** GET /api/equipment/{id} */
   getEquipment(id: string): Promise<EquipmentDetail | EquipmentAdminDetail>;
   /** POST /api/equipment (multipart/form-data) */
   createEquipment(input: EquipmentInput & { name: string }): Promise<Equipment>;
   /** PATCH /api/equipment/{id} (multipart/form-data) */
   updateEquipment(id: string, input: EquipmentInput): Promise<Equipment>;
+  /** POST /api/equipment/{id}/suspend (관리자). 대여권이 유효하면 409 equipment-badge-active */
+  suspendEquipment(id: string): Promise<Equipment>;
+  /** POST /api/equipment/{id}/resume (관리자) */
+  resumeEquipment(id: string): Promise<Equipment>;
   /** POST /api/requests */
   createRequest(body: RentalRequestCreate): Promise<RentalRequest>;
   /** GET /api/requests (renterId는 관리자가 대상자별로 거를 때만 의미가 있다) */
@@ -307,16 +312,28 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     me: async () => expectModel("MeResponse", await request("me")),
     signup: async (body) => expectModel("MeResponse", await requestInLock("signup", { body })),
-    listEquipment: async (query = {}) =>
-      expectModel("EquipmentPage", await request("equipmentList", { query })),
+    listEquipment: async (query = {}): Promise<EquipmentPage | EquipmentAdminPage> => {
+      const value: unknown = await request("equipmentList", { query });
+      // 관리자 응답은 행마다 suspended가 있다. 행이 없으면 둘 다 맞으므로 어느 쪽으로 받아도 같다.
+      if (isModel("EquipmentAdminPage", value)) return value;
+      return expectModel("EquipmentPage", value);
+    },
     getEquipment: async (id): Promise<EquipmentDetail | EquipmentAdminDetail> => {
       const value: unknown = await request("equipmentGet", { id });
-      // holder 필드가 있으면 관리자 응답이다(대여자 응답에는 필드 자체가 없다).
-      if (typeof value === "object" && value !== null && "holder" in value) {
+      // suspended(필수)나 holder 필드가 있으면 관리자 응답이다(대여자 응답에는 두 필드 자체가 없다).
+      if (
+        typeof value === "object" &&
+        value !== null &&
+        ("suspended" in value || "holder" in value)
+      ) {
         return expectModel("EquipmentAdminDetail", value);
       }
       return expectModel("EquipmentDetail", value);
     },
+    suspendEquipment: async (id) =>
+      expectModel("Equipment", await request("equipmentSuspend", { id })),
+    resumeEquipment: async (id) =>
+      expectModel("Equipment", await request("equipmentResume", { id })),
     // 쿠키를 바꾸지 않는 요청이므로 일반 요청처럼 401일 때만 갱신 락을 쓴다.
     createEquipment: async (input) =>
       expectModel(

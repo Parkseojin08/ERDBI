@@ -52,6 +52,8 @@ export interface EquipmentDetail {
   readonly photoId: string | null;
   readonly categoryId: string | null;
   readonly categoryName: string | null;
+  /** 사용 중지 여부. 관리자 응답에만 있다(대여자는 available만 본다) */
+  readonly suspended?: boolean;
   readonly available: boolean;
   readonly pending: boolean;
   readonly holder?: {
@@ -157,6 +159,38 @@ export class EquipmentService {
     return this.equipment.findById(id);
   }
 
+  /**
+   * 사용 중지(사용자 결정 2026-10-21). 장비 행·사진은 그대로 둔다. 장비가 없으면 null.
+   * 이미 중지된 장비는 그대로 돌려준다(중지 시각을 바꾸지 않는다).
+   * 컨트랙트에 유효 대여권(activeBadgeIdByEquipment != 0)이 있으면 equipment-badge-active(409)다.
+   * 컨트랙트는 DB의 중지 여부를 모르므로 이 확인과 발급 사이의 경합은 막지 못한다(사전 검사).
+   */
+  async suspend(id: string): Promise<Equipment | null> {
+    const equipment = await this.equipment.findById(id);
+    if (equipment === null) {
+      return null;
+    }
+    if (equipment.suspended) {
+      return equipment;
+    }
+    if ((await this.chain.activeBadgeIdByEquipment(BigInt(id))) !== 0n) {
+      throw new ProblemException("equipment-badge-active");
+    }
+    return this.equipment.setSuspended(id, true);
+  }
+
+  /** 사용 재개. 중지되지 않은 장비는 그대로 돌려준다. 장비가 없으면 null. */
+  async resume(id: string): Promise<Equipment | null> {
+    const equipment = await this.equipment.findById(id);
+    if (equipment === null) {
+      return null;
+    }
+    if (!equipment.suspended) {
+      return equipment;
+    }
+    return this.equipment.setSuspended(id, false);
+  }
+
   /** 사진. 장비가 없거나, 사진이 없거나, R2에 객체가 없으면 null. */
   async getPhoto(id: string): Promise<StoredPhoto | null> {
     const equipment = await this.equipment.findById(id);
@@ -170,11 +204,18 @@ export class EquipmentService {
     return photo;
   }
 
-  /** 장비명 검색 목록. 대여 가능 여부는 DB 사본이다. 노드를 읽지 못하면 503이다. */
+  /**
+   * 장비명 검색 목록. 대여 가능 여부는 DB 사본이다. 노드를 읽지 못하면 503이다.
+   * 사용 중지 장비는 모든 역할의 목록에 남고 대여 불가(available: false)다(저장소가 계산한다).
+   * 사용 중지 여부(suspended)는 관리자 응답에만 넣는다. 그래서 요청마다 컨트랙트에서 관리자 여부를 읽고
+   * isAdmin으로 돌려준다(응답 모양은 컨트롤러가 정한다).
+   */
   async search(
+    user: User,
     q: string | undefined,
     page: PageRequest,
-  ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean }> {
+  ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean; isAdmin: boolean }> {
+    const isAdmin = await this.chain.isAdmin(user.walletAddress);
     const overview = await this.pending.overview();
     const keyword = q?.trim();
     const { items, total } = await this.equipment.search({
@@ -190,12 +231,15 @@ export class EquipmentService {
       page: page.page,
       size: page.size,
       syncPending: overview.reset,
+      isAdmin,
     };
   }
 
   /**
    * 장비 상세(7.4·7.5절). 값의 원천은 컨트랙트다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다.
    * 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다.
+   * 사용 중지 장비도 이력 조회를 위해 상세를 보인다. 중지 장비는 컨트랙트에 유효 대여권이 없어도
+   * 대여 불가(available: false)다. 사용 중지 여부(suspended)는 관리자 응답에만 넣는다.
    */
   async getDetail(user: User, id: string): Promise<EquipmentDetail> {
     const equipment = await this.equipment.findById(id);
@@ -213,10 +257,10 @@ export class EquipmentService {
         photoId: equipment.photoId,
         categoryId: equipment.categoryId,
         categoryName: equipment.categoryName,
-        available: true,
+        available: !equipment.suspended,
         pending: copy !== null,
       };
-      return isAdmin ? { ...base, holder: null } : base;
+      return isAdmin ? { ...base, suspended: equipment.suspended, holder: null } : base;
     }
     const view = await this.chain.badgeOf(activeId);
     if (view === null) {
@@ -246,6 +290,7 @@ export class EquipmentService {
     const mismatchReasons = holderMismatchOf(view.equipmentId, view.renter, id, holderRequest);
     return {
       ...base,
+      suspended: equipment.suspended,
       holder: {
         badgeId: activeId.toString(),
         borrower: {
