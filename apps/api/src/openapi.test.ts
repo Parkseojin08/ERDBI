@@ -60,6 +60,9 @@ describe("OpenAPI 명세", () => {
   const security = (path: string, method: "get" | "post" | "patch") =>
     document.paths[path]?.[method]?.security;
 
+  const conflict = (path: string, method: "get" | "post") =>
+    JSON.stringify(document.paths[path]?.[method]?.responses?.["409"] ?? {});
+
   const forbidden = (path: string, method: "get" | "post" | "patch" | "delete") =>
     document.paths[path]?.[method]?.responses?.["403"];
 
@@ -233,6 +236,12 @@ describe("OpenAPI 명세", () => {
         "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemResponse" } },
       },
     });
+  });
+
+  test("equipment-suspended는 관리자 발급 입력에만 적고 대여자 신청 409에는 없다", () => {
+    expect(conflict("/api/requests", "post")).toContain("equipment-unavailable");
+    expect(conflict("/api/requests", "post")).not.toContain("equipment-suspended");
+    expect(conflict("/api/requests/{id}/issue-input", "get")).toContain("equipment-suspended");
   });
 
   test("가입·관리자 권한 경로와 GET /api/me는 403 account-withdrawn을 적는다", () => {

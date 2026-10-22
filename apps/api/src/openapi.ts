@@ -37,8 +37,8 @@ function description(): string {
 - 사진은 JPEG·PNG·WebP만 받는다. 형식은 요청이 적은 Content-Type·파일 이름이 아니라 파일 앞부분으로 판단한다(\`photo-type-unsupported\`). 크기는 설정값 \`PHOTO_MAX_BYTES\`(기본 5242880바이트) 이하다(\`photo-too-large\`). 빈 파일은 \`validation-failed\`다.
 - 사진 주소는 \`/api/equipment/{id}/photo\`다. 장비 응답의 \`hasPhoto\`가 true일 때만 있다. 쿠키 인증이 필요하므로 웹은 같은 출처의 \`<img src>\`로 쓴다. 응답은 \`Cache-Control: no-store\`다.
 - 사진 교체는 새 객체 저장 → DB 갱신 → 이전 객체 삭제 순서다. 사진 삭제·장비 삭제는 없다.
-- 대여 불가 장비(수령 전 승인·대여 중인 배지가 있는 장비)는 신청할 수 없다: \`equipment-unavailable\`(409). 장비 목록의 \`available\`과 같은 DB 사본 기준 판정이다.
-- 장비 사용 중지(관리자, \`POST /api/equipment/{id}/suspend\`·\`/resume\`): 사용 중지 장비는 모든 역할의 목록·상세에 남고 \`available\`이 false다. 사용 중지 여부 \`suspended\`는 관리자 응답(\`Equipment\`·\`EquipmentAdminPage\`·\`EquipmentAdminListItem\`·\`EquipmentAdminDetail\`)에만 있다. 대여자 응답(\`EquipmentPage\`·\`EquipmentListItem\`·\`EquipmentDetail\`)에는 이 필드가 없다(대여자는 대여 가능·불가만 본다). 장비 목록·상세는 요청마다 컨트랙트에서 관리자 여부를 읽어 응답 모양을 정한다. 신청과 발급 입력 조회는 \`equipment-suspended\`(409)로 거부한다. 컨트랙트에 유효 대여권이 있는 장비는 중지할 수 없다(\`equipment-badge-active\`, 409). 중지 여부는 DB에만 있고 컨트랙트는 모르므로 API 사전 검사다. 장비 행·사진은 지우지 않는다.
+- 대여 불가 장비(수령 전 승인·대여 중인 배지가 있는 장비, 또는 관리자가 사용 중지한 장비)는 신청할 수 없다: \`equipment-unavailable\`(409). 장비 목록의 \`available\`과 같은 판정이다. 대여자에게는 불가 사유를 나누지 않는다.
+- 장비 사용 중지(관리자, \`POST /api/equipment/{id}/suspend\`·\`/resume\`): 사용 중지 장비는 모든 역할의 목록·상세에 남고 \`available\`이 false다. 사용 중지 여부 \`suspended\`는 관리자 응답(\`Equipment\`·\`EquipmentAdminPage\`·\`EquipmentAdminListItem\`·\`EquipmentAdminDetail\`)에만 있다. 대여자 응답(\`EquipmentPage\`·\`EquipmentListItem\`·\`EquipmentDetail\`)에는 이 필드가 없다(대여자는 대여 가능·불가만 본다). 장비 목록·상세는 요청마다 컨트랙트에서 관리자 여부를 읽어 응답 모양을 정한다. 신청은 대여 불가와 같은 \`equipment-unavailable\`(409)로 거부하고, 관리자 전용인 발급 입력 조회만 \`equipment-suspended\`(409)로 거부한다. 컨트랙트에 유효 대여권이 있는 장비는 중지할 수 없다(\`equipment-badge-active\`, 409). 중지 여부는 DB에만 있고 컨트랙트는 모르므로 API 사전 검사다. 장비 행·사진은 지우지 않는다.
 - 신청 상태는 \`REQUESTED\`(배지 없음)·\`ISSUED\`·\`RENTED\`·\`RETURNED\`다. 배지 사본으로 계산한다. 신청 반려·취소는 없다.
 - 신청 목록은 관리자면 전체, 대여자면 본인 신청만 돌려준다.
 - R2를 읽거나 쓰지 못하면 \`storage-unavailable\`(503)이다.

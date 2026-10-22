@@ -101,22 +101,27 @@ describe("RequestsService", () => {
       expect(await service.create(ALICE, { equipmentId: "1", reason: "a" })).not.toBeNull();
     });
 
-    test("사용 중지 장비는 equipment-suspended로 거부하고 신청을 만들지 않는다", async () => {
+    test("사용 중지 장비는 대여 불가와 같은 equipment-unavailable로 거부하고 신청을 만들지 않는다", async () => {
       repository.suspendedEquipment.add("1");
 
       await expect(
         service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
-      ).rejects.toMatchObject({ code: "equipment-suspended" });
+      ).rejects.toMatchObject({ code: "equipment-unavailable" });
       expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
     });
 
-    test("사용 중지와 대여 불가가 겹치면 사용 중지를 먼저 본다", async () => {
+    test("사용 중지와 대여 불가가 겹쳐도 equipment-unavailable 하나다", async () => {
       repository.suspendedEquipment.add("1");
       repository.unavailableEquipment.add("1");
 
       await expect(
         service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
-      ).rejects.toMatchObject({ code: "equipment-suspended" });
+      ).rejects.toMatchObject({ code: "equipment-unavailable" });
+    });
+
+    test("없는 장비는 사용 중지 검사 전에 null이다", async () => {
+      repository.suspendedEquipment.add("999");
+      expect(await service.create(ALICE, { equipmentId: "999", reason: "a" })).toBeNull();
     });
 
     test("재개하면 다시 신청할 수 있다", async () => {

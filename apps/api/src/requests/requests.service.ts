@@ -83,8 +83,9 @@ export class RequestsService {
 
   /**
    * 신청. 만든 직후에는 배지가 없어 상태가 신청이다. 장비가 없으면 null.
-   * 사용 중지 장비면 equipment-suspended(409), 대여 불가 장비(유효 배지 사본이 있음)면
-   * equipment-unavailable(409)로 거부한다. 중지를 먼저 본다.
+   * 사용 중지 장비와 대여 불가 장비(유효 배지 사본이 있음)는 같은 equipment-unavailable(409)로
+   * 거부한다. 대여자는 대여 가능·불가만 보므로 이 경로에서는 중지 상태를 드러내지 않는다
+   * (사용자 결정 2026-10-22).
    * 이 검사는 DB 사본 기준의 사전 검사이고, 최종 판단은 발급 때 컨트랙트가 한다.
    */
   async create(user: User, input: NewRequestInput): Promise<RentalRequest | null> {
@@ -93,7 +94,7 @@ export class RequestsService {
       return null;
     }
     if (suspended) {
-      throw new ProblemException("equipment-suspended");
+      throw new ProblemException("equipment-unavailable");
     }
     const available = await this.requests.isEquipmentAvailable(input.equipmentId);
     if (available === null) {

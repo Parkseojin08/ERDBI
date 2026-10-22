@@ -237,7 +237,7 @@ describe("장비 사용 중지·재개 경로", () => {
       });
     });
 
-    test("대여자의 신청은 409 equipment-suspended다(문구는 대여 불가와 같은 뜻)", async () => {
+    test("대여자의 신청은 409 equipment-unavailable이고 본문에 중지가 드러나지 않는다", async () => {
       const id = await register("신청 중지 장비");
       await post(`/${id}/suspend`, admin).expect(200);
       ctx.requests.equipment.set(id, "신청 중지 장비");
@@ -249,8 +249,8 @@ describe("장비 사용 중지·재개 경로", () => {
         .set("Cookie", cookieHeader({ erbdi_access: renter }))
         .send({ equipmentId: id, reason: "사유" })
         .expect(409);
-      expect(response.body).toMatchObject({ status: 409, code: "equipment-suspended" });
-      expect(response.body.title).toContain("대여할 수 없는");
+      expect(response.body).toMatchObject({ status: 409, code: "equipment-unavailable" });
+      expect(JSON.stringify(response.body)).not.toMatch(/suspend|중지/i);
     });
   });
 });
