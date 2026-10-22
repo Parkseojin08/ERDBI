@@ -34,6 +34,8 @@ export interface NewRequestInput {
 export interface RequestListFilter {
   /** 배지 상태로 거름. null은 배지 없음(신청 상태), 넣지 않으면 전체 */
   readonly badgeStatus?: BadgeStatusCode | null;
+  /** 대여자(users.id)로 거름. 관리자만 적용되며 대여자 요청에서는 무시한다 */
+  readonly renterId?: string;
 }
 
 /** 목록의 한 행: 처리 중 표시를 더한다 */
@@ -101,7 +103,7 @@ export class RequestsService {
   }
 
   /**
-   * 신청 목록. 관리자는 전체, 대여자면 본인 신청만 본다.
+   * 신청 목록. 관리자는 전체(renterId가 있으면 그 대여자만), 대여자면 본인 신청만 본다.
    * 노드를 읽지 못하면 chain-unavailable(503)이다(범위를 정할 수 없다).
    * 행마다 처리 중 표시를 더하고 초기화 미반영이면 전체 처리 중을 둔다.
    */
@@ -113,9 +115,11 @@ export class RequestsService {
     const window = toPageWindow(page);
     const isAdmin = await this.chain.isAdmin(user.walletAddress);
     const overview = await this.pending.overview();
+    // 대여자는 renterId를 무시하고 본인 신청만 본다. 관리자는 renterId가 있으면 그 사용자의 신청만 본다.
+    const userId = isAdmin ? filter.renterId : user.id;
     const { items, total } = await this.requests.search({
       ...window,
-      ...(isAdmin ? {} : { userId: user.id }),
+      ...(userId === undefined ? {} : { userId }),
       ...(filter.badgeStatus === undefined ? {} : { badgeStatus: filter.badgeStatus }),
     });
     return {

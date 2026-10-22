@@ -1,6 +1,6 @@
 // 신청 요청·응답 형식(2026-10-13 확정). 신청 사유는 request.reason(TEXT)이라 길이 상한이 없다.
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, Matches } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, Matches } from "class-validator";
 import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
 import { RequiredText } from "../../common/validation.ts";
 import { BADGE_STATUS_CODES } from "../requests.repository.ts";
@@ -37,6 +37,15 @@ export class RentalRequestListQuery extends PageQuery {
   @IsOptional()
   @IsIn(REQUEST_STATUSES, { message: `${REQUEST_STATUSES.join("·")} 중 하나여야 한다` })
   status?: RequestStatus;
+
+  @ApiPropertyOptional({
+    description:
+      "대여자 식별자(users.id, UUID)로 거른다. 관리자만 쓴다(대여자는 무시하고 본인 신청만 본다). 없으면 전체.",
+    format: "uuid",
+  })
+  @IsOptional()
+  @IsUUID("all", { message: "UUID 형식이어야 한다" })
+  renterId?: string;
 }
 
 @ApiSchema({ name: "RentalRequestEquipment" })

@@ -182,6 +182,23 @@ describe("RequestsService", () => {
       });
     });
 
+    test("관리자는 renterId로 대여자 한 명의 신청만 본다", async () => {
+      const page = await service.search(ADMIN, { renterId: "bob" }, PAGE);
+      expect(page.items.map((item) => item.reason)).toEqual(["b2", "b1"]);
+      expect(page.total).toBe(2);
+    });
+
+    test("관리자의 renterId는 배지 상태 거름과 함께 쓴다", async () => {
+      const page = await service.search(ADMIN, { renterId: "alice", badgeStatus: "RENTED" }, PAGE);
+      expect(page.items.map((item) => item.reason)).toEqual(["a1"]);
+    });
+
+    test("대여자의 renterId는 무시하고 본인 신청만 본다", async () => {
+      const page = await service.search(ALICE, { renterId: "bob" }, PAGE);
+      expect(page.total).toBe(2);
+      expect(page.items.every((item) => item.requester.id === "alice")).toBe(true);
+    });
+
     test("페이지 번호와 크기로 나눈다", async () => {
       const page = await service.search(ADMIN, {}, { page: 2, size: 3 });
       expect(page).toMatchObject({ total: 4, page: 2, size: 3 });
