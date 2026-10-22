@@ -19,7 +19,7 @@ await client.connect();
 try {
   await client.query("BEGIN");
   await client.query(`
-    DROP TABLE IF EXISTS request, equipment, users, badge_event, badge, sync_state, schema_migrations;
+    DROP TABLE IF EXISTS request, equipment, equipment_category, users, badge_event, badge, sync_state, schema_migrations;
     DROP TYPE IF EXISTS badge_status, badge_event_type;
   `);
   await client.query("COMMIT");
