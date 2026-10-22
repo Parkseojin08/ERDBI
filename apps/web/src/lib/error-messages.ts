@@ -5,6 +5,10 @@ import type { ErrorCode } from "./api-schema.ts";
 
 const WEB_ADDRESS_HINT = "웹을 http://localhost:5173 주소로 열었는지 확인하세요.";
 
+/** 사용 중지된 장비에 발급하려 할 때의 안내(관리자 화면). */
+export const equipmentSuspendedMessage =
+  "사용 중지된 장비라 발급할 수 없습니다. 장비 상세에서 사용을 재개한 뒤 다시 시도하세요.";
+
 export const apiErrorMessages: Record<ErrorCode, string> = {
   "validation-failed": "입력값이 올바르지 않습니다.",
   "malformed-request": "요청 형식이 올바르지 않습니다.",
@@ -33,10 +37,23 @@ export const apiErrorMessages: Record<ErrorCode, string> = {
   "equipment-unavailable": "지금 대여할 수 없는 장비라 신청할 수 없습니다.",
   "request-already-issued": "이미 대여권이 발급된 신청입니다.",
   "equipment-badge-active": "이 장비에는 이미 유효한 대여권이 있어 발급할 수 없습니다.",
+  // 관리자 전용(발급 입력 조회). 대여자는 중지 장비를 equipment-unavailable로 받는다.
+  "equipment-suspended": equipmentSuspendedMessage,
   "internal-error": "서버에서 오류가 났습니다. 잠시 뒤 다시 시도하세요.",
   "chain-unavailable":
     "노드 또는 컨트랙트를 읽을 수 없습니다. 로컬 노드가 켜져 있고 컨트랙트가 배포됐는지 확인하세요.",
 };
+
+/**
+ * 장비 사용 중지·재개의 오류 문구. equipment-badge-active는 발급 입력 조회와 같은 코드라
+ * 공통 문구(발급 기준)를 쓰지 않고 중지 동작에 맞는 문구로 바꾼다.
+ */
+export function describeSuspendError(error: unknown): string {
+  if (error instanceof ApiError && error.code === "equipment-badge-active") {
+    return "대여권이 발급됐거나 대여 중인 장비는 사용 중지할 수 없습니다. 반납 확인을 마친 뒤 다시 시도하세요.";
+  }
+  return describeError(error);
+}
 
 /** 신청 상세에서 API가 not-found일 때의 확정 문구(개발 6단계 2.4). */
 export const requestNotFoundMessage = "신청을 찾을 수 없습니다.";

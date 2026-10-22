@@ -7,6 +7,12 @@ import { type ApiClient, ApiError } from "../../lib/api-client.ts";
 import { type Equipment, equipmentNameMaxLength } from "../../lib/api-schema.ts";
 import { describeError } from "../../lib/error-messages.ts";
 
+/**
+ * 수정 양식이 쓰는 장비 값. 장비 상세는 역할별 응답이라 관리자 응답에만 suspended가 있으므로
+ * 양식은 suspended를 요구하지 않는다(수정은 중지 여부를 바꾸지 않는다).
+ */
+export type EditableEquipment = Omit<Equipment, "suspended">;
+
 export interface EquipmentFormErrors {
   name?: string;
   photo?: string;
@@ -84,7 +90,7 @@ export async function createEquipment(
  */
 export async function updateEquipment(
   api: Pick<ApiClient, "updateEquipment">,
-  current: Equipment,
+  current: EditableEquipment,
   input: EquipmentSaveInput,
 ): Promise<EquipmentSaveResult> {
   const name = validateEquipmentName(input.name);

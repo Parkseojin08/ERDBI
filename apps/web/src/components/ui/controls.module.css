@@ -23,6 +23,13 @@
   border-color: var(--color-disabled-surface);
 }
 
+/* 실행 중(사용 재개 등)에는 흐리게 하지 않고 보조 모양을 유지한다(전역 aria-busy 규칙보다 우선). */
+.secondary[aria-busy="true"]:disabled {
+  color: var(--color-accent);
+  background: var(--color-surface-card);
+  border-color: var(--color-border-control);
+}
+
 /* 링크로 쓰는 버튼(신청, 수정 등). 버튼과 같은 높이·여백을 가진다. */
 .buttonLink {
   display: inline-flex;
