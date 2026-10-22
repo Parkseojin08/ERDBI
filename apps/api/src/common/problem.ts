@@ -31,6 +31,7 @@ export const PROBLEMS = {
   "equipment-unavailable": { status: 409, title: "대여 불가 장비라 신청할 수 없다" },
   "request-already-issued": { status: 409, title: "이미 대여권이 발급된 신청이다" },
   "equipment-badge-active": { status: 409, title: "장비에 유효한 대여권이 있다" },
+  "equipment-suspended": { status: 409, title: "사용 중지된 장비다" },
   "payload-too-large": { status: 413, title: "요청 본문이 너무 크다" },
   "photo-too-large": { status: 413, title: "사진이 크기 상한을 넘는다" },
   "unsupported-media-type": { status: 415, title: "지원하지 않는 본문 형식이다" },

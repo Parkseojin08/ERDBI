@@ -1,5 +1,6 @@
 // equipment 테이블의 SQL(DB 테이블 목록 3.2). 이 테이블을 쓰는 SQL은 여기에만 둔다.
 // badge는 읽기만 한다(대여 가능 여부의 DB 사본). 장비 삭제는 없다(원문에 없는 기능).
+// 대신 사용 중지(suspended_at)를 둔다(사용자 결정 2026-10-21). 행·사진은 그대로 두고 재개할 수 있다.
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseError, type Pool } from "pg";
 import { escapeLike, type PageWindow } from "../common/pagination.ts";
@@ -17,6 +18,8 @@ export interface Equipment {
   readonly categoryId: string | null;
   /** 분류 이름. 미분류면 null */
   readonly categoryName: string | null;
+  /** 사용 중지면 true(suspended_at이 있다) */
+  readonly suspended: boolean;
 }
 
 /** 목록의 한 행: 대여 가능 여부(DB 사본)를 더한다 */
@@ -52,7 +55,8 @@ export interface EquipmentSearch extends PageWindow {
 
 const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId",
   e.category_id::text AS "categoryId",
-  (SELECT c.name FROM equipment_category c WHERE c.id = e.category_id) AS "categoryName"`;
+  (SELECT c.name FROM equipment_category c WHERE c.id = e.category_id) AS "categoryName",
+  e.suspended_at IS NOT NULL AS suspended`;
 
 /** PostgreSQL foreign_key_violation. equipment의 외래 키는 category_id 하나다 */
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -138,15 +142,31 @@ export class EquipmentRepository {
   }
 
   /**
+   * 사용 중지·재개. 중지는 이미 중지된 장비의 시각을 바꾸지 않는다(COALESCE). 장비가 없으면 null.
+   * 유효 대여권 확인(컨트랙트)은 서비스가 이 호출 전에 한다(사전 검사).
+   */
+  async setSuspended(id: string, suspended: boolean): Promise<Equipment | null> {
+    const { rows } = await this.pool.query<Equipment>(
+      `UPDATE equipment e
+       SET suspended_at = CASE WHEN $2::boolean THEN COALESCE(e.suspended_at, now()) ELSE NULL END
+       WHERE e.id = $1
+       RETURNING ${COLUMNS}`,
+      [id, suspended],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
    * 장비명 검색 목록(백엔드 API 설계 5절). 검색어가 장비명에 들어 있으면 맞는다(대소문자 구분 없음).
    * 대여 가능 여부는 DB 사본으로 계산한다. 최근 등록한 장비가 먼저다.
+   * 사용 중지 장비는 유효 배지가 없어도 대여 불가다(신청 사전 검사도 중지를 먼저 거부한다).
    */
   async search(search: EquipmentSearch): Promise<{ items: EquipmentListItem[]; total: number }> {
     const pattern = search.q === undefined || search.q === "" ? null : `%${escapeLike(search.q)}%`;
     const where = `($1::text IS NULL OR e.name ILIKE $1 ESCAPE '\\')`;
     const [items, count] = await Promise.all([
       this.pool.query<EquipmentListItem>(
-        `SELECT ${COLUMNS}, ${AVAILABLE} AS available
+        `SELECT ${COLUMNS}, (e.suspended_at IS NULL AND ${AVAILABLE}) AS available
          FROM equipment e WHERE ${where}
          ORDER BY e.id DESC LIMIT $2 OFFSET $3`,
         [pattern, search.limit, search.offset],

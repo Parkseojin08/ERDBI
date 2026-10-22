@@ -67,6 +67,7 @@ describe("장비 상세·배지 이력 경로", () => {
         hasPhoto: false,
         categoryId: null,
         categoryName: null,
+        suspended: false,
         available: true,
         pending: false,
       });

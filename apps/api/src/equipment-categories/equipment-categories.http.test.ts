@@ -175,6 +175,7 @@ describe("장비 분류 경로", () => {
         hasPhoto: false,
         categoryId,
         categoryName: "카메라류",
+        suspended: false,
       });
     });
 

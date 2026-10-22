@@ -113,6 +113,12 @@ export class EquipmentResponse {
 
   @ApiProperty({ description: "장비 분류 이름. 미분류면 null.", nullable: true, type: "string" })
   categoryName!: string | null;
+
+  @ApiProperty({
+    description:
+      "사용 중지면 true(관리자가 POST /api/equipment/{id}/suspend로 중지, /resume으로 재개). 사용 중지 장비는 available이 false이고 신청·발급할 수 없다. 목록·상세·배지 이력은 그대로 볼 수 있다.",
+  })
+  suspended!: boolean;
 }
 
 @ApiSchema({ name: "EquipmentListItem" })

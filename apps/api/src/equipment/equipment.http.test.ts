@@ -177,6 +177,7 @@ describe("장비 경로", () => {
         hasPhoto: false,
         categoryId: null,
         categoryName: null,
+        suspended: false,
       });
       expect(ctx.photos.calls).toEqual([]);
     });
@@ -310,6 +311,7 @@ describe("장비 경로", () => {
         hasPhoto: true,
         categoryId: null,
         categoryName: null,
+        suspended: false,
       });
       expect(ctx.photos.calls).toEqual([]);
     });
@@ -330,6 +332,7 @@ describe("장비 경로", () => {
         hasPhoto: true,
         categoryId: null,
         categoryName: null,
+        suspended: false,
       });
       expect(newId).not.toBe(oldId);
       expect(ctx.photos.calls).toEqual([`put ${newId}`, `delete ${oldId}`]);
@@ -440,6 +443,7 @@ describe("장비 경로", () => {
             hasPhoto: false,
             categoryId: null,
             categoryName: null,
+            suspended: false,
             available: true,
             pending: false,
           },
@@ -449,6 +453,7 @@ describe("장비 경로", () => {
             hasPhoto: false,
             categoryId: null,
             categoryName: null,
+            suspended: false,
             available: false,
             pending: false,
           },
@@ -458,6 +463,7 @@ describe("장비 경로", () => {
             hasPhoto: false,
             categoryId: null,
             categoryName: null,
+            suspended: false,
             available: true,
             pending: false,
           },
@@ -508,6 +514,7 @@ describe("장비 경로", () => {
         hasPhoto: false,
         categoryId: null,
         categoryName: null,
+        suspended: false,
         available: true,
         pending: false,
       });

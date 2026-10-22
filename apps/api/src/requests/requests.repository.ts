@@ -133,6 +133,15 @@ export class RequestsRepository {
     return rows[0]?.available ?? null;
   }
 
+  /** 장비가 사용 중지인지(equipment.suspended_at이 있는지). 장비가 없으면 null. */
+  async isEquipmentSuspended(equipmentId: string): Promise<boolean | null> {
+    const { rows } = await this.pool.query<{ suspended: boolean }>(
+      "SELECT suspended_at IS NOT NULL AS suspended FROM equipment WHERE id = $1",
+      [equipmentId],
+    );
+    return rows[0]?.suspended ?? null;
+  }
+
   async findById(id: string): Promise<RentalRequest | null> {
     const { rows } = await this.pool.query<RentalRequestRow>(`${SELECT} WHERE r.id = $1`, [id]);
     const row = rows[0];

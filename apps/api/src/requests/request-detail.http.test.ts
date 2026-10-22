@@ -141,6 +141,41 @@ describe("신청 상세·발급 입력 경로", () => {
       ctx.chain.badges.delete("13");
     });
 
+    test("사용 중지 장비의 신청은 equipment-suspended(409). 신청 배지 확인 뒤, 유효 대여권 확인 전이다", async () => {
+      ctx.requests.suspendedEquipment.add("1");
+      try {
+        // 장비에 유효 대여권이 있어도 사용 중지를 먼저 본다.
+        ctx.chain.badges.set("13", {
+          requestId: "999",
+          equipmentId: "1",
+          renter: other.wallet.address,
+          status: 1,
+        });
+        const response = await get(`/api/requests/${requestId}/issue-input`, admin.access).expect(
+          409,
+        );
+        expect(response.headers["content-type"]).toContain("application/problem+json");
+        expect(response.body).toMatchObject({ status: 409, code: "equipment-suspended" });
+        ctx.chain.badges.delete("13");
+
+        // 신청에 배지가 있으면 request-already-issued가 먼저다.
+        ctx.chain.badges.set("12", {
+          requestId,
+          equipmentId: "1",
+          renter: owner.wallet.address,
+          status: 2,
+        });
+        expect(
+          (await get(`/api/requests/${requestId}/issue-input`, admin.access).expect(409)).body.code,
+        ).toBe("request-already-issued");
+      } finally {
+        ctx.requests.suspendedEquipment.delete("1");
+      }
+      // 재개하면 다시 입력값을 받는다.
+      ctx.chain.badges.clear();
+      await get(`/api/requests/${requestId}/issue-input`, admin.access).expect(200);
+    });
+
     test("없는 신청·형식 오류는 not-found(404)", async () => {
       expect((await get("/api/requests/999/issue-input", admin.access).expect(404)).body.code).toBe(
         "not-found",

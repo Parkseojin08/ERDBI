@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -70,6 +71,7 @@ function toResponse(equipment: Equipment): EquipmentResponse {
     hasPhoto: equipment.photoId !== null,
     categoryId: equipment.categoryId,
     categoryName: equipment.categoryName,
+    suspended: equipment.suspended,
   };
 }
 
@@ -99,6 +101,7 @@ function toDetailResponse(
     hasPhoto: detail.photoId !== null,
     categoryId: detail.categoryId,
     categoryName: detail.categoryName,
+    suspended: detail.suspended,
     available: detail.available,
     pending: detail.pending,
   };
@@ -125,7 +128,7 @@ export class EquipmentController {
   @ApiOperation({
     summary: "장비명 검색 목록, 대여 가능 여부",
     description:
-      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게도 가능·불가만 보인다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
+      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게도 가능·불가만 보인다. 사용 중지 장비는 모든 역할의 목록에 suspended: true, available: false(대여 불가)로 나온다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
   })
   @ApiOkResponse({ type: EquipmentPageResponse })
   @ApiProblems("validation-failed", "chain-unavailable")
@@ -138,6 +141,7 @@ export class EquipmentController {
         hasPhoto: item.photoId !== null,
         categoryId: item.categoryId,
         categoryName: item.categoryName,
+        suspended: item.suspended,
         available: item.available,
         pending: item.pending,
       })),
@@ -188,7 +192,7 @@ export class EquipmentController {
   @ApiOperation({
     summary: "장비 상세",
     description:
-      "값의 원천은 컨트랙트다. 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다. 관리자에게는 권한자 정보(배지 식별자, 대여자, 배지 상태)를 더 준다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다.",
+      "값의 원천은 컨트랙트다. 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다. 관리자에게는 권한자 정보(배지 식별자, 대여자, 배지 상태)를 더 준다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다. 사용 중지 장비도 이력 조회를 위해 대여자·관리자 모두 볼 수 있고 suspended: true, available: false다(신청·발급은 막는다). 이때 holder(관리자)는 컨트랙트 값 그대로다.",
   })
   @ApiParam(ID_PARAM)
   @ApiExtraModels(EquipmentDetailResponse, EquipmentAdminDetailResponse)
@@ -292,6 +296,48 @@ export class EquipmentController {
             ...(photo === undefined ? {} : { photo }),
             ...(categoryId === undefined ? {} : { categoryId }),
           });
+    if (equipment === null) {
+      throw new ProblemException("not-found");
+    }
+    return toResponse(equipment);
+  }
+
+  @Post(":id/suspend")
+  @RequireAdmin()
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "장비 사용 중지 (관리자)",
+    description:
+      "장비 행·사진은 지우지 않는다. 사용 중지 장비는 목록·상세에서 대여 불가(available: false)로 보이고 신청·발급 입력 조회가 equipment-suspended(409)로 거부된다. 컨트랙트에 유효 대여권(수령 전 승인·대여 중)이 있으면 equipment-badge-active(409)다. 이미 중지된 장비는 그대로 200으로 돌려준다(중지 시각을 바꾸지 않는다). 본문은 없다. 컨트랙트는 DB의 중지 여부를 모르므로 이 검사는 사전 검사다.",
+  })
+  @ApiParam(ID_PARAM)
+  @ApiOkResponse({ type: EquipmentResponse })
+  @ApiProblems("origin-not-allowed", "not-found", "equipment-badge-active", "chain-unavailable")
+  async suspend(@Param("id") id: string): Promise<EquipmentResponse> {
+    const rowId = parseRowId(id);
+    const equipment = rowId === null ? null : await this.equipment.suspend(rowId);
+    if (equipment === null) {
+      throw new ProblemException("not-found");
+    }
+    return toResponse(equipment);
+  }
+
+  @Post(":id/resume")
+  @RequireAdmin()
+  @HttpCode(200)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "장비 사용 재개 (관리자)",
+    description:
+      "사용 중지를 푼다. 유효 대여권이 없으면 다시 대여 가능으로 보이고 신청·발급할 수 있다. 중지되지 않은 장비는 그대로 200으로 돌려준다. 본문은 없다.",
+  })
+  @ApiParam(ID_PARAM)
+  @ApiOkResponse({ type: EquipmentResponse })
+  @ApiProblems("origin-not-allowed", "not-found")
+  async resume(@Param("id") id: string): Promise<EquipmentResponse> {
+    const rowId = parseRowId(id);
+    const equipment = rowId === null ? null : await this.equipment.resume(rowId);
     if (equipment === null) {
       throw new ProblemException("not-found");
     }

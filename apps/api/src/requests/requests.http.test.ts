@@ -140,6 +140,21 @@ describe("신청 경로", () => {
       await post({ equipmentId: "50", reason: "사유" }, alice.access).expect(201);
     });
 
+    test("사용 중지 장비는 equipment-suspended(409)이고 신청을 만들지 않는다", async () => {
+      ctx.requests.equipment.set("51", "중지 장비");
+      ctx.requests.suspendedEquipment.add("51");
+      const before = (await list("?size=100", admin.access).expect(200)).body.total;
+
+      const response = await post({ equipmentId: "51", reason: "사유" }, alice.access).expect(409);
+
+      expect(response.headers["content-type"]).toContain("application/problem+json");
+      expect(response.body).toMatchObject({ status: 409, code: "equipment-suspended" });
+      expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before);
+
+      ctx.requests.suspendedEquipment.delete("51");
+      await post({ equipmentId: "51", reason: "사유" }, alice.access).expect(201);
+    });
+
     test("없는 장비는 not-found(404)", async () => {
       for (const equipmentId of ["999", "9999999999999999999"]) {
         const response = await post({ equipmentId, reason: "사유" }, alice.access).expect(404);
