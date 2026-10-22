@@ -60,6 +60,9 @@ describe("OpenAPI 명세", () => {
   const security = (path: string, method: "get" | "post" | "patch") =>
     document.paths[path]?.[method]?.security;
 
+  const forbidden = (path: string, method: "get" | "post" | "patch" | "delete") =>
+    document.paths[path]?.[method]?.responses?.["403"];
+
   /** 응답 본문의 필드가 스키마의 필드와 같고, 필수 필드가 모두 있는지 본다. */
   function expectMatchesSchema(body: object, name: string): void {
     const { properties = {}, required = [] } = schema(name);
@@ -224,6 +227,39 @@ describe("OpenAPI 명세", () => {
       content: {
         "application/problem+json": { schema: { $ref: "#/components/schemas/ProblemResponse" } },
       },
+    });
+  });
+
+  test("가입·관리자 권한 경로와 GET /api/me는 403 account-withdrawn을 적는다", () => {
+    for (const [path, method] of [
+      ["/api/me", "get"],
+      ["/api/me", "patch"],
+      ["/api/me/withdraw", "post"],
+      ["/api/equipment", "get"],
+      ["/api/equipment", "post"],
+      ["/api/equipment/{id}", "get"],
+      ["/api/equipment/{id}", "patch"],
+      ["/api/equipment/{id}/badges", "get"],
+      ["/api/equipment/{id}/photo", "get"],
+      ["/api/equipment-categories", "get"],
+      ["/api/equipment-categories", "post"],
+      ["/api/equipment-categories/{id}", "patch"],
+      ["/api/equipment-categories/{id}", "delete"],
+      ["/api/requests", "get"],
+      ["/api/requests", "post"],
+      ["/api/requests/{id}", "get"],
+      ["/api/requests/{id}/issue-input", "get"],
+      ["/api/statistics", "get"],
+      ["/api/transactions/{hash}", "get"],
+      ["/api/users", "get"],
+    ] as const) {
+      expect(forbidden(path, method), `${method} ${path}`).toMatchObject({
+        description: expect.stringContaining("account-withdrawn"),
+      });
+    }
+    // 가입(POST /api/me)은 가입 전에 쓰는 경로라 넣지 않는다.
+    expect(forbidden("/api/me", "post")).not.toMatchObject({
+      description: expect.stringContaining("account-withdrawn"),
     });
   });
 

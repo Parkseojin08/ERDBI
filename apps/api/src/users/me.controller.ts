@@ -44,10 +44,10 @@ export class MeController {
   @ApiOperation({
     summary: "내 정보, 관리자 여부",
     description:
-      "로그인 상태 확인에 쓴다(웹은 토큰을 읽지 못한다). 가입 전에도 200이며 registered가 false다. 관리자 여부는 컨트랙트에서 읽으므로 노드가 내려가 있으면 chain-unavailable이다.",
+      "로그인 상태 확인에 쓴다(웹은 토큰을 읽지 못한다). 가입 전에도 200이며 registered가 false다. 탈퇴 계정이면 account-withdrawn(403)이다. 관리자 여부는 컨트랙트에서 읽으므로 노드가 내려가 있으면 chain-unavailable이다.",
   })
   @ApiOkResponse({ type: MeResponse })
-  @ApiProblems("chain-unavailable")
+  @ApiProblems("account-withdrawn", "chain-unavailable")
   getMe(@WalletAddress() address: LowercaseAddress): Promise<MeResponse> {
     return this.users.getMe(address);
   }
