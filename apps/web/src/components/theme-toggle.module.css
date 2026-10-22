@@ -1,0 +1,60 @@
+/* 화면 테마 전환 버튼. 헤더에 늘 보이며 색 값은 토큰만 쓴다. 누른 상태는 바탕·경계선과 "켜짐" 글자로 함께 알린다.
+ * 기본 button 규칙보다 선택자를 높여 hover·pressed가 덮이지 않게 한다. */
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-min-size);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-md);
+}
+
+.toggle:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-inset);
+  border-color: var(--color-border-control);
+}
+
+.toggle:active {
+  background: var(--color-surface-inset);
+  border-color: var(--color-border-control);
+}
+
+.toggle[aria-pressed="true"] {
+  color: var(--color-accent);
+  background: var(--color-surface-accent-soft);
+  border-color: var(--color-accent);
+}
+
+.toggle[aria-pressed="true"]:hover {
+  color: var(--color-accent-hover);
+  background: var(--color-surface-accent-soft);
+  border-color: var(--color-accent-hover);
+}
+
+.icon {
+  flex: none;
+  inline-size: 18px;
+  block-size: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.state {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+
+.toggle[aria-pressed="true"] .state {
+  color: var(--color-accent);
+}
