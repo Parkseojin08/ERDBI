@@ -1,8 +1,9 @@
 // equipment 테이블의 SQL(DB 테이블 목록 3.2). 이 테이블을 쓰는 SQL은 여기에만 둔다.
 // badge는 읽기만 한다(대여 가능 여부의 DB 사본). 장비 삭제는 없다(원문에 없는 기능).
 import { Inject, Injectable } from "@nestjs/common";
-import type { Pool } from "pg";
+import { DatabaseError, type Pool } from "pg";
 import { escapeLike, type PageWindow } from "../common/pagination.ts";
+import { ProblemException } from "../common/problem.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
 import { availableSql } from "./availability.ts";
 
@@ -53,6 +54,22 @@ const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId",
   e.category_id::text AS "categoryId",
   (SELECT c.name FROM equipment_category c WHERE c.id = e.category_id) AS "categoryName"`;
 
+/** PostgreSQL foreign_key_violation. equipment의 외래 키는 category_id 하나다 */
+const FOREIGN_KEY_VIOLATION = "23503";
+
+/**
+ * 서비스가 분류를 확인한 뒤 쓰기 전에 그 분류가 지워지면 외래 키 위반이 난다.
+ * 500이 아니라 사전 확인과 같은 validation-failed(categoryId)로 돌려준다.
+ */
+function rethrowMissingCategory(error: unknown): never {
+  if (error instanceof DatabaseError && error.code === FOREIGN_KEY_VIOLATION) {
+    throw new ProblemException("validation-failed", {
+      errors: [{ field: "categoryId", message: "없는 장비 분류다" }],
+    });
+  }
+  throw error;
+}
+
 /** 유효 배지가 없다 = 대여 가능(신청 사전 검사와 같은 판정, availability.ts) */
 const AVAILABLE = availableSql("e.id");
 
@@ -64,12 +81,15 @@ export class EquipmentRepository {
     this.pool = pool;
   }
 
+  /** 분류가 그사이 지워졌으면 validation-failed(categoryId)를 던진다 */
   async create(equipment: NewEquipment): Promise<Equipment> {
-    const { rows } = await this.pool.query<Equipment>(
-      `INSERT INTO equipment AS e (name, photo_id, category_id) VALUES ($1, $2, $3::bigint)
-       RETURNING ${COLUMNS}`,
-      [equipment.name, equipment.photoId, equipment.categoryId ?? null],
-    );
+    const { rows } = await this.pool
+      .query<Equipment>(
+        `INSERT INTO equipment AS e (name, photo_id, category_id) VALUES ($1, $2, $3::bigint)
+         RETURNING ${COLUMNS}`,
+        [equipment.name, equipment.photoId, equipment.categoryId ?? null],
+      )
+      .catch(rethrowMissingCategory);
     const created = rows[0];
     if (created === undefined) {
       throw new Error("equipment INSERT가 행을 돌려주지 않았다");
@@ -88,25 +108,28 @@ export class EquipmentRepository {
   /**
    * 수정: 넣은 값만 바꾸고 수정 전 photo_id를 함께 돌려준다(행을 잠가 같은 문장에서 읽는다).
    * 동시에 두 번 교체해도 각 요청이 자기가 밀어낸 photo_id를 받는다. 장비가 없으면 null.
+   * 지정한 분류가 그사이 지워졌으면 validation-failed(categoryId)를 던진다.
    */
   async update(id: string, changes: EquipmentChanges): Promise<UpdatedEquipment | null> {
-    const { rows } = await this.pool.query<Equipment & { previousPhotoId: string | null }>(
-      `UPDATE equipment e
+    const result = await this.pool
+      .query<Equipment & { previousPhotoId: string | null }>(
+        `UPDATE equipment e
        SET name = COALESCE($2, e.name),
            photo_id = COALESCE($3::uuid, e.photo_id),
            category_id = CASE WHEN $4::boolean THEN $5::bigint ELSE e.category_id END
        FROM (SELECT id, photo_id FROM equipment WHERE id = $1 FOR UPDATE) old
        WHERE e.id = old.id
        RETURNING ${COLUMNS}, old.photo_id AS "previousPhotoId"`,
-      [
-        id,
-        changes.name ?? null,
-        changes.photoId ?? null,
-        changes.categoryId !== undefined,
-        changes.categoryId ?? null,
-      ],
-    );
-    const row = rows[0];
+        [
+          id,
+          changes.name ?? null,
+          changes.photoId ?? null,
+          changes.categoryId !== undefined,
+          changes.categoryId ?? null,
+        ],
+      )
+      .catch(rethrowMissingCategory);
+    const row = result.rows[0];
     if (row === undefined) {
       return null;
     }
