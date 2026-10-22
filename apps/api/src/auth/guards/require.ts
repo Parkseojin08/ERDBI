@@ -17,12 +17,12 @@ export function RequireLogin(): MethodDecorator {
   );
 }
 
-/** 권한 "가입": 로그인 + 가입을 마친 사용자. */
+/** 권한 "가입": 로그인 + 가입을 마친 사용자. 탈퇴 계정이면 account-withdrawn(403)이다. */
 export function RequireRegistered(): MethodDecorator {
   return applyDecorators(
     UseGuards(LoginGuard, RegisteredGuard),
     ApiCookieAuth(ACCESS_COOKIE),
-    ApiProblems("unauthenticated", "not-registered"),
+    ApiProblems("unauthenticated", "not-registered", "account-withdrawn"),
   );
 }
 
@@ -31,6 +31,12 @@ export function RequireAdmin(): MethodDecorator {
   return applyDecorators(
     UseGuards(LoginGuard, RegisteredGuard, AdminGuard),
     ApiCookieAuth(ACCESS_COOKIE),
-    ApiProblems("unauthenticated", "not-registered", "admin-required", "chain-unavailable"),
+    ApiProblems(
+      "unauthenticated",
+      "not-registered",
+      "account-withdrawn",
+      "admin-required",
+      "chain-unavailable",
+    ),
   );
 }

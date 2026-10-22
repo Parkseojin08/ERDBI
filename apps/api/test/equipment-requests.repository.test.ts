@@ -87,6 +87,8 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
         id: expect.stringMatching(/^[1-9]\d*$/),
         name: `${marker} 노트북`,
         photoId: null,
+        categoryId: null,
+        categoryName: null,
       });
       expect(await equipment.findById(created.id)).toEqual(created);
     });
@@ -109,14 +111,26 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
 
       const renamed = await equipment.update(created.id, { name: "새 이름" });
       expect(renamed).toEqual({
-        equipment: { id: created.id, name: "새 이름", photoId: first },
+        equipment: {
+          id: created.id,
+          name: "새 이름",
+          photoId: first,
+          categoryId: null,
+          categoryName: null,
+        },
         previousPhotoId: first,
       });
 
       const second = newPhotoId();
       const replaced = await equipment.update(created.id, { photoId: second });
       expect(replaced).toEqual({
-        equipment: { id: created.id, name: "새 이름", photoId: second },
+        equipment: {
+          id: created.id,
+          name: "새 이름",
+          photoId: second,
+          categoryId: null,
+          categoryName: null,
+        },
         previousPhotoId: first,
       });
       expect(await equipment.findById(created.id)).toEqual(replaced?.equipment);

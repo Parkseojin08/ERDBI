@@ -89,3 +89,29 @@
   min-inline-size: var(--size-field-min);
   padding-inline-end: var(--space-8);
 }
+
+/* 세로 묶음 안의 단독 버튼을 글자 길이만큼만 쓴다. */
+.selfStart {
+  align-self: flex-start;
+}
+
+/* 목록 위의 거름 상자 묶음(상태, 대상자). 좁은 화면에서는 줄을 바꾼다. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-6);
+}
+
+.filterGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-inline-size: 0;
+}
+
+/* 긴 이름·부서가 상자를 화면 밖으로 밀지 않게 한다. */
+.filters select {
+  max-inline-size: 100%;
+}

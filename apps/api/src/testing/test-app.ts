@@ -9,6 +9,7 @@ import { configureApp } from "../app.setup.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import type { AppConfig } from "../config/config.ts";
 import { EquipmentRepository } from "../equipment/equipment.repository.ts";
+import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage } from "../infra/r2/photo.storage.ts";
 import { RequestsRepository } from "../requests/requests.repository.ts";
@@ -17,6 +18,7 @@ import {
   FakeChainService,
   FakePhotoStorage,
   InMemoryBadgesRepository,
+  InMemoryEquipmentCategoryRepository,
   InMemoryEquipmentRepository,
   InMemoryRequestsRepository,
   InMemoryUsersRepository,
@@ -57,6 +59,7 @@ export interface TestApp {
   readonly users: InMemoryUsersRepository;
   readonly chain: FakeChainService;
   readonly equipment: InMemoryEquipmentRepository;
+  readonly categories: InMemoryEquipmentCategoryRepository;
   readonly requests: InMemoryRequestsRepository;
   readonly badges: InMemoryBadgesRepository;
   readonly photos: FakePhotoStorage;
@@ -67,6 +70,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   const users = new InMemoryUsersRepository();
   const chain = new FakeChainService();
   const equipment = new InMemoryEquipmentRepository();
+  const categories = new InMemoryEquipmentCategoryRepository(equipment);
   const requests = new InMemoryRequestsRepository();
   const badges = new InMemoryBadgesRepository();
   const photos = new FakePhotoStorage();
@@ -79,6 +83,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     .useValue(chain)
     .overrideProvider(EquipmentRepository)
     .useValue(equipment)
+    .overrideProvider(EquipmentCategoryRepository)
+    .useValue(categories)
     .overrideProvider(RequestsRepository)
     .useValue(requests)
     .overrideProvider(BadgesRepository)
@@ -96,6 +102,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     users,
     chain,
     equipment,
+    categories,
     requests,
     badges,
     photos,

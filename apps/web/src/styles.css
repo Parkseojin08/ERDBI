@@ -47,6 +47,9 @@
   --color-disabled-text: #566071;
   --color-disabled-surface: #e6e9ef;
 
+  /* 확인 창 뒤를 덮는 막 */
+  --color-scrim: rgb(22 29 40 / 0.45);
+
   /* 간격 (4px 단위) */
   --space-1: 4px;
   --space-2: 8px;
@@ -140,6 +143,8 @@
   --color-disabled-text: #97a1b1;
   --color-disabled-surface: #283140;
 
+  --color-scrim: rgb(0 0 0 / 0.6);
+
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
 }
 
@@ -161,12 +166,14 @@ body {
 /* 문단 여백은 쓰지 않는다. 간격은 화면의 세로 묶음(gap)이 맡는다. 플렉스 안의 기본 여백이 쌓이는 것을 막는다. */
 p,
 h1,
-h2 {
+h2,
+h3 {
   margin: 0;
 }
 
 h1,
-h2 {
+h2,
+h3 {
   line-height: var(--line-height-tight);
 }
 
@@ -179,6 +186,11 @@ h1 {
 
 h2 {
   font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+h3 {
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
 }
 

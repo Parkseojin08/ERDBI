@@ -7,6 +7,7 @@ import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
+import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage, type StoredPhoto } from "../infra/r2/photo.storage.ts";
 import type { BadgeHistoryItemResponse } from "../requests/dto/request-detail.dto.ts";
@@ -26,12 +27,17 @@ export interface NewEquipmentInput {
   readonly name: string;
   /** 사진은 선택이다 */
   readonly photo?: ValidPhoto;
+  /** 분류 식별자. 없으면 미분류(2026-10-22 결정) */
+  readonly categoryId?: string;
 }
 
-/** 바꿀 값만 넣는다 */
+/**
+ * 바꿀 값만 넣는다. categoryId는 undefined면 그대로 두고, null이면 미분류로 바꾼다.
+ */
 export interface EquipmentChangesInput {
   readonly name?: string;
   readonly photo?: ValidPhoto;
+  readonly categoryId?: string | null;
 }
 
 /** 목록의 한 행: 처리 중 표시를 더한다 */
@@ -44,6 +50,8 @@ export interface EquipmentDetail {
   readonly id: string;
   readonly name: string;
   readonly photoId: string | null;
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
   readonly available: boolean;
   readonly pending: boolean;
   readonly holder?: {
@@ -70,6 +78,7 @@ export class EquipmentService {
   private readonly chain: ChainService;
   private readonly users: UsersRepository;
   private readonly requests: RequestsRepository;
+  private readonly categories: EquipmentCategoryRepository;
 
   constructor(
     equipment: EquipmentRepository,
@@ -79,7 +88,9 @@ export class EquipmentService {
     chain: ChainService,
     users: UsersRepository,
     requests: RequestsRepository,
+    categories: EquipmentCategoryRepository,
   ) {
+    this.categories = categories;
     this.equipment = equipment;
     this.photos = photos;
     this.badges = badges;
@@ -89,14 +100,15 @@ export class EquipmentService {
     this.requests = requests;
   }
 
-  /** 등록. 사진이 있으면 R2에 먼저 저장하고 DB에는 식별자만 둔다. */
+  /** 등록. 분류는 먼저 확인하고(없으면 사진을 올리기 전에 거부), 사진이 있으면 R2에 저장한 뒤 식별자만 둔다. */
   async create(input: NewEquipmentInput): Promise<Equipment> {
+    const categoryId = await this.checkCategory(input.categoryId ?? null);
     if (input.photo === undefined) {
-      return this.equipment.create({ name: input.name, photoId: null });
+      return this.equipment.create({ name: input.name, photoId: null, categoryId });
     }
     const photoId = await this.storePhoto(input.photo);
     try {
-      return await this.equipment.create({ name: input.name, photoId });
+      return await this.equipment.create({ name: input.name, photoId, categoryId });
     } catch (error) {
       await this.discardPhoto(photoId, "장비 등록 실패");
       throw error;
@@ -109,11 +121,14 @@ export class EquipmentService {
    * (r2:cleanup이 지운다) 요청은 성공이다. 장비가 없으면 null.
    */
   async update(id: string, input: EquipmentChangesInput): Promise<Equipment | null> {
+    const changes = {
+      ...(input.name === undefined ? {} : { name: input.name }),
+      ...(input.categoryId === undefined
+        ? {}
+        : { categoryId: await this.checkCategory(input.categoryId) }),
+    };
     if (input.photo === undefined) {
-      const updated = await this.equipment.update(
-        id,
-        input.name === undefined ? {} : { name: input.name },
-      );
+      const updated = await this.equipment.update(id, changes);
       return updated?.equipment ?? null;
     }
     // 없는 장비에는 사진을 올리지 않는다.
@@ -123,10 +138,7 @@ export class EquipmentService {
     const photoId = await this.storePhoto(input.photo);
     let updated: Awaited<ReturnType<EquipmentRepository["update"]>>;
     try {
-      updated = await this.equipment.update(id, {
-        photoId,
-        ...(input.name === undefined ? {} : { name: input.name }),
-      });
+      updated = await this.equipment.update(id, { ...changes, photoId });
     } catch (error) {
       await this.discardPhoto(photoId, "장비 수정 실패");
       throw error;
@@ -199,6 +211,8 @@ export class EquipmentService {
         id: equipment.id,
         name: equipment.name,
         photoId: equipment.photoId,
+        categoryId: equipment.categoryId,
+        categoryName: equipment.categoryName,
         available: true,
         pending: copy !== null,
       };
@@ -219,6 +233,8 @@ export class EquipmentService {
       id: equipment.id,
       name: equipment.name,
       photoId: equipment.photoId,
+      categoryId: equipment.categoryId,
+      categoryName: equipment.categoryName,
       available: false,
       pending,
     };
@@ -275,6 +291,22 @@ export class EquipmentService {
       page: page.page,
       size: page.size,
     };
+  }
+
+  /**
+   * 분류 식별자 확인. null(미분류)은 그대로 두고, 없는 분류면 validation-failed(400)다.
+   * 분류 목록에 있는 값만 장비에 쓴다(외래 키가 마지막으로 지킨다).
+   */
+  private async checkCategory(categoryId: string | null): Promise<string | null> {
+    if (categoryId === null) {
+      return null;
+    }
+    if ((await this.categories.findById(categoryId)) === null) {
+      throw new ProblemException("validation-failed", {
+        errors: [{ field: "categoryId", message: "없는 장비 분류다" }],
+      });
+    }
+    return categoryId;
   }
 
   private async storePhoto(photo: ValidPhoto): Promise<string> {

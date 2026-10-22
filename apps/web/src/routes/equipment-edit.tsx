@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { AdminGate } from "../components/admin-gate.tsx";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
-import { RegisteredGate } from "../components/registered-gate.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
+import { CATEGORIES_QUERY_KEY, UNCATEGORIZED_LABEL } from "../features/categories/categories.ts";
 import {
   createEquipment,
   type EquipmentFormErrors,
@@ -19,20 +20,12 @@ import { describeError } from "../lib/error-messages.ts";
 
 const editRoute = getRouteApi("/equipment/$id/edit");
 
-/** 장비 등록(관리자). 장비명은 필수, 사진은 선택이다. */
-export function EquipmentNewPage() {
-  return <RegisteredGate admin>{() => <EquipmentForm current={null} />}</RegisteredGate>;
-}
-
-/** 장비 수정(관리자). 장비명을 고치거나 사진을 고르면 교체한다. 사진 삭제는 없다. */
+/**
+ * 장비 수정(관리자). 장비명·분류를 고치거나 사진을 고르면 교체한다. 사진 삭제는 없다.
+ * 장비 등록은 관리자 페이지의 "장비 등록" 항목에 있다.
+ */
 export function EquipmentEditPage() {
-  return (
-    <RegisteredGate admin>
-      {() => {
-        return <EquipmentEdit />;
-      }}
-    </RegisteredGate>
-  );
+  return <AdminGate>{() => <EquipmentEdit />}</AdminGate>;
 }
 
 function EquipmentEdit() {
@@ -63,10 +56,22 @@ function EquipmentEdit() {
   return <EquipmentForm current={detail.data} />;
 }
 
-function EquipmentForm({ current }: { current: Equipment | null }) {
+/**
+ * 장비 등록·수정 양식. current가 null이면 등록이다.
+ * embedded면 관리자 페이지 안에 들어가므로 카드 없이 그리고 제목을 h2로 둔다.
+ */
+export function EquipmentForm({
+  current,
+  embedded = false,
+}: {
+  current: Equipment | null;
+  embedded?: boolean;
+}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(current?.name ?? "");
+  // ""은 미분류다. 수정이면 지금 분류에서 시작한다.
+  const [categoryId, setCategoryId] = useState(current?.categoryId ?? "");
   const [photo, setPhoto] = useState<File | null>(null);
   const [errors, setErrors] = useState<EquipmentFormErrors>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -74,12 +79,25 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
   // 같은 파일을 다시 고를 수 있도록 선택 창을 비울 때 바꾸는 값.
   const [fileKey, setFileKey] = useState(0);
 
+  const categories = useQuery({
+    queryKey: CATEGORIES_QUERY_KEY,
+    queryFn: () => api.listCategories(),
+    retry: false,
+  });
+  const categoryItems = categories.data?.items ?? [];
+  // 목록이 아직 없거나(불러오는 중·실패) 목록에 없는 지금 분류도 고른 값으로 보이게 한다.
+  const currentMissing =
+    current?.categoryId && !categoryItems.some((item) => item.id === current.categoryId)
+      ? { id: current.categoryId, name: current.categoryName ?? "지금 분류" }
+      : null;
+
   async function submit() {
+    if (busy) return;
     setBusy(true);
     setMessage(null);
     setErrors({});
     try {
-      const input = { name, photo };
+      const input = { name, photo, categoryId };
       const result = current
         ? await updateEquipment(api, current, input)
         : await createEquipment(api, input);
@@ -102,9 +120,12 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
     void submit();
   }
 
-  return (
-    <section className={layout.card}>
-      <h1>{current ? "장비 수정" : "장비 등록"}</h1>
+  const Heading = embedded ? "h2" : "h1";
+  const busyLabel = current ? "저장하는 중" : "등록하는 중";
+
+  const form = (
+    <>
+      <Heading>{current ? "장비 수정" : "장비 등록"}</Heading>
       <form className={layout.stack} onSubmit={handleSubmit} noValidate>
         <label>
           장비명
@@ -113,17 +134,63 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
             value={name}
             maxLength={equipmentNameMaxLength * 2}
             aria-invalid={errors.name ? "true" : "false"}
-            disabled={busy}
+            aria-describedby={errors.name ? "equipment-name-error" : undefined}
+            readOnly={busy}
             onChange={(event) => {
               setName(event.target.value);
             }}
           />
           {errors.name && (
-            <span className={feedback.fieldError} role="alert">
+            <span id="equipment-name-error" className={feedback.fieldError} role="alert">
               {errors.name}
             </span>
           )}
         </label>
+
+        <label>
+          분류 (선택)
+          <select
+            name="categoryId"
+            value={categoryId}
+            aria-describedby="equipment-category-hint"
+            onChange={(event) => {
+              if (!busy) setCategoryId(event.target.value);
+            }}
+          >
+            <option value="">{UNCATEGORIZED_LABEL}</option>
+            {currentMissing && <option value={currentMissing.id}>{currentMissing.name}</option>}
+            {categoryItems.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+          <span id="equipment-category-hint" className={`${feedback.muted} ${feedback.hint}`}>
+            {categories.isPending
+              ? "분류 목록을 불러오는 중입니다."
+              : categoryItems.length === 0 && !categories.isError
+                ? "등록된 분류가 없습니다. 관리자 페이지의 장비 분류 관리에서 추가할 수 있습니다."
+                : "고르지 않으면 미분류입니다."}
+          </span>
+        </label>
+        {categories.isError && (
+          <div className={layout.actions}>
+            <p className={feedback.error} role="alert">
+              분류 목록을 불러오지 못했습니다. {describeError(categories.error)}
+            </p>
+            <button
+              type="button"
+              className={controls.secondary}
+              disabled={categories.isFetching}
+              aria-busy={categories.isFetching}
+              onClick={() => {
+                void categories.refetch();
+              }}
+            >
+              {categories.isFetching ? "불러오는 중" : "분류 다시 불러오기"}
+            </button>
+          </div>
+        )}
 
         {current && (
           <div className={layout.stack}>
@@ -185,11 +252,24 @@ function EquipmentForm({ current }: { current: Equipment | null }) {
         )}
         <div className={layout.actions}>
           <button type="submit" disabled={busy} aria-busy={busy}>
-            {current ? "수정 저장" : "등록"}
+            {busy ? busyLabel : current ? "수정 저장" : "등록"}
           </button>
-          <Link to="/">취소</Link>
+          {current ? (
+            <Link to="/equipment/$id" params={{ id: current.id }} className={controls.textLink}>
+              취소
+            </Link>
+          ) : (
+            !embedded && (
+              <Link to="/" className={controls.textLink}>
+                취소
+              </Link>
+            )
+          )}
         </div>
       </form>
-    </section>
+    </>
   );
+
+  if (embedded) return <div className={layout.stack}>{form}</div>;
+  return <section className={`${layout.card} ${layout.stack}`}>{form}</section>;
 }

@@ -182,9 +182,9 @@ describe("POST /api/me (가입)", () => {
     expect(await ctx.users.findByWalletAddress(wallet.address)).toBeNull();
   });
 
-  test("PUT·PATCH·DELETE /me는 없다(가입 정보 수정·탈퇴 없음)", async () => {
+  test("PUT·DELETE /me는 없다(수정은 PATCH, 탈퇴는 POST /me/withdraw)", async () => {
     const { access } = await login(ctx, createTestWallet());
-    for (const method of ["put", "patch", "delete"] as const) {
+    for (const method of ["put", "delete"] as const) {
       const agent = request(ctx.server);
       const response = await agent[method]("/api/me")
         .set("Origin", ctx.config.webOrigin)

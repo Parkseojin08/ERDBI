@@ -1,11 +1,18 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
 import { type IssuedRefreshToken, TokenService } from "../auth/token.service.ts";
+import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { MeResponse } from "./dto/me.response.ts";
+import type { ProfileRequest } from "./dto/profile.request.ts";
 import type { SignupRequest } from "./dto/signup.request.ts";
-import { type User, UsersRepository } from "./users.repository.ts";
+import {
+  type User,
+  type UserProfileValues,
+  type UserSummary,
+  UsersRepository,
+} from "./users.repository.ts";
 
 function toMe(address: LowercaseAddress, user: User | null, isAdmin: boolean): MeResponse {
   return {
@@ -43,15 +50,65 @@ export class UsersService {
       this.users.findByWalletAddress(address),
       this.chain.isAdmin(address),
     ]);
+    if (user !== null && !user.isUser) {
+      throw new ProblemException("account-withdrawn");
+    }
     return toMe(address, user, isAdmin);
+  }
+
+  /**
+   * 가입 정보 수정(2026-10-22 결정): 이름·부서·연락처만 바꾼다. 지갑 주소는 바꾸지 않는다.
+   * 수정한 값을 돌려준다. RegisteredGuard 뒤에서만 부른다.
+   */
+  async updateProfile(
+    address: LowercaseAddress,
+    input: ProfileRequest,
+  ): Promise<UserProfileValues> {
+    const updated = await this.users.updateProfile(address, {
+      name: input.name,
+      department: input.department,
+      contact: input.contact,
+    });
+    if (updated === null) {
+      throw new ProblemException("not-registered");
+    }
+    return { name: updated.name, department: updated.department, contact: updated.contact };
+  }
+
+  /**
+   * 사용자 목록(2026-10-22 사용자 결정): 관리자 신청 화면의 대상자 select용.
+   * 가입한 사용자 전체(신청 기록 유무와 무관), 탈퇴 계정 제외. AdminGuard 뒤에서만 부른다.
+   */
+  async listRegistered(page: PageRequest): Promise<Page<UserSummary>> {
+    const window = toPageWindow(page);
+    const { items, total } = await this.users.listRegistered(window);
+    return { items, total, page: page.page, size: page.size };
+  }
+
+  /**
+   * 회원 탈퇴(2026-10-22 결정): 계정을 비활성화한다. 신청·배지 이력은 두고, refresh 해시를 비운다.
+   * 관리자 지갑은 탈퇴할 수 없다. 관리자 판정은 컨트랙트(isAdmin)로 한다.
+   */
+  async withdraw(address: LowercaseAddress): Promise<void> {
+    if (await this.chain.isAdmin(address)) {
+      throw new ProblemException("admin-withdrawal-denied");
+    }
+    if (!(await this.users.withdraw(address))) {
+      throw new ProblemException("not-registered");
+    }
   }
 
   /**
    * 가입(백엔드 API 설계 4절·4.1): users 행을 만들며 refresh token 해시를 함께 저장한다.
    * 지갑 주소는 로그인으로 검증된 소문자 값만 쓴다(요청 본문으로 받지 않는다).
-   * 이미 가입한 지갑이면 already-registered(409).
+   * 이미 가입한 지갑이면 already-registered(409), 탈퇴 계정이면 account-withdrawn(403)이다.
+   * 탈퇴 계정은 다시 가입하지 않고 같은 지갑으로 로그인해 복구한다(2026-10-22 결정).
    */
   async signup(address: LowercaseAddress, input: SignupRequest): Promise<SignupResult> {
+    const existing = await this.users.findByWalletAddress(address);
+    if (existing !== null) {
+      throw new ProblemException(existing.isUser ? "already-registered" : "account-withdrawn");
+    }
     // 응답에 넣을 관리자 여부를 먼저 읽는다. 노드를 읽지 못하면 행을 만들기 전에 멈춘다.
     const isAdmin = await this.chain.isAdmin(address);
     const refresh = await this.tokens.issueRefreshToken(address);
@@ -65,7 +122,11 @@ export class UsersService {
       refresh,
     );
     if (user === null) {
-      throw new ProblemException("already-registered");
+      // 확인과 생성 사이에 같은 지갑의 행이 생긴 경우다. 그 행의 상태로 다시 판정한다.
+      const raced = await this.users.findByWalletAddress(address);
+      throw new ProblemException(
+        raced !== null && !raced.isUser ? "account-withdrawn" : "already-registered",
+      );
     }
     return { me: toMe(address, user, isAdmin), refresh };
   }

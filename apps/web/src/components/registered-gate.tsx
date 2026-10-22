@@ -10,15 +10,9 @@ type RegisteredMe = MeResponse & { registered: true };
 
 /**
  * 가입한 사용자에게만 화면을 보인다. 로그인·가입 전이면 로그인 화면으로 보낸다.
- * 관리자 화면이면 admin을 켠다. 권한 검사는 API가 요청마다 하고, 여기서는 안내만 한다.
+ * 관리자 화면은 AdminGate를 쓴다(관리자 여부를 다시 받은 뒤에만 그린다).
  */
-export function RegisteredGate({
-  admin = false,
-  children,
-}: {
-  admin?: boolean;
-  children: (me: RegisteredMe) => ReactNode;
-}) {
+export function RegisteredGate({ children }: { children: (me: RegisteredMe) => ReactNode }) {
   const me = useMe();
 
   if (me.isPending) {
@@ -49,16 +43,6 @@ export function RegisteredGate({
 
   const data = me.data;
   if (!data?.registered) return <Navigate to="/login" />;
-
-  if (admin && !data.isAdmin) {
-    return (
-      <section className={layout.card}>
-        <p className={feedback.error} role="alert">
-          관리자만 쓸 수 있는 화면입니다.
-        </p>
-      </section>
-    );
-  }
 
   return <>{children({ ...data, registered: true })}</>;
 }

@@ -33,6 +33,13 @@ export function validateEquipmentName(input: string): { value: string; error: st
   return { value, error: null };
 }
 
+/** 저장 입력. categoryId는 분류 식별자이고 ""이면 미분류다. 등록은 생략하면 보내지 않는다. */
+export interface EquipmentSaveInput {
+  name: string;
+  photo: File | null;
+  categoryId?: string;
+}
+
 export type EquipmentSaveResult =
   | { kind: "ok"; equipment: Equipment }
   | { kind: "invalid"; errors: EquipmentFormErrors }
@@ -54,12 +61,16 @@ function toFailure(error: unknown, action: string): EquipmentSaveResult {
 /** 장비를 등록한다. 사진은 없어도 된다. */
 export async function createEquipment(
   api: Pick<ApiClient, "createEquipment">,
-  input: { name: string; photo: File | null },
+  input: EquipmentSaveInput,
 ): Promise<EquipmentSaveResult> {
   const name = validateEquipmentName(input.name);
   if (name.error) return { kind: "invalid", errors: { name: name.error } };
   try {
-    const equipment = await api.createEquipment({ name: name.value, photo: input.photo });
+    const equipment = await api.createEquipment({
+      name: name.value,
+      photo: input.photo,
+      ...(input.categoryId !== undefined ? { categoryId: input.categoryId } : {}),
+    });
     return { kind: "ok", equipment };
   } catch (error) {
     return toFailure(error, "장비 등록");
@@ -67,23 +78,29 @@ export async function createEquipment(
 }
 
 /**
- * 장비를 수정한다. 장비명이 달라졌을 때만 이름을, 사진을 골랐을 때만 사진을 보낸다.
- * 둘 다 아니면 요청하지 않는다(API는 하나 이상을 요구한다).
+ * 장비를 수정한다. 장비명이 달라졌을 때만 이름을, 사진을 골랐을 때만 사진을,
+ * 분류가 달라졌을 때만 분류를 보낸다. 바꾼 내용이 없으면 요청하지 않는다.
+ * 분류만 바꾸고 사진이 없으면 장비명도 함께 보낸다(명세: name·photo 중 하나는 있어야 한다).
  */
 export async function updateEquipment(
   api: Pick<ApiClient, "updateEquipment">,
   current: Equipment,
-  input: { name: string; photo: File | null },
+  input: EquipmentSaveInput,
 ): Promise<EquipmentSaveResult> {
   const name = validateEquipmentName(input.name);
   if (name.error) return { kind: "invalid", errors: { name: name.error } };
   const nameChanged = name.value !== current.name;
-  if (!nameChanged && !input.photo) {
+  const categoryChanged =
+    input.categoryId !== undefined && input.categoryId !== (current.categoryId ?? "");
+  if (!nameChanged && !input.photo && !categoryChanged) {
     return { kind: "invalid", errors: { form: "바꾼 내용이 없습니다." } };
   }
   try {
     const equipment = await api.updateEquipment(current.id, {
-      ...(nameChanged ? { name: name.value } : {}),
+      ...(nameChanged || (categoryChanged && !input.photo) ? { name: name.value } : {}),
+      ...(categoryChanged && input.categoryId !== undefined
+        ? { categoryId: input.categoryId }
+        : {}),
       photo: input.photo,
     });
     return { kind: "ok", equipment };

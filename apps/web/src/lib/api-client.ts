@@ -8,6 +8,9 @@ import {
   type EndpointName,
   type Equipment,
   type EquipmentAdminDetail,
+  type EquipmentCategory,
+  type EquipmentCategoryList,
+  type EquipmentCategoryRequest,
   type EquipmentDetail,
   type EquipmentPage,
   type ErrorCode,
@@ -20,6 +23,7 @@ import {
   type Model,
   type NonceResponse,
   type Problem,
+  type ProfileRequest,
   type RentalRequest,
   type RentalRequestCreate,
   type RentalRequestDetail,
@@ -29,6 +33,8 @@ import {
   type SignupRequest,
   type Statistics,
   type TransactionStatus,
+  type UserPage,
+  type UserProfile,
 } from "./api-schema.ts";
 
 /** 브라우저 안 모든 탭이 함께 쓰는 갱신 락 이름. */
@@ -70,6 +76,8 @@ export interface ApiClientOptions {
   lock?: LockRunner;
   /** 갱신까지 실패해 로그인이 풀렸을 때 불린다. 로그인 화면으로 보내는 데 쓴다. */
   onSessionExpired?: () => void;
+  /** 어느 요청이든 탈퇴 계정(account-withdrawn)으로 거부됐을 때 불린다. 로그아웃 상태로 돌리는 데 쓴다. */
+  onAccountWithdrawn?: () => void;
 }
 
 /** 목록 조회의 쪽 지정. 생략하면 API 기본값(1쪽, 20행)이다. */
@@ -78,9 +86,13 @@ export type PageQuery = {
   size?: number;
 };
 
-/** 장비 등록·수정의 입력. 사진은 파일 1개이고 없으면 보내지 않는다. */
+/**
+ * 장비 등록·수정의 입력. 사진은 파일 1개이고 없으면 보내지 않는다.
+ * categoryId는 분류 식별자이고 빈 문자열이면 미분류다. undefined면 보내지 않는다.
+ */
 export interface EquipmentInput {
   name?: string;
+  categoryId?: string;
   photo?: File | null;
 }
 
@@ -105,8 +117,10 @@ export interface ApiClient {
   updateEquipment(id: string, input: EquipmentInput): Promise<Equipment>;
   /** POST /api/requests */
   createRequest(body: RentalRequestCreate): Promise<RentalRequest>;
-  /** GET /api/requests */
-  listRequests(query?: PageQuery & { status?: RequestStatus }): Promise<RentalRequestPage>;
+  /** GET /api/requests (renterId는 관리자가 대상자별로 거를 때만 의미가 있다) */
+  listRequests(
+    query?: PageQuery & { status?: RequestStatus; renterId?: string },
+  ): Promise<RentalRequestPage>;
   /** GET /api/requests/{id} */
   getRequest(id: string): Promise<RentalRequestDetail>;
   /** GET /api/requests/{id}/issue-input */
@@ -117,8 +131,24 @@ export interface ApiClient {
   listEquipmentBadges(id: string, query?: PageQuery): Promise<BadgeHistoryPage>;
   /** GET /api/statistics */
   getStatistics(): Promise<Statistics>;
+  /** PATCH /api/me (이름·부서·연락처. 지갑 주소는 바꾸지 않는다) */
+  updateProfile(body: ProfileRequest): Promise<UserProfile>;
+  /** POST /api/me/withdraw (204). 쿠키를 지우므로 갱신 락 안에서 보낸다. */
+  withdraw(): Promise<void>;
+  /** GET /api/users (관리자, 대상자 select용 가입 사용자 한 쪽) */
+  listUsers(query?: PageQuery): Promise<UserPage>;
+  /** GET /api/equipment-categories */
+  listCategories(): Promise<EquipmentCategoryList>;
+  /** POST /api/equipment-categories (관리자) */
+  createCategory(body: EquipmentCategoryRequest): Promise<EquipmentCategory>;
+  /** PATCH /api/equipment-categories/{id} (관리자) */
+  updateCategory(id: string, body: EquipmentCategoryRequest): Promise<EquipmentCategory>;
+  /** DELETE /api/equipment-categories/{id} (관리자, 204). 사용 중이면 409 category-in-use */
+  deleteCategory(id: string): Promise<void>;
   /** 로그인이 풀렸을 때 부를 함수를 정한다(화면 쪽에서 나중에 연결한다). */
   setSessionExpiredHandler(handler: (() => void) | undefined): void;
+  /** 탈퇴 계정 응답(403 account-withdrawn)을 받았을 때 부를 함수를 정한다. */
+  setAccountWithdrawnHandler(handler: (() => void) | undefined): void;
 }
 
 /** 요청 하나의 입력. body는 JSON, form은 multipart 본문이다. */
@@ -141,6 +171,7 @@ export function equipmentPhotoPath(id: string): string {
 export function buildEquipmentForm(input: EquipmentInput): FormData {
   const form = new FormData();
   if (input.name !== undefined) form.append("name", input.name);
+  if (input.categoryId !== undefined) form.append("categoryId", input.categoryId);
   if (input.photo) form.append("photo", input.photo);
   return form;
 }
@@ -184,6 +215,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
   const doFetch: FetchLike = options.fetch ?? ((path, init) => globalThis.fetch(path, init));
   const lock = options.lock ?? defaultLock();
   let onSessionExpired = options.onSessionExpired;
+  let onAccountWithdrawn = options.onAccountWithdrawn;
 
   async function send(endpoint: EndpointName, input: RequestInput): Promise<Outcome> {
     const { method } = endpoints[endpoint];
@@ -222,7 +254,11 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       throw new ApiUnreachableError(`API 응답을 읽을 수 없다 (HTTP ${response.status})`);
     }
     if (response.ok) return { ok: true, data: parsed };
-    if (isModel("ProblemResponse", parsed)) return { ok: false, problem: parsed };
+    if (isModel("ProblemResponse", parsed)) {
+      // 탈퇴 상태에서는 로그인 외 API가 모두 account-withdrawn이다. 어느 화면의 요청이든 로그아웃 상태로 돌린다.
+      if (parsed.code === "account-withdrawn") onAccountWithdrawn?.();
+      return { ok: false, problem: parsed };
+    }
     throw new ApiUnreachableError(`API 응답을 읽을 수 없다 (HTTP ${response.status})`);
   }
 
@@ -304,8 +340,25 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     listEquipmentBadges: async (id, query = {}) =>
       expectModel("BadgeHistoryPage", await request("equipmentBadges", { id, query })),
     getStatistics: async () => expectModel("Statistics", await request("statistics")),
+    updateProfile: async (body) =>
+      expectModel("UserProfile", await request("profileUpdate", { body })),
+    withdraw: async () => {
+      await requestInLock("withdraw");
+    },
+    listUsers: async (query = {}) => expectModel("UserPage", await request("usersList", { query })),
+    listCategories: async () => expectModel("EquipmentCategoryList", await request("categoryList")),
+    createCategory: async (body) =>
+      expectModel("EquipmentCategory", await request("categoryCreate", { body })),
+    updateCategory: async (id, body) =>
+      expectModel("EquipmentCategory", await request("categoryUpdate", { id, body })),
+    deleteCategory: async (id) => {
+      await request("categoryDelete", { id });
+    },
     setSessionExpiredHandler(handler) {
       onSessionExpired = handler;
+    },
+    setAccountWithdrawnHandler(handler) {
+      onAccountWithdrawn = handler;
     },
   };
 }

@@ -64,7 +64,30 @@ const ID_PARAM = {
 } as const;
 
 function toResponse(equipment: Equipment): EquipmentResponse {
-  return { id: equipment.id, name: equipment.name, hasPhoto: equipment.photoId !== null };
+  return {
+    id: equipment.id,
+    name: equipment.name,
+    hasPhoto: equipment.photoId !== null,
+    categoryId: equipment.categoryId,
+    categoryName: equipment.categoryName,
+  };
+}
+
+/**
+ * 분류 식별자 필드를 바꾼다. 필드가 없으면 undefined(그대로 둠), 빈 값이면 null(미분류),
+ * 식별자면 그 값이다. 형식이 맞지 않으면 validation-failed다.
+ */
+function parseCategoryField(value: string | undefined): string | null | undefined {
+  if (value === undefined || value === "") {
+    return value === undefined ? undefined : null;
+  }
+  const rowId = parseRowId(value);
+  if (rowId === null) {
+    throw new ProblemException("validation-failed", {
+      errors: [{ field: "categoryId", message: "분류 식별자 형식이 아니다" }],
+    });
+  }
+  return rowId;
 }
 
 function toDetailResponse(
@@ -74,6 +97,8 @@ function toDetailResponse(
     id: detail.id,
     name: detail.name,
     hasPhoto: detail.photoId !== null,
+    categoryId: detail.categoryId,
+    categoryName: detail.categoryName,
     available: detail.available,
     pending: detail.pending,
   };
@@ -111,6 +136,8 @@ export class EquipmentController {
         id: item.id,
         name: item.name,
         hasPhoto: item.photoId !== null,
+        categoryId: item.categoryId,
+        categoryName: item.categoryName,
         available: item.available,
         pending: item.pending,
       })),
@@ -145,8 +172,13 @@ export class EquipmentController {
     @UploadedFile() file: UploadedPhoto | undefined,
   ): Promise<EquipmentResponse> {
     const photo = this.toValidPhoto(file);
+    const categoryId = parseCategoryField(form.categoryId);
     return toResponse(
-      await this.equipment.create({ name: form.name, ...(photo === undefined ? {} : { photo }) }),
+      await this.equipment.create({
+        name: form.name,
+        ...(photo === undefined ? {} : { photo }),
+        ...(categoryId ? { categoryId } : {}),
+      }),
     );
   }
 
@@ -240,9 +272,15 @@ export class EquipmentController {
     @UploadedFile() file: UploadedPhoto | undefined,
   ): Promise<EquipmentResponse> {
     const photo = this.toValidPhoto(file);
-    if (form.name === undefined && photo === undefined) {
+    const categoryId = parseCategoryField(form.categoryId);
+    if (form.name === undefined && photo === undefined && categoryId === undefined) {
       throw new ProblemException("validation-failed", {
-        errors: [{ field: "name", message: `name 또는 ${PHOTO_FIELD} 중 하나는 있어야 한다` }],
+        errors: [
+          {
+            field: "name",
+            message: `name, categoryId, ${PHOTO_FIELD} 중 하나는 있어야 한다`,
+          },
+        ],
       });
     }
     const rowId = parseRowId(id);
@@ -252,6 +290,7 @@ export class EquipmentController {
         : await this.equipment.update(rowId, {
             ...(form.name === undefined ? {} : { name: form.name }),
             ...(photo === undefined ? {} : { photo }),
+            ...(categoryId === undefined ? {} : { categoryId }),
           });
     if (equipment === null) {
       throw new ProblemException("not-found");

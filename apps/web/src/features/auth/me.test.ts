@@ -50,3 +50,12 @@ test("그 밖의 오류는 로그아웃으로 보지 않고 그대로 던진다"
   };
   await expect(fetchMe(apiDown)).rejects.toBeInstanceOf(ApiUnreachableError);
 });
+
+test("탈퇴한 계정(account-withdrawn)은 로그아웃 상태(null)로 본다", async () => {
+  const withdrawn = {
+    me: async () => {
+      throw apiError(403, "account-withdrawn");
+    },
+  };
+  await expect(fetchMe(withdrawn)).resolves.toBeNull();
+});

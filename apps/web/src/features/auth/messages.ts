@@ -30,3 +30,11 @@ export function accountSwitchMessage(outcome: AccountSwitchOutcome): string {
   const reason = outcome.signIn ? signInResultMessage(outcome.signIn) : null;
   return `지갑 계정이 바뀌어 로그아웃했습니다. ${reason ?? ""}`.trim();
 }
+
+/** 탈퇴 상태 응답(account-withdrawn)을 받아 로그아웃 상태로 돌렸을 때의 안내. */
+export const ACCOUNT_WITHDRAWN_MESSAGE =
+  "탈퇴한 계정이라 로그아웃했습니다. 같은 지갑으로 다시 로그인하면 계정이 복구됩니다.";
+
+/** 회원 탈퇴를 마쳤을 때의 안내. */
+export const WITHDRAW_DONE_MESSAGE =
+  "회원 탈퇴를 마쳤습니다. 같은 지갑으로 다시 로그인하면 계정이 복구됩니다.";
