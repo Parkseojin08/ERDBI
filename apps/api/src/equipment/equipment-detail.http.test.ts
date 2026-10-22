@@ -65,6 +65,8 @@ describe("장비 상세·배지 이력 경로", () => {
         id: equipmentId,
         name: "노트북",
         hasPhoto: false,
+        categoryId: null,
+        categoryName: null,
         available: true,
         pending: false,
       });

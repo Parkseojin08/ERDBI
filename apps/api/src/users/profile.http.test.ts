@@ -1,0 +1,208 @@
+// 가입 정보 수정(PATCH /me), 회원 탈퇴(POST /me/withdraw), 탈퇴 계정 복구(같은 지갑으로 로그인).
+// 2026-10-22 사용자 결정: 탈퇴는 계정 비활성화(is_user = false), 신청·배지 이력은 그대로 둔다.
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
+import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
+import { createTestApp, type TestApp } from "../testing/test-app.ts";
+
+const VALID = { name: "홍길동", department: "장비팀", contact: "010-1234-5678" };
+
+describe("가입 정보 수정·회원 탈퇴", () => {
+  let ctx: TestApp;
+
+  beforeAll(async () => {
+    ctx = await createTestApp();
+  });
+
+  beforeEach(() => {
+    ctx.chain.admins.clear();
+    ctx.chain.unavailable = false;
+  });
+
+  afterAll(async () => {
+    await ctx.app.close();
+  });
+
+  /** 가입을 마친 사용자를 만들고 로그인한 쿠키 값을 돌려준다. */
+  async function registered(): Promise<{
+    wallet: TestWallet;
+    access: string;
+    refresh: string | undefined;
+  }> {
+    const wallet = createTestWallet();
+    await ctx.users.create(
+      { ...VALID, walletAddress: wallet.address },
+      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+    );
+    const session = await login(ctx, wallet);
+    return { wallet, ...session };
+  }
+
+  /** 가입하지 않은 지갑으로 로그인한 access(가입 전 사용자) */
+  async function unregistered(): Promise<{ access: string }> {
+    const session = await login(ctx, createTestWallet());
+    return { access: session.access };
+  }
+
+  const patchMe = (access: string, body: object) =>
+    request(ctx.server)
+      .patch("/api/me")
+      .set("Origin", ctx.config.webOrigin)
+      .set("Cookie", cookieHeader({ erbdi_access: access }))
+      .send(body);
+
+  const withdraw = (access: string) =>
+    request(ctx.server)
+      .post("/api/me/withdraw")
+      .set("Origin", ctx.config.webOrigin)
+      .set("Cookie", cookieHeader({ erbdi_access: access }));
+
+  const getMe = (access: string) =>
+    request(ctx.server)
+      .get("/api/me")
+      .set("Cookie", cookieHeader({ erbdi_access: access }));
+
+  describe("PATCH /api/me (정보 수정)", () => {
+    test("가입 전이면 not-registered(403)", async () => {
+      const { access } = await unregistered();
+      const response = await patchMe(access, VALID).expect(403);
+      expect(response.body).toMatchObject({ code: "not-registered", instance: "/api/me" });
+    });
+
+    test("이름·부서·연락처를 바꾸고 지갑 주소는 그대로다(앞뒤 공백은 없앤다)", async () => {
+      const { wallet, access } = await registered();
+      const response = await patchMe(access, {
+        name: "  김철수  ",
+        department: "기획팀",
+        contact: "010-0000-0000",
+      }).expect(200);
+
+      expect(response.headers["cache-control"]).toBe("no-store");
+      expect(response.body).toEqual({
+        name: "김철수",
+        department: "기획팀",
+        contact: "010-0000-0000",
+      });
+      const stored = await ctx.users.findByWalletAddress(wallet.address);
+      expect(stored).toMatchObject({
+        walletAddress: wallet.address,
+        name: "김철수",
+        department: "기획팀",
+        contact: "010-0000-0000",
+        isUser: true,
+      });
+      const me = await getMe(access).expect(200);
+      expect(me.body.user).toEqual({
+        name: "김철수",
+        department: "기획팀",
+        contact: "010-0000-0000",
+      });
+    });
+
+    test("빈 값이나 공백만 있는 값이면 validation-failed(400)", async () => {
+      const { access } = await registered();
+      const response = await patchMe(access, { ...VALID, name: "   " }).expect(400);
+      expect(response.body).toMatchObject({ code: "validation-failed" });
+      expect(response.body.errors).toEqual([expect.objectContaining({ field: "name" })]);
+    });
+
+    test("길이가 DB 정의(이름 50자)를 넘으면 validation-failed(400)", async () => {
+      const { access } = await registered();
+      const response = await patchMe(access, { ...VALID, name: "가".repeat(51) }).expect(400);
+      expect(response.body.code).toBe("validation-failed");
+    });
+
+    test("지갑 주소를 바꾸는 필드는 받지 않는다(모르는 필드는 거부)", async () => {
+      const { access } = await registered();
+      const response = await patchMe(access, {
+        ...VALID,
+        walletAddress: "0x0000000000000000000000000000000000000001",
+      }).expect(400);
+      expect(response.body.code).toBe("validation-failed");
+    });
+  });
+
+  describe("POST /api/me/withdraw (회원 탈퇴)", () => {
+    test("가입 전이면 not-registered(403)", async () => {
+      const { access } = await unregistered();
+      const response = await withdraw(access).expect(403);
+      expect(response.body.code).toBe("not-registered");
+    });
+
+    test("계정을 비활성화하고 refresh를 비우며 두 쿠키를 지운다", async () => {
+      const { wallet, access } = await registered();
+      const response = await withdraw(access).expect(204);
+
+      const cookies = parseSetCookies(response);
+      expect(cookies.erbdi_access?.attributes).toMatchObject({
+        path: "/api",
+        expires: "Thu, 01 Jan 1970 00:00:00 GMT",
+      });
+      expect(cookies.erbdi_refresh?.attributes).toMatchObject({
+        path: "/api/auth",
+        expires: "Thu, 01 Jan 1970 00:00:00 GMT",
+      });
+
+      const stored = await ctx.users.findByWalletAddress(wallet.address);
+      expect(stored?.isUser).toBe(false);
+      expect(ctx.users.storedRefresh(wallet.address)).toBeNull();
+      // 행을 지우지 않고 가입 정보도 그대로 둔다(신청·배지 이력의 참조가 남는다).
+      expect(stored?.name).toBe(VALID.name);
+    });
+
+    test("탈퇴 뒤 남은 access로는 account-withdrawn(403)이고, 예전 refresh는 갱신되지 않는다", async () => {
+      const { access, refresh } = await registered();
+      await withdraw(access).expect(204);
+
+      const me = await getMe(access).expect(403);
+      expect(me.body.code).toBe("account-withdrawn");
+
+      const list = await request(ctx.server)
+        .get("/api/equipment")
+        .set("Cookie", cookieHeader({ erbdi_access: access }))
+        .expect(403);
+      expect(list.body.code).toBe("account-withdrawn");
+
+      const refreshed = await request(ctx.server)
+        .post("/api/auth/refresh")
+        .set("Origin", ctx.config.webOrigin)
+        .set("Cookie", cookieHeader({ erbdi_refresh: refresh ?? "" }))
+        .expect(401);
+      expect(refreshed.body.code).toBe("refresh-token-invalid");
+    });
+
+    test("관리자 지갑은 탈퇴할 수 없다(admin-withdrawal-denied), 계정은 그대로다", async () => {
+      const { wallet, access } = await registered();
+      ctx.chain.admins.add(wallet.address);
+
+      const response = await withdraw(access).expect(403);
+      expect(response.body.code).toBe("admin-withdrawal-denied");
+      expect((await ctx.users.findByWalletAddress(wallet.address))?.isUser).toBe(true);
+    });
+
+    test("노드를 읽지 못하면 관리자 확인을 할 수 없으므로 chain-unavailable(503)", async () => {
+      const { wallet, access } = await registered();
+      ctx.chain.unavailable = true;
+
+      const response = await withdraw(access).expect(503);
+      expect(response.body.code).toBe("chain-unavailable");
+      expect((await ctx.users.findByWalletAddress(wallet.address))?.isUser).toBe(true);
+    });
+
+    test("탈퇴한 지갑으로 다시 로그인하면 기존 계정을 복구한다(새 계정을 만들지 않는다)", async () => {
+      const { wallet, access } = await registered();
+      await withdraw(access).expect(204);
+      const usersBefore = ctx.users.count;
+
+      const session = await login(ctx, wallet);
+      expect(session.refresh).toBeDefined();
+      const stored = await ctx.users.findByWalletAddress(wallet.address);
+      expect(stored).toMatchObject({ isUser: true, name: VALID.name });
+      expect(ctx.users.count).toBe(usersBefore);
+
+      const me = await getMe(session.access).expect(200);
+      expect(me.body).toMatchObject({ registered: true, user: { name: VALID.name } });
+    });
+  });
+});

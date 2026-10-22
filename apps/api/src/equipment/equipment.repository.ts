@@ -12,6 +12,10 @@ export interface Equipment {
   readonly name: string;
   /** 사진의 R2 객체 식별자. 사진이 없으면 null */
   readonly photoId: string | null;
+  /** 분류 식별자(10진수 문자열). 미분류면 null */
+  readonly categoryId: string | null;
+  /** 분류 이름. 미분류면 null */
+  readonly categoryName: string | null;
 }
 
 /** 목록의 한 행: 대여 가능 여부(DB 사본)를 더한다 */
@@ -23,12 +27,15 @@ export interface EquipmentListItem extends Equipment {
 export interface NewEquipment {
   readonly name: string;
   readonly photoId: string | null;
+  /** 분류 식별자. 넣지 않으면 미분류(null) */
+  readonly categoryId?: string | null;
 }
 
-/** 바꿀 값만 넣는다. 넣지 않은 값은 그대로 둔다 */
+/** 바꿀 값만 넣는다. 넣지 않은 값은 그대로 둔다. categoryId는 null이면 미분류로 바꾼다 */
 export interface EquipmentChanges {
   readonly name?: string;
   readonly photoId?: string;
+  readonly categoryId?: string | null;
 }
 
 export interface UpdatedEquipment {
@@ -42,7 +49,9 @@ export interface EquipmentSearch extends PageWindow {
   readonly q?: string;
 }
 
-const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId"`;
+const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId",
+  e.category_id::text AS "categoryId",
+  (SELECT c.name FROM equipment_category c WHERE c.id = e.category_id) AS "categoryName"`;
 
 /** 유효 배지가 없다 = 대여 가능(신청 사전 검사와 같은 판정, availability.ts) */
 const AVAILABLE = availableSql("e.id");
@@ -57,8 +66,9 @@ export class EquipmentRepository {
 
   async create(equipment: NewEquipment): Promise<Equipment> {
     const { rows } = await this.pool.query<Equipment>(
-      `INSERT INTO equipment AS e (name, photo_id) VALUES ($1, $2) RETURNING ${COLUMNS}`,
-      [equipment.name, equipment.photoId],
+      `INSERT INTO equipment AS e (name, photo_id, category_id) VALUES ($1, $2, $3::bigint)
+       RETURNING ${COLUMNS}`,
+      [equipment.name, equipment.photoId, equipment.categoryId ?? null],
     );
     const created = rows[0];
     if (created === undefined) {
@@ -82,11 +92,19 @@ export class EquipmentRepository {
   async update(id: string, changes: EquipmentChanges): Promise<UpdatedEquipment | null> {
     const { rows } = await this.pool.query<Equipment & { previousPhotoId: string | null }>(
       `UPDATE equipment e
-       SET name = COALESCE($2, e.name), photo_id = COALESCE($3::uuid, e.photo_id)
+       SET name = COALESCE($2, e.name),
+           photo_id = COALESCE($3::uuid, e.photo_id),
+           category_id = CASE WHEN $4::boolean THEN $5::bigint ELSE e.category_id END
        FROM (SELECT id, photo_id FROM equipment WHERE id = $1 FOR UPDATE) old
        WHERE e.id = old.id
        RETURNING ${COLUMNS}, old.photo_id AS "previousPhotoId"`,
-      [id, changes.name ?? null, changes.photoId ?? null],
+      [
+        id,
+        changes.name ?? null,
+        changes.photoId ?? null,
+        changes.categoryId !== undefined,
+        changes.categoryId ?? null,
+      ],
     );
     const row = rows[0];
     if (row === undefined) {

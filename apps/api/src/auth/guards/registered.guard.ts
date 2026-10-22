@@ -16,6 +16,7 @@ export interface RegisteredRequest extends AuthenticatedRequest {
 /**
  * 권한 "가입"(백엔드 API 설계 5절): 가입을 마친 사용자(users 행)여야 한다.
  * 가입 전에는 가입 외 기능이 없다(4절). LoginGuard 뒤에 둔다. 아니면 not-registered(403).
+ * 탈퇴 계정(is_user = FALSE)이면 account-withdrawn(403)이다(2026-10-22 결정).
  */
 @Injectable()
 export class RegisteredGuard implements CanActivate {
@@ -33,6 +34,9 @@ export class RegisteredGuard implements CanActivate {
     const user = await this.users.findByWalletAddress(request.walletAddress);
     if (user === null) {
       throw new ProblemException("not-registered");
+    }
+    if (!user.isUser) {
+      throw new ProblemException("account-withdrawn");
     }
     request.user = user;
     return true;

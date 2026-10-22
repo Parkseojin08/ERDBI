@@ -21,6 +21,7 @@ function user(id: string, addressDigit: string): User {
     department: "부서",
     contact: "연락처",
     walletAddress: `0x${addressDigit.repeat(40)}`,
+    isUser: true,
   };
 }
 
@@ -38,7 +39,7 @@ describe("RequestsService", () => {
   beforeEach(async () => {
     repository = new InMemoryRequestsRepository();
     repository.equipment.set("1", "노트북").set("2", "카메라");
-    for (const requester of [ADMIN, ALICE, BOB]) {
+    for (const { isUser: _isUser, ...requester } of [ADMIN, ALICE, BOB]) {
       repository.users.set(requester.id, requester);
     }
     chain = new FakeChainService();

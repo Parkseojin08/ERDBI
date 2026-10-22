@@ -11,6 +11,15 @@ export interface User {
   readonly department: string;
   readonly contact: string;
   readonly walletAddress: LowercaseAddress;
+  /** 사용 여부. false면 탈퇴 계정이다(로그인으로 복구하기 전까지 가입 기능을 쓰지 못한다) */
+  readonly isUser: boolean;
+}
+
+/** 이름·부서·연락처. 수정과 가입이 같은 세 값을 쓴다. */
+export interface UserProfileValues {
+  readonly name: string;
+  readonly department: string;
+  readonly contact: string;
 }
 
 export interface NewUser {
@@ -26,7 +35,7 @@ export interface StoredRefreshToken {
   readonly expiresAt: Date;
 }
 
-const USER_COLUMNS = `id, name, department, contact, wallet_address AS "walletAddress"`;
+const USER_COLUMNS = `id, name, department, contact, wallet_address AS "walletAddress", is_user AS "isUser"`;
 
 /** PostgreSQL unique_violation */
 const UNIQUE_VIOLATION = "23505";
@@ -76,13 +85,16 @@ export class UsersRepository {
     }
   }
 
-  /** 로그인: 새 refresh token으로 덮어쓴다(사용자당 1개). 사용자가 없으면 false. */
+  /**
+   * 로그인: 새 refresh token으로 덮어쓴다(사용자당 1개). 사용자가 없으면 false.
+   * 탈퇴 계정이면 같은 지갑으로 로그인해 계정을 복구한다(is_user를 TRUE로 되돌린다, 2026-10-22 결정).
+   */
   async setRefreshToken(
     walletAddress: LowercaseAddress,
     refresh: StoredRefreshToken,
   ): Promise<boolean> {
     const { rowCount } = await this.pool.query(
-      `UPDATE users SET refresh_token_hash = $2, refresh_expires_at = $3
+      `UPDATE users SET refresh_token_hash = $2, refresh_expires_at = $3, is_user = TRUE
        WHERE wallet_address = $1`,
       [walletAddress, refresh.hash, refresh.expiresAt],
     );
@@ -102,6 +114,33 @@ export class UsersRepository {
       `UPDATE users SET refresh_token_hash = $3, refresh_expires_at = $4
        WHERE wallet_address = $1 AND refresh_token_hash = $2 AND refresh_expires_at > now()`,
       [walletAddress, currentHash, next.hash, next.expiresAt],
+    );
+    return rowCount === 1;
+  }
+
+  /** 가입 정보 수정(이름·부서·연락처). 지갑 주소는 바꾸지 않는다. 수정한 행을 돌려주고, 없으면 null. */
+  async updateProfile(
+    walletAddress: LowercaseAddress,
+    profile: UserProfileValues,
+  ): Promise<User | null> {
+    const { rows } = await this.pool.query<User>(
+      `UPDATE users SET name = $2, department = $3, contact = $4
+       WHERE wallet_address = $1
+       RETURNING ${USER_COLUMNS}`,
+      [walletAddress, profile.name, profile.department, profile.contact],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * 회원 탈퇴(계정 비활성화): is_user를 FALSE로 두고 refresh 해시를 비운다.
+   * 신청·배지 이력은 그대로 둔다. 사용 중이던 행이면 true.
+   */
+  async withdraw(walletAddress: LowercaseAddress): Promise<boolean> {
+    const { rowCount } = await this.pool.query(
+      `UPDATE users SET is_user = FALSE, refresh_token_hash = NULL, refresh_expires_at = NULL
+       WHERE wallet_address = $1 AND is_user = TRUE`,
+      [walletAddress],
     );
     return rowCount === 1;
   }

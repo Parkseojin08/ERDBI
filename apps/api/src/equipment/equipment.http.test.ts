@@ -175,6 +175,8 @@ describe("장비 경로", () => {
         id: expect.stringMatching(/^[1-9]\d*$/),
         name: "노트북 A",
         hasPhoto: false,
+        categoryId: null,
+        categoryName: null,
       });
       expect(ctx.photos.calls).toEqual([]);
     });
@@ -302,7 +304,13 @@ describe("장비 경로", () => {
 
       const response = await call("patch", `/${id}`, admin).field("name", " 새 이름 ").expect(200);
 
-      expect(response.body).toEqual({ id, name: "새 이름", hasPhoto: true });
+      expect(response.body).toEqual({
+        id,
+        name: "새 이름",
+        hasPhoto: true,
+        categoryId: null,
+        categoryName: null,
+      });
       expect(ctx.photos.calls).toEqual([]);
     });
 
@@ -316,7 +324,13 @@ describe("장비 경로", () => {
         .expect(200);
 
       const newId = (await ctx.equipment.findById(id))?.photoId ?? "";
-      expect(response.body).toEqual({ id, name: "카메라", hasPhoto: true });
+      expect(response.body).toEqual({
+        id,
+        name: "카메라",
+        hasPhoto: true,
+        categoryId: null,
+        categoryName: null,
+      });
       expect(newId).not.toBe(oldId);
       expect(ctx.photos.calls).toEqual([`put ${newId}`, `delete ${oldId}`]);
       expect(ctx.photos.objects.has(oldId)).toBe(false);
@@ -420,9 +434,33 @@ describe("장비 경로", () => {
       expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.body).toEqual({
         items: [
-          { id: "3", name: "Canon 카메라", hasPhoto: false, available: true, pending: false },
-          { id: "2", name: "노트북 B", hasPhoto: false, available: false, pending: false },
-          { id: "1", name: "노트북 A", hasPhoto: false, available: true, pending: false },
+          {
+            id: "3",
+            name: "Canon 카메라",
+            hasPhoto: false,
+            categoryId: null,
+            categoryName: null,
+            available: true,
+            pending: false,
+          },
+          {
+            id: "2",
+            name: "노트북 B",
+            hasPhoto: false,
+            categoryId: null,
+            categoryName: null,
+            available: false,
+            pending: false,
+          },
+          {
+            id: "1",
+            name: "노트북 A",
+            hasPhoto: false,
+            categoryId: null,
+            categoryName: null,
+            available: true,
+            pending: false,
+          },
         ],
         total: 3,
         page: 1,
@@ -468,6 +506,8 @@ describe("장비 경로", () => {
         id: "1",
         name: "노트북 A",
         hasPhoto: false,
+        categoryId: null,
+        categoryName: null,
         available: true,
         pending: false,
       });

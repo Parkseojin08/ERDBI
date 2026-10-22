@@ -4,8 +4,9 @@ import { type IssuedRefreshToken, TokenService } from "../auth/token.service.ts"
 import { ProblemException } from "../common/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { MeResponse } from "./dto/me.response.ts";
+import type { ProfileRequest } from "./dto/profile.request.ts";
 import type { SignupRequest } from "./dto/signup.request.ts";
-import { type User, UsersRepository } from "./users.repository.ts";
+import { type User, type UserProfileValues, UsersRepository } from "./users.repository.ts";
 
 function toMe(address: LowercaseAddress, user: User | null, isAdmin: boolean): MeResponse {
   return {
@@ -43,7 +44,42 @@ export class UsersService {
       this.users.findByWalletAddress(address),
       this.chain.isAdmin(address),
     ]);
+    if (user !== null && !user.isUser) {
+      throw new ProblemException("account-withdrawn");
+    }
     return toMe(address, user, isAdmin);
+  }
+
+  /**
+   * 가입 정보 수정(2026-10-22 결정): 이름·부서·연락처만 바꾼다. 지갑 주소는 바꾸지 않는다.
+   * 수정한 값을 돌려준다. RegisteredGuard 뒤에서만 부른다.
+   */
+  async updateProfile(
+    address: LowercaseAddress,
+    input: ProfileRequest,
+  ): Promise<UserProfileValues> {
+    const updated = await this.users.updateProfile(address, {
+      name: input.name,
+      department: input.department,
+      contact: input.contact,
+    });
+    if (updated === null) {
+      throw new ProblemException("not-registered");
+    }
+    return { name: updated.name, department: updated.department, contact: updated.contact };
+  }
+
+  /**
+   * 회원 탈퇴(2026-10-22 결정): 계정을 비활성화한다. 신청·배지 이력은 두고, refresh 해시를 비운다.
+   * 관리자 지갑은 탈퇴할 수 없다. 관리자 판정은 컨트랙트(isAdmin)로 한다.
+   */
+  async withdraw(address: LowercaseAddress): Promise<void> {
+    if (await this.chain.isAdmin(address)) {
+      throw new ProblemException("admin-withdrawal-denied");
+    }
+    if (!(await this.users.withdraw(address))) {
+      throw new ProblemException("not-registered");
+    }
   }
 
   /**

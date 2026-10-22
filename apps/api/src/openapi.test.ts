@@ -82,7 +82,9 @@ describe("OpenAPI 명세", () => {
       Object.keys(item).map((method) => `${method.toUpperCase()} ${path}`),
     );
     expect(operations.toSorted()).toEqual([
+      "DELETE /api/equipment-categories/{id}",
       "GET /api/equipment",
+      "GET /api/equipment-categories",
       "GET /api/equipment/{id}",
       "GET /api/equipment/{id}/badges",
       "GET /api/equipment/{id}/photo",
@@ -92,13 +94,17 @@ describe("OpenAPI 명세", () => {
       "GET /api/requests/{id}/issue-input",
       "GET /api/statistics",
       "GET /api/transactions/{hash}",
+      "PATCH /api/equipment-categories/{id}",
       "PATCH /api/equipment/{id}",
+      "PATCH /api/me",
       "POST /api/auth/login",
       "POST /api/auth/logout",
       "POST /api/auth/nonce",
       "POST /api/auth/refresh",
       "POST /api/equipment",
+      "POST /api/equipment-categories",
       "POST /api/me",
+      "POST /api/me/withdraw",
       "POST /api/requests",
     ]);
   });
