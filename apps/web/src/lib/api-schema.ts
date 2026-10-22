@@ -17,7 +17,11 @@ export const errorCodes = [
   "not-registered",
   "admin-required",
   "not-found",
+  "account-withdrawn",
+  "admin-withdrawal-denied",
   "already-registered",
+  "category-name-taken",
+  "category-in-use",
   "payload-too-large",
   "photo-too-large",
   "unsupported-media-type",
@@ -70,6 +74,30 @@ export const schemas = {
     required: { name: "string", department: "string", contact: "string" },
     optional: {},
   },
+  ProfileRequest: {
+    required: { name: "string", department: "string", contact: "string" },
+    optional: {},
+  },
+  UserSummary: {
+    required: { id: "string", name: "string", department: "string" },
+    optional: {},
+  },
+  UserPage: {
+    required: { items: "array:UserSummary", total: "number", page: "number", size: "number" },
+    optional: {},
+  },
+  EquipmentCategory: {
+    required: { id: "string", name: "string" },
+    optional: {},
+  },
+  EquipmentCategoryList: {
+    required: { items: "array:EquipmentCategory" },
+    optional: {},
+  },
+  EquipmentCategoryRequest: {
+    required: { name: "string" },
+    optional: {},
+  },
   NonceResponse: {
     required: { nonce: "string", expiresAt: "string" },
     optional: {},
@@ -87,6 +115,8 @@ export const schemas = {
       id: "string",
       name: "string",
       hasPhoto: "boolean",
+      categoryId: "string|null",
+      categoryName: "string|null",
       available: "boolean",
       pending: "boolean",
     },
@@ -104,15 +134,21 @@ export const schemas = {
   },
   EquipmentCreateForm: {
     required: { name: "string" },
-    optional: { photo: "string" },
+    optional: { categoryId: "string", photo: "string" },
   },
   Equipment: {
-    required: { id: "string", name: "string", hasPhoto: "boolean" },
+    required: {
+      id: "string",
+      name: "string",
+      hasPhoto: "boolean",
+      categoryId: "string|null",
+      categoryName: "string|null",
+    },
     optional: {},
   },
   EquipmentUpdateForm: {
     required: {},
-    optional: { name: "string", photo: "string" },
+    optional: { name: "string", categoryId: "string", photo: "string" },
   },
   RentalRequestCreate: {
     required: { equipmentId: "string", reason: "string" },
@@ -191,6 +227,8 @@ export const schemas = {
       id: "string",
       name: "string",
       hasPhoto: "boolean",
+      categoryId: "string|null",
+      categoryName: "string|null",
       available: "boolean",
       pending: "boolean",
     },
@@ -215,6 +253,8 @@ export const schemas = {
       id: "string",
       name: "string",
       hasPhoto: "boolean",
+      categoryId: "string|null",
+      categoryName: "string|null",
       available: "boolean",
       pending: "boolean",
     },
@@ -296,6 +336,12 @@ export type LoginRequest = Model<"LoginRequest">;
 export type LoginResponse = Model<"LoginResponse">;
 export type Equipment = Model<"Equipment">;
 export type EquipmentListItem = Model<"EquipmentListItem">;
+export type ProfileRequest = Model<"ProfileRequest">;
+export type UserSummary = Model<"UserSummary">;
+export type UserPage = Model<"UserPage">;
+export type EquipmentCategory = Model<"EquipmentCategory">;
+export type EquipmentCategoryList = Model<"EquipmentCategoryList">;
+export type EquipmentCategoryRequest = Model<"EquipmentCategoryRequest">;
 export type EquipmentPage = Model<"EquipmentPage">;
 export type RentalRequestCreate = Model<"RentalRequestCreate">;
 export type RentalRequest = Model<"RentalRequest">;
@@ -372,6 +418,55 @@ export const endpoints = {
   },
   // 경로의 {id}는 장비 식별자로 바꾼다. 장비 등록·수정은 multipart/form-data라 request가 null이고,
   // 사진은 이미지 바이트라 response가 null이다.
+  profileUpdate: {
+    method: "PATCH",
+    path: "/api/me",
+    status: 200,
+    request: "ProfileRequest",
+    response: "UserProfile",
+  },
+  withdraw: {
+    method: "POST",
+    path: "/api/me/withdraw",
+    status: 204,
+    request: null,
+    response: null,
+  },
+  usersList: {
+    method: "GET",
+    path: "/api/users",
+    status: 200,
+    request: null,
+    response: "UserPage",
+  },
+  categoryList: {
+    method: "GET",
+    path: "/api/equipment-categories",
+    status: 200,
+    request: null,
+    response: "EquipmentCategoryList",
+  },
+  categoryCreate: {
+    method: "POST",
+    path: "/api/equipment-categories",
+    status: 201,
+    request: "EquipmentCategoryRequest",
+    response: "EquipmentCategory",
+  },
+  categoryUpdate: {
+    method: "PATCH",
+    path: "/api/equipment-categories/{id}",
+    status: 200,
+    request: "EquipmentCategoryRequest",
+    response: "EquipmentCategory",
+  },
+  categoryDelete: {
+    method: "DELETE",
+    path: "/api/equipment-categories/{id}",
+    status: 204,
+    request: null,
+    response: null,
+  },
   equipmentList: {
     method: "GET",
     path: "/api/equipment",
@@ -460,7 +555,7 @@ export const endpoints = {
 } as const satisfies Record<
   string,
   {
-    method: "GET" | "POST" | "PATCH";
+    method: "GET" | "POST" | "PATCH" | "DELETE";
     path: `/api/${string}`;
     status: number;
     request: SchemaName | null;

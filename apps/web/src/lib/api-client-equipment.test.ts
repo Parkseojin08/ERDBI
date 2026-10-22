@@ -15,7 +15,13 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-const equipment = { id: "12", name: "노트북", hasPhoto: false };
+const equipment = {
+  id: "12",
+  name: "노트북",
+  hasPhoto: false,
+  categoryId: null,
+  categoryName: null,
+};
 const equipmentDetail = { ...equipment, available: true, pending: false };
 const requester = {
   name: "가",
