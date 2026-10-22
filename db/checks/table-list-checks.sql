@@ -1,5 +1,5 @@
 -- DB 테이블 목록(Notion) 5절 확인 항목 재실행 스크립트.
--- 마이그레이션(0001·0002)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
+-- 마이그레이션(0001·0002·0004)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
 -- PASS/FAIL을 NOTICE로 출력하고, FAIL이 하나라도 있으면 마지막에 예외를 낸다.
 -- 모든 작업은 한 트랜잭션 안에서 하고 끝에서 ROLLBACK하므로 데이터·임시 객체를 남기지 않는다.
 -- 실행: npm run db:check  또는  psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/checks/table-list-checks.sql
@@ -270,7 +270,8 @@ DECLARE
 BEGIN
   SELECT count(*) INTO v_count FROM information_schema.columns
    WHERE table_schema = 'public'
-     AND table_name IN ('users', 'equipment', 'request', 'badge', 'badge_event', 'sync_state')
+     AND table_name IN ('users', 'equipment', 'request', 'badge', 'badge_event', 'sync_state',
+                        'equipment_category')
      AND data_type = 'character';
   PERFORM pg_temp.record('CHAR 컬럼 수', '0', v_count::TEXT);
 END;
@@ -312,6 +313,87 @@ BEGIN
   PERFORM pg_temp.record('3.7 request_user_id_idx', 'request (user_id)',
     CASE WHEN v_request LIKE '%ON public.request USING btree (user_id)' THEN 'request (user_id)'
          ELSE coalesce(v_request, '없음') END);
+END;
+$$;
+
+-- 26. 0004 장비 분류(equipment_category)·equipment.category_id·users.is_user (3.8, 2026-10-22 결정)
+DO $$
+DECLARE
+  v_name_type   TEXT;
+  v_name_unique INTEGER;
+  v_fk_delete   TEXT;
+  v_cat_null    TEXT;
+  v_is_user     TEXT;
+  v_category    BIGINT;
+  v_equipment   BIGINT;
+  v_result      TEXT;
+  v_user_flag   TEXT;
+BEGIN
+  -- 분류 이름: VARCHAR(50) NOT NULL, 단일 컬럼 UNIQUE 제약
+  SELECT format('%s(%s) %s', data_type, character_maximum_length,
+                CASE WHEN is_nullable = 'NO' THEN 'NOT NULL' ELSE 'NULL' END)
+    INTO v_name_type FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'equipment_category' AND column_name = 'name';
+  PERFORM pg_temp.record('0004 equipment_category.name 형식', 'character varying(50) NOT NULL',
+    coalesce(v_name_type, '없음'));
+
+  SELECT count(*) INTO v_name_unique FROM pg_constraint c
+   WHERE c.conrelid = 'public.equipment_category'::regclass AND c.contype = 'u'
+     AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute
+                            WHERE attrelid = 'public.equipment_category'::regclass
+                              AND attname = 'name')];
+  PERFORM pg_temp.record('0004 equipment_category.name UNIQUE 제약', '1', v_name_unique::TEXT);
+
+  PERFORM pg_temp.expect('0004 분류 이름 없음', '거부 (23502)',
+    'INSERT INTO equipment_category (name) VALUES (NULL)');
+  INSERT INTO equipment_category (name) VALUES ('확인 분류') RETURNING id INTO v_category;
+  PERFORM pg_temp.expect('0004 같은 이름의 분류 2개', '거부 (23505)',
+    'INSERT INTO equipment_category (name) VALUES (''확인 분류'')');
+  PERFORM pg_temp.expect('0004 분류 이름 51자', '거부 (22001)', format(
+    'INSERT INTO equipment_category (name) VALUES (%L)', repeat('가', 51)));
+
+  -- equipment.category_id: NULL 허용, equipment_category(id) 참조, ON DELETE RESTRICT
+  SELECT is_nullable INTO v_cat_null FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'equipment' AND column_name = 'category_id';
+  PERFORM pg_temp.record('0004 equipment.category_id NULL 허용', 'YES', coalesce(v_cat_null, '없음'));
+
+  SELECT format('%s %s', c.confrelid::regclass::TEXT, c.confdeltype) INTO v_fk_delete
+    FROM pg_constraint c
+   WHERE c.conrelid = 'public.equipment'::regclass AND c.contype = 'f'
+     AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute
+                            WHERE attrelid = 'public.equipment'::regclass
+                              AND attname = 'category_id')];
+  -- confdeltype 'r' = RESTRICT
+  PERFORM pg_temp.record('0004 equipment.category_id 외래 키 (참조 테이블, ON DELETE)',
+    'equipment_category r', coalesce(v_fk_delete, '없음'));
+
+  PERFORM pg_temp.expect('0004 분류 없는 장비 (category_id NULL)', '저장',
+    'INSERT INTO equipment (name) VALUES (''확인 장비 미분류'')');
+  PERFORM pg_temp.expect('0004 없는 분류의 장비', '거부 (23503)',
+    'INSERT INTO equipment (name, category_id) VALUES (''확인 장비 없는 분류'', -1)');
+  INSERT INTO equipment (name, category_id) VALUES ('확인 장비 분류', v_category)
+    RETURNING id INTO v_equipment;
+  -- RESTRICT 거부 코드는 restrict_violation(23001) 또는 foreign_key_violation(23503)으로 본다
+  -- (API의 in-use 판정과 같다).
+  v_result := pg_temp.try_exec(format('DELETE FROM equipment_category WHERE id = %s', v_category));
+  PERFORM pg_temp.record('0004 장비가 쓰는 분류 삭제', '거부',
+    CASE WHEN v_result IN ('거부 (23001)', '거부 (23503)') THEN '거부' ELSE v_result END);
+
+  -- users.is_user: BOOLEAN NOT NULL DEFAULT TRUE
+  SELECT format('%s %s %s', data_type,
+                CASE WHEN is_nullable = 'NO' THEN 'NOT NULL' ELSE 'NULL' END,
+                coalesce(column_default, '기본값 없음'))
+    INTO v_is_user FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'is_user';
+  PERFORM pg_temp.record('0004 users.is_user 형식', 'boolean NOT NULL true', coalesce(v_is_user, '없음'));
+
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인11', '부서', '연락처', '0x' || repeat('b', 40));
+  SELECT is_user::TEXT INTO v_user_flag FROM users WHERE wallet_address = '0x' || repeat('b', 40);
+  PERFORM pg_temp.record('0004 is_user 생략한 사용자 (기본값)', 'true', coalesce(v_user_flag, '없음'));
+  PERFORM pg_temp.expect('0004 is_user NULL', '거부 (23502)', format(
+    'INSERT INTO users (name, department, contact, wallet_address, is_user) VALUES (%L, %L, %L, %L, NULL)',
+    '확인12', '부서', '연락처', '0x' || repeat('c', 40)));
 END;
 $$;
 

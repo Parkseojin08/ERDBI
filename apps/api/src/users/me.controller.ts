@@ -58,7 +58,7 @@ export class MeController {
   @ApiOperation({
     summary: "가입 (이름·부서·연락처)",
     description:
-      "로그인한 지갑으로 가입한다. 지갑 주소는 access 쿠키에서 읽고 소문자로 저장한다. 가입과 함께 refresh 쿠키를 설정한다. 가입 정보는 수정할 수 없다.",
+      "로그인한 지갑으로 가입한다. 지갑 주소는 access 쿠키에서 읽고 소문자로 저장한다. 가입과 함께 refresh 쿠키를 설정한다. 가입 정보(이름·부서·연락처)는 PATCH /api/me로 수정한다. 탈퇴 계정이면 account-withdrawn(403)이며, 다시 가입하지 않고 같은 지갑으로 로그인하면 복구된다.",
   })
   @ApiCreatedResponse({
     type: MeResponse,
@@ -69,7 +69,13 @@ export class MeController {
       },
     },
   })
-  @ApiProblems("validation-failed", "origin-not-allowed", "already-registered", "chain-unavailable")
+  @ApiProblems(
+    "validation-failed",
+    "origin-not-allowed",
+    "account-withdrawn",
+    "already-registered",
+    "chain-unavailable",
+  )
   async signup(
     @WalletAddress() address: LowercaseAddress,
     @Body() body: SignupRequest,
@@ -101,7 +107,7 @@ export class MeController {
   @ApiOperation({
     summary: "회원 탈퇴 (계정 비활성화)",
     description:
-      "users.is_user를 false로 두고 로그인과 API 요청을 막는다. 신청·배지 이력은 그대로 둔다(배지는 체인에 남으므로 지우지 않는다). refresh 해시를 비우고 토큰 쿠키 두 개를 지운다. 같은 지갑으로 다시 로그인하면 계정을 복구한다. 관리자 지갑은 탈퇴할 수 없다(admin-withdrawal-denied).",
+      "users.is_user를 false로 두고, 로그인 외 API 요청은 account-withdrawn(403)으로 막는다. 신청·배지 이력은 그대로 둔다(배지는 체인에 남으므로 지우지 않는다). refresh 해시를 비우고 토큰 쿠키 두 개를 지운다. 같은 지갑으로 다시 로그인하면 계정을 복구한다. 관리자 지갑은 탈퇴할 수 없다(admin-withdrawal-denied).",
   })
   @ApiNoContentResponse({ description: "탈퇴 처리. 본문 없음, 토큰 쿠키를 지운다." })
   @ApiProblems(

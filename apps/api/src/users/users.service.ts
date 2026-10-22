@@ -101,9 +101,14 @@ export class UsersService {
   /**
    * 가입(백엔드 API 설계 4절·4.1): users 행을 만들며 refresh token 해시를 함께 저장한다.
    * 지갑 주소는 로그인으로 검증된 소문자 값만 쓴다(요청 본문으로 받지 않는다).
-   * 이미 가입한 지갑이면 already-registered(409).
+   * 이미 가입한 지갑이면 already-registered(409), 탈퇴 계정이면 account-withdrawn(403)이다.
+   * 탈퇴 계정은 다시 가입하지 않고 같은 지갑으로 로그인해 복구한다(2026-10-22 결정).
    */
   async signup(address: LowercaseAddress, input: SignupRequest): Promise<SignupResult> {
+    const existing = await this.users.findByWalletAddress(address);
+    if (existing !== null) {
+      throw new ProblemException(existing.isUser ? "already-registered" : "account-withdrawn");
+    }
     // 응답에 넣을 관리자 여부를 먼저 읽는다. 노드를 읽지 못하면 행을 만들기 전에 멈춘다.
     const isAdmin = await this.chain.isAdmin(address);
     const refresh = await this.tokens.issueRefreshToken(address);
@@ -117,7 +122,11 @@ export class UsersService {
       refresh,
     );
     if (user === null) {
-      throw new ProblemException("already-registered");
+      // 확인과 생성 사이에 같은 지갑의 행이 생긴 경우다. 그 행의 상태로 다시 판정한다.
+      const raced = await this.users.findByWalletAddress(address);
+      throw new ProblemException(
+        raced !== null && !raced.isUser ? "account-withdrawn" : "already-registered",
+      );
     }
     return { me: toMe(address, user, isAdmin), refresh };
   }

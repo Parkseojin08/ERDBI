@@ -172,6 +172,30 @@ describe("가입 정보 수정·회원 탈퇴", () => {
       expect(refreshed.body.code).toBe("refresh-token-invalid");
     });
 
+    test("가입 → 탈퇴 뒤 남은 access로 다시 가입하면 account-withdrawn(403)이고 행은 그대로다", async () => {
+      const wallet = createTestWallet();
+      const { access } = await login(ctx, wallet);
+      const signup = (body: object) =>
+        request(ctx.server)
+          .post("/api/me")
+          .set("Origin", ctx.config.webOrigin)
+          .set("Cookie", cookieHeader({ erbdi_access: access }))
+          .send(body);
+
+      await signup(VALID).expect(201);
+      await withdraw(access).expect(204);
+      const usersBefore = ctx.users.count;
+
+      const response = await signup({ ...VALID, name: "김철수" }).expect(403);
+      expect(response.body).toMatchObject({ code: "account-withdrawn", instance: "/api/me" });
+      expect(parseSetCookies(response).erbdi_refresh).toBeUndefined();
+      expect(ctx.users.count).toBe(usersBefore);
+      expect(await ctx.users.findByWalletAddress(wallet.address)).toMatchObject({
+        isUser: false,
+        name: VALID.name,
+      });
+    });
+
     test("관리자 지갑은 탈퇴할 수 없다(admin-withdrawal-denied), 계정은 그대로다", async () => {
       const { wallet, access } = await registered();
       ctx.chain.admins.add(wallet.address);

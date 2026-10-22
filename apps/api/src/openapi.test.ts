@@ -252,15 +252,13 @@ describe("OpenAPI 명세", () => {
       ["/api/statistics", "get"],
       ["/api/transactions/{hash}", "get"],
       ["/api/users", "get"],
+      // 가입(POST /api/me): 탈퇴 계정은 다시 가입하지 않고 로그인으로 복구한다(2026-10-22 결정).
+      ["/api/me", "post"],
     ] as const) {
       expect(forbidden(path, method), `${method} ${path}`).toMatchObject({
         description: expect.stringContaining("account-withdrawn"),
       });
     }
-    // 가입(POST /api/me)은 가입 전에 쓰는 경로라 넣지 않는다.
-    expect(forbidden("/api/me", "post")).not.toMatchObject({
-      description: expect.stringContaining("account-withdrawn"),
-    });
   });
 
   describe("실제 응답과 스키마", () => {

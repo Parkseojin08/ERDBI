@@ -10,4 +10,4 @@ ALTER TABLE equipment
   ADD COLUMN category_id BIGINT REFERENCES equipment_category(id) ON DELETE RESTRICT; /* 분류, NULL이면 미분류. 사용 중 분류 삭제는 거부 */
 
 ALTER TABLE users
-  ADD COLUMN is_user BOOLEAN NOT NULL DEFAULT TRUE; /* 사용 여부. FALSE면 탈퇴 계정(로그인·API 요청 차단) */
+  ADD COLUMN is_user BOOLEAN NOT NULL DEFAULT TRUE; /* 사용 여부. FALSE면 탈퇴 계정(로그인 외 API 차단, 같은 지갑 로그인으로 복구) */
