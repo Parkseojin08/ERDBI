@@ -1,12 +1,18 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
 import { type IssuedRefreshToken, TokenService } from "../auth/token.service.ts";
+import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { MeResponse } from "./dto/me.response.ts";
 import type { ProfileRequest } from "./dto/profile.request.ts";
 import type { SignupRequest } from "./dto/signup.request.ts";
-import { type User, type UserProfileValues, UsersRepository } from "./users.repository.ts";
+import {
+  type User,
+  type UserProfileValues,
+  type UserSummary,
+  UsersRepository,
+} from "./users.repository.ts";
 
 function toMe(address: LowercaseAddress, user: User | null, isAdmin: boolean): MeResponse {
   return {
@@ -67,6 +73,16 @@ export class UsersService {
       throw new ProblemException("not-registered");
     }
     return { name: updated.name, department: updated.department, contact: updated.contact };
+  }
+
+  /**
+   * 사용자 목록(2026-10-22 사용자 결정): 관리자 신청 화면의 대상자 select용.
+   * 가입한 사용자 전체(신청 기록 유무와 무관), 탈퇴 계정 제외. AdminGuard 뒤에서만 부른다.
+   */
+  async listRegistered(page: PageRequest): Promise<Page<UserSummary>> {
+    const window = toPageWindow(page);
+    const { items, total } = await this.users.listRegistered(window);
+    return { items, total, page: page.page, size: page.size };
   }
 
   /**

@@ -45,6 +45,7 @@ import type {
   StoredRefreshToken,
   User,
   UserProfileValues,
+  UserSummary,
   UsersRepository,
 } from "../users/users.repository.ts";
 
@@ -121,6 +122,18 @@ export class InMemoryUsersRepository implements Pick<UsersRepository, keyof User
       user.refresh = null;
     }
     return Promise.resolve();
+  }
+
+  /** 가입 사용자 목록: 탈퇴 제외, 이름·id 오름차순, 페이지 자르기 */
+  listRegistered(window: PageWindow): Promise<{ items: UserSummary[]; total: number }> {
+    const all = [...this.users.values()]
+      .filter((user) => user.isUser)
+      .toSorted((a, b) => (a.name === b.name ? (a.id < b.id ? -1 : 1) : a.name < b.name ? -1 : 1))
+      .map(({ id, name, department }) => ({ id, name, department }));
+    return Promise.resolve({
+      items: all.slice(window.offset, window.offset + window.limit),
+      total: all.length,
+    });
   }
 
   /** 시험용: 저장된 refresh token(해시·만료) */

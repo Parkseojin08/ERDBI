@@ -94,6 +94,7 @@ describe("OpenAPI 명세", () => {
       "GET /api/requests/{id}/issue-input",
       "GET /api/statistics",
       "GET /api/transactions/{hash}",
+      "GET /api/users",
       "PATCH /api/equipment-categories/{id}",
       "PATCH /api/equipment/{id}",
       "PATCH /api/me",
@@ -166,6 +167,7 @@ describe("OpenAPI 명세", () => {
       ["/api/requests/{id}/issue-input", "get"],
       ["/api/statistics", "get"],
       ["/api/transactions/{hash}", "get"],
+      ["/api/users", "get"],
     ] as const) {
       expect(security(path, method), `${method} ${path}`).toEqual([{ erbdi_access: [] }]);
     }

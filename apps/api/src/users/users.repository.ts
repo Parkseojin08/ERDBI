@@ -3,6 +3,7 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseError, type Pool } from "pg";
+import type { PageWindow } from "../common/pagination.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
 
 export interface User {
@@ -13,6 +14,13 @@ export interface User {
   readonly walletAddress: LowercaseAddress;
   /** 사용 여부. false면 탈퇴 계정이다(로그인으로 복구하기 전까지 가입 기능을 쓰지 못한다) */
   readonly isUser: boolean;
+}
+
+/** 대상자 선택용 요약(관리자 목록). 연락처는 넣지 않는다. */
+export interface UserSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly department: string;
 }
 
 /** 이름·부서·연락처. 수정과 가입이 같은 세 값을 쓴다. */
@@ -143,6 +151,26 @@ export class UsersRepository {
       [walletAddress],
     );
     return rowCount === 1;
+  }
+
+  /**
+   * 가입 사용자 목록(관리자 대상자 선택용). 탈퇴 계정(is_user = FALSE)은 뺀다.
+   * 이름 오름차순, 같은 이름이면 id 오름차순으로 순서를 고정한다.
+   */
+  async listRegistered(window: PageWindow): Promise<{ items: UserSummary[]; total: number }> {
+    const [items, count] = await Promise.all([
+      this.pool.query<UserSummary>(
+        `SELECT id, name, department FROM users
+         WHERE is_user = TRUE
+         ORDER BY name ASC, id ASC
+         LIMIT $1 OFFSET $2`,
+        [window.limit, window.offset],
+      ),
+      this.pool.query<{ total: number }>(
+        `SELECT count(*)::int AS total FROM users WHERE is_user = TRUE`,
+      ),
+    ]);
+    return { items: items.rows, total: count.rows[0]?.total ?? 0 };
   }
 
   /** 로그아웃·재사용 감지: 해시와 만료를 비운다. access 만료 뒤 접근이 회수된다. */

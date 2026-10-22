@@ -252,6 +252,96 @@
         "tags": ["me"]
       }
     },
+    "/api/users": {
+      "get": {
+        "description": "가입한 사용자를 이름 오름차순(같은 이름이면 id 오름차순)으로 준다. 신청 기록 유무와 관계없이 전체 가입 사용자다. 탈퇴 계정(is_user = false)은 뺀다. 연락처는 주지 않는다. 대여자가 부르면 admin-required(403)다.",
+        "operationId": "UsersAdminController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "페이지 번호(1부터).",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "한 페이지의 행 수.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`validation-failed`: 입력값이 올바르지 않다\n\n`validation-failed`: 입력값이 올바르지 않다",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: 로그인이 필요하다",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`admin-required`: 관리자만 쓸 수 있다<br>`not-registered`: 가입을 마쳐야 쓸 수 있다",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`chain-unavailable`: 노드 또는 컨트랙트를 읽을 수 없다",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "erbdi_access": []
+          }
+        ],
+        "summary": "사용자 목록 (관리자, 대상자 선택용)",
+        "tags": ["users"]
+      }
+    },
     "/api/auth/nonce": {
       "post": {
         "description": "로그인 메시지에 넣을 nonce를 발급한다. 서버 메모리에 두므로 API를 재시작하면 사라진다.",
@@ -2047,6 +2137,50 @@
           }
         },
         "required": ["name", "department", "contact"]
+      },
+      "UserSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "사용자 식별자(UUID v7). 신청 목록의 renterId로 쓴다.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "이름"
+          },
+          "department": {
+            "type": "string",
+            "description": "부서"
+          }
+        },
+        "required": ["id", "name", "department"]
+      },
+      "UserPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "이름 오름차순, 같은 이름이면 id 오름차순. 탈퇴 계정은 뺀다.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserSummary"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "조건에 맞는 전체 행 수"
+          },
+          "page": {
+            "type": "number",
+            "description": "페이지 번호(1부터)"
+          },
+          "size": {
+            "type": "number",
+            "description": "한 페이지의 행 수"
+          }
+        },
+        "required": ["items", "total", "page", "size"]
       },
       "NonceResponse": {
         "type": "object",
