@@ -6,6 +6,7 @@ import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
 
 interface Member {
+  readonly id: string;
   readonly wallet: TestWallet;
   readonly access: string;
 }
@@ -32,7 +33,7 @@ describe("신청 경로", () => {
     }
     // 신청 저장소 대역이 신청자 정보를 찾을 수 있게 넣어 둔다.
     ctx.requests.users.set(user.id, user);
-    return { wallet, access: (await login(ctx, wallet)).access };
+    return { id: user.id, wallet, access: (await login(ctx, wallet)).access };
   }
 
   const post = (body: object, access?: string) => {
@@ -207,6 +208,54 @@ describe("신청 경로", () => {
       for (const item of response.body.items) {
         expect(item.requester.address).toBe(admin.wallet.address);
       }
+    });
+
+    test("관리자는 renterId로 대여자 한 명의 신청만 본다", async () => {
+      expect(await reasons(`?renterId=${alice.id}&size=100`, admin.access)).toEqual(
+        expect.arrayContaining(["a1", "a2"]),
+      );
+      const aliceOnly = await reasons(`?renterId=${alice.id}&size=100`, admin.access);
+      expect(aliceOnly).not.toContain("b1");
+      expect(aliceOnly).not.toContain("b2");
+      for (const item of (await list(`?renterId=${bob.id}&size=100`, admin.access).expect(200)).body
+        .items) {
+        expect(item.requester.address).toBe(bob.wallet.address);
+      }
+    });
+
+    test("관리자의 renterId는 상태 거름과 함께 쓴다", async () => {
+      expect(await reasons(`?renterId=${alice.id}&status=RENTED`, admin.access)).toEqual(["a1"]);
+      expect(await reasons(`?renterId=${bob.id}&status=RENTED`, admin.access)).toEqual([]);
+    });
+
+    test("관리자가 신청이 없는 사용자 renterId를 주면 빈 목록이다", async () => {
+      const response = await list(
+        `?renterId=00000000-0000-4000-8000-000000000000`,
+        admin.access,
+      ).expect(200);
+      expect(response.body).toMatchObject({ items: [], total: 0 });
+    });
+
+    test("대여자는 renterId를 무시하고 본인 신청만 본다", async () => {
+      const response = await list(`?renterId=${bob.id}&size=100`, alice.access).expect(200);
+      expect(response.body.items.length).toBeGreaterThanOrEqual(2);
+      for (const item of response.body.items) {
+        expect(item.requester.address).toBe(alice.wallet.address);
+      }
+      expect(await reasons(`?renterId=${bob.id}&size=100`, alice.access)).not.toContain("b1");
+    });
+
+    test.each([
+      "?renterId=abc",
+      "?renterId=",
+      "?renterId=1",
+      "?renterId=00000000-0000-4000-8000-000000000000x",
+    ])("잘못된 renterId %s: validation-failed(400)", async (query) => {
+      const response = await list(query, admin.access).expect(400);
+      expect(response.body).toMatchObject({
+        code: "validation-failed",
+        errors: [expect.objectContaining({ field: "renterId" })],
+      });
     });
 
     test("페이지 번호와 크기로 나눈다", async () => {

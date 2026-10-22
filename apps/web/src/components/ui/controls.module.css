@@ -64,3 +64,25 @@
   color: var(--color-text-link);
   font-weight: var(--font-weight-medium);
 }
+
+/* 파괴적 행동(회원 탈퇴, 분류 삭제). 같은 행동은 여는 버튼과 확인 창 버튼 모두 이 변형을 쓴다.
+ * 위험 색 글자·외곽선에 카드 바탕이다. 위험 색은 카드 바탕에서 4.5:1 이상이다. */
+.danger {
+  color: var(--color-danger);
+  background: var(--color-surface-card);
+  border-color: var(--color-danger);
+}
+
+.danger:hover,
+.danger:active {
+  color: var(--color-danger);
+  background: var(--color-surface-inset);
+  border-color: var(--color-danger);
+}
+
+/* 실행 중에도 흐리게 하지 않는다(전역 aria-busy 규칙의 주요 색 대신 위험 색을 유지한다). */
+.danger[aria-busy="true"]:disabled {
+  color: var(--color-danger);
+  background: var(--color-surface-card);
+  border-color: var(--color-danger);
+}

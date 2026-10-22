@@ -1,0 +1,60 @@
+/* 관리자 페이지: 머리 줄(제목 + 표시 선택)과 선택한 내용. */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.head h1 {
+  margin: 0;
+}
+
+/* 표시 선택 상자. 라벨은 위에 두고 상자는 내용 길이만큼만 쓴다. */
+.sectionPicker {
+  min-inline-size: 0;
+}
+
+.sectionPicker select {
+  inline-size: auto;
+  min-inline-size: var(--size-field-min);
+  max-inline-size: 100%;
+  padding-inline-end: var(--space-8);
+}
+
+/* 분류 추가 줄: 입력란과 버튼을 한 줄에 두고, 둘의 높이를 같게 맞춘다. */
+.addRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.grow {
+  flex: 1 1 var(--size-search-min);
+  min-inline-size: 0;
+}
+
+.rowActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.selfStart {
+  align-self: flex-start;
+}
+
+.emptyBlock {
+  align-items: center;
+}
+
+/* 분류 이름은 링크가 아니므로 본문색으로 보인다. */
+.categoryName {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}

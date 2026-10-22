@@ -26,13 +26,24 @@ export function isRequestStatus(value: unknown): value is RequestStatus {
 
 export interface RequestSearch {
   status?: RequestStatus;
+  /** 대상자(users.id, UUID). 관리자 화면에서만 쓴다. */
+  renterId?: string;
   page?: number;
 }
 
-/** 신청 목록의 검색 파라미터(?status=&page=). 모르는 상태는 전체로 본다. */
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * 신청 목록의 검색 파라미터(?status=&renterId=&page=). 모르는 상태는 전체로 본다.
+ * renterId는 형식이 맞을 때만 받는다(소문자로 바꿔 쓴다).
+ */
 export function parseRequestSearch(raw: Record<string, unknown>): RequestSearch {
   const result: RequestSearch = {};
   if (isRequestStatus(raw.status)) result.status = raw.status;
+  if (typeof raw.renterId === "string") {
+    const renterId = raw.renterId.trim().toLowerCase();
+    if (uuidPattern.test(renterId)) result.renterId = renterId;
+  }
   const page = parsePage(raw.page);
   if (page > 1) result.page = page;
   return result;

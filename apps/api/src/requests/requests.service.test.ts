@@ -21,6 +21,7 @@ function user(id: string, addressDigit: string): User {
     department: "부서",
     contact: "연락처",
     walletAddress: `0x${addressDigit.repeat(40)}`,
+    isUser: true,
   };
 }
 
@@ -38,7 +39,7 @@ describe("RequestsService", () => {
   beforeEach(async () => {
     repository = new InMemoryRequestsRepository();
     repository.equipment.set("1", "노트북").set("2", "카메라");
-    for (const requester of [ADMIN, ALICE, BOB]) {
+    for (const { isUser: _isUser, ...requester } of [ADMIN, ALICE, BOB]) {
       repository.users.set(requester.id, requester);
     }
     chain = new FakeChainService();
@@ -179,6 +180,23 @@ describe("RequestsService", () => {
       await expect(service.search(ADMIN, {}, PAGE)).rejects.toMatchObject({
         code: "chain-unavailable",
       });
+    });
+
+    test("관리자는 renterId로 대여자 한 명의 신청만 본다", async () => {
+      const page = await service.search(ADMIN, { renterId: "bob" }, PAGE);
+      expect(page.items.map((item) => item.reason)).toEqual(["b2", "b1"]);
+      expect(page.total).toBe(2);
+    });
+
+    test("관리자의 renterId는 배지 상태 거름과 함께 쓴다", async () => {
+      const page = await service.search(ADMIN, { renterId: "alice", badgeStatus: "RENTED" }, PAGE);
+      expect(page.items.map((item) => item.reason)).toEqual(["a1"]);
+    });
+
+    test("대여자의 renterId는 무시하고 본인 신청만 본다", async () => {
+      const page = await service.search(ALICE, { renterId: "bob" }, PAGE);
+      expect(page.total).toBe(2);
+      expect(page.items.every((item) => item.requester.id === "alice")).toBe(true);
     });
 
     test("페이지 번호와 크기로 나눈다", async () => {

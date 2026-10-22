@@ -8,6 +8,7 @@ import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import { categoryLabel } from "../features/categories/categories.ts";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
@@ -43,7 +44,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
       <div className={layout.titleRow}>
         <h1>장비 목록</h1>
         {isAdmin && (
-          <Link to="/equipment/new" className={controls.buttonLink}>
+          <Link to="/admin" search={{ section: "equipment" }} className={controls.buttonLink}>
             장비 등록
           </Link>
         )}
@@ -114,6 +115,9 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                     <Link to="/equipment/$id" params={{ id: item.id }} className={records.rowTitle}>
                       {item.name}
                     </Link>
+                    <span className={`${feedback.muted} ${feedback.hint}`}>
+                      분류 {categoryLabel(item.categoryName)}
+                    </span>
                     <span
                       className={`${feedback.tag} ${item.available ? feedback.tagOk : feedback.tagNeutral}`}
                     >

@@ -3,6 +3,7 @@ import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, test } from "vitest";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
+import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage } from "../infra/r2/photo.storage.ts";
 import { RequestsRepository } from "../requests/requests.repository.ts";
@@ -10,6 +11,7 @@ import {
   FakeChainService,
   FakePhotoStorage,
   InMemoryBadgesRepository,
+  InMemoryEquipmentCategoryRepository,
   InMemoryEquipmentRepository,
   InMemoryRequestsRepository,
   InMemoryUsersRepository,
@@ -30,6 +32,7 @@ describe("EquipmentService", () => {
 
   beforeEach(async () => {
     repository = new InMemoryEquipmentRepository();
+    const categories = new InMemoryEquipmentCategoryRepository(repository);
     photos = new FakePhotoStorage();
     const chain = new FakeChainService();
     const badges = new InMemoryBadgesRepository();
@@ -43,6 +46,7 @@ describe("EquipmentService", () => {
         { provide: BadgesService, useValue: new BadgesService(badges, chain, TEST_CONFIG) },
         { provide: UsersRepository, useValue: new InMemoryUsersRepository() },
         { provide: RequestsRepository, useValue: new InMemoryRequestsRepository() },
+        { provide: EquipmentCategoryRepository, useValue: categories },
       ],
     }).compile();
     moduleRef.useLogger(false);
@@ -53,7 +57,13 @@ describe("EquipmentService", () => {
     test("사진 없는 장비를 저장한다(R2를 쓰지 않는다)", async () => {
       const created = await service.create({ name: "노트북" });
 
-      expect(created).toEqual({ id: "1", name: "노트북", photoId: null });
+      expect(created).toEqual({
+        id: "1",
+        name: "노트북",
+        photoId: null,
+        categoryId: null,
+        categoryName: null,
+      });
       expect(photos.calls).toEqual([]);
     });
 

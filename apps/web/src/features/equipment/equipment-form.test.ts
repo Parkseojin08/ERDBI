@@ -4,7 +4,13 @@ import type { Equipment, ErrorCode } from "../../lib/api-schema.ts";
 import { createEquipment, updateEquipment, validateEquipmentName } from "./equipment-form.ts";
 import { parseEquipmentSearch } from "./search.ts";
 
-const current: Equipment = { id: "12", name: "노트북", hasPhoto: true };
+const current: Equipment = {
+  id: "12",
+  name: "노트북",
+  hasPhoto: true,
+  categoryId: "3",
+  categoryName: "전자기기",
+};
 
 function apiError(code: ErrorCode, status: number, errors?: { field: string; message: string }[]) {
   return new ApiError({
@@ -39,7 +45,13 @@ describe("장비 등록", () => {
   });
 
   test("사진 없이 등록할 수 있고 공백을 없앤 이름을 보낸다", async () => {
-    const created = { id: "13", name: "카메라", hasPhoto: false };
+    const created = {
+      id: "13",
+      name: "카메라",
+      hasPhoto: false,
+      categoryId: null,
+      categoryName: null,
+    };
     const api = { createEquipment: vi.fn(async () => created) };
     const result = await createEquipment(api, { name: " 카메라 ", photo: null });
     expect(result).toEqual({ kind: "ok", equipment: created });
@@ -116,6 +128,65 @@ describe("장비 수정", () => {
     const result = await updateEquipment(api, current, { name: " ", photo: null });
     expect(result.kind).toBe("invalid");
     expect(api.updateEquipment).not.toHaveBeenCalled();
+  });
+
+  test("분류가 그대로면 바뀐 것으로 보지 않는다", async () => {
+    const api = { updateEquipment: vi.fn() };
+    const result = await updateEquipment(api, current, {
+      name: "노트북",
+      photo: null,
+      categoryId: "3",
+    });
+    expect(result.kind).toBe("invalid");
+    expect(api.updateEquipment).not.toHaveBeenCalled();
+  });
+
+  test("분류만 바꾸면 분류와 장비명을 보낸다(명세: name·photo 중 하나는 필요)", async () => {
+    const api = { updateEquipment: vi.fn(async () => current) };
+    await updateEquipment(api, current, { name: "노트북", photo: null, categoryId: "5" });
+    expect(api.updateEquipment).toHaveBeenCalledWith("12", {
+      name: "노트북",
+      categoryId: "5",
+      photo: null,
+    });
+  });
+
+  test("미분류로 바꾸면 빈 분류를 보낸다", async () => {
+    const api = { updateEquipment: vi.fn(async () => current) };
+    await updateEquipment(api, current, { name: "노트북", photo: null, categoryId: "" });
+    expect(api.updateEquipment).toHaveBeenCalledWith("12", {
+      name: "노트북",
+      categoryId: "",
+      photo: null,
+    });
+  });
+
+  test("사진과 분류를 함께 바꾸면 이름은 보내지 않는다", async () => {
+    const photo = new File([new Uint8Array([1])], "a.png", { type: "image/png" });
+    const api = { updateEquipment: vi.fn(async () => current) };
+    await updateEquipment(api, current, { name: "노트북", photo, categoryId: "" });
+    expect(api.updateEquipment).toHaveBeenCalledWith("12", { categoryId: "", photo });
+  });
+});
+
+describe("장비 등록의 분류", () => {
+  test("분류를 고르면 함께 보내고, 고르지 않으면 보내지 않는다", async () => {
+    const created = {
+      id: "13",
+      name: "카메라",
+      hasPhoto: false,
+      categoryId: "5",
+      categoryName: "a",
+    };
+    const api = { createEquipment: vi.fn(async () => created) };
+    await createEquipment(api, { name: "카메라", photo: null, categoryId: "5" });
+    expect(api.createEquipment).toHaveBeenLastCalledWith({
+      name: "카메라",
+      photo: null,
+      categoryId: "5",
+    });
+    await createEquipment(api, { name: "카메라", photo: null });
+    expect(api.createEquipment).toHaveBeenLastCalledWith({ name: "카메라", photo: null });
   });
 });
 

@@ -62,6 +62,7 @@ describe("UsersRepository (PostgreSQL)", () => {
       department: "시험 부서",
       contact: "010-0000-0000",
       walletAddress,
+      isUser: true,
     });
     expect(await storedRefresh(walletAddress)).toEqual({
       hash: refresh.hash,

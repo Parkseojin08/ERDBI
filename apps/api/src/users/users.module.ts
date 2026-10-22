@@ -3,10 +3,11 @@ import { TokenModule } from "../auth/token.module.ts";
 import { MeController } from "./me.controller.ts";
 import { UsersRepository } from "./users.repository.ts";
 import { UsersService } from "./users.service.ts";
+import { UsersAdminController } from "./users-admin.controller.ts";
 
 @Module({
   imports: [TokenModule],
-  controllers: [MeController],
+  controllers: [MeController, UsersAdminController],
   providers: [UsersRepository, UsersService],
   // 권한 데코레이터(auth/guards/require.ts)를 쓰는 모듈이 이 모듈만 가져오면 되게 함께 내보낸다.
   exports: [UsersRepository, TokenModule],

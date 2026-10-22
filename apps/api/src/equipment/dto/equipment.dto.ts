@@ -1,11 +1,13 @@
 // 장비 요청·응답 형식(2026-10-13 확정). 길이는 equipment 테이블 정의와 같다(DB 테이블 목록 3.2).
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
-import { IsIn, IsOptional, IsString } from "class-validator";
+import { IsIn, IsOptional, IsString, Matches } from "class-validator";
 import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
 import { MaxCharacters, RequiredText, trimValue } from "../../common/validation.ts";
 
 const NAME_MAX = 100;
+/** 분류 식별자 필드: 빈 값(미분류·분류 해제) 또는 10진수 식별자. 범위 검사는 컨트롤러가 한다. */
+const CATEGORY_FIELD_PATTERN = /^(?:[0-9]{1,19})?$/;
 const PHOTO_DESCRIPTION =
   "장비 사진 1장. JPEG·PNG·WebP(파일 앞부분으로 판단한다), 크기는 설정값 PHOTO_MAX_BYTES(기본 5242880바이트) 이하.";
 
@@ -19,6 +21,15 @@ export class EquipmentCreateForm {
   })
   @RequiredText(NAME_MAX)
   name!: string;
+
+  @ApiPropertyOptional({
+    description: "장비 분류 식별자(GET /api/equipment-categories의 id). 없거나 빈 값이면 미분류.",
+    pattern: "^[0-9]{0,19}$",
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => trimValue(value))
+  @Matches(CATEGORY_FIELD_PATTERN, { message: "분류 식별자 형식이 아니다" })
+  categoryId?: string;
 
   // 파일은 본문 필드가 아니라 multipart 파일 부분으로 받는다(request.file). 텍스트 필드로 오면 거부한다.
   @ApiPropertyOptional({
@@ -42,6 +53,16 @@ export class EquipmentUpdateForm {
   @IsOptional()
   @RequiredText(NAME_MAX)
   name?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "장비 분류 식별자. 넣으면 그 분류로 바꾸고, 빈 값을 넣으면 미분류로 바꾼다. 넣지 않으면 그대로 둔다.",
+    pattern: "^[0-9]{0,19}$",
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => trimValue(value))
+  @Matches(CATEGORY_FIELD_PATTERN, { message: "분류 식별자 형식이 아니다" })
+  categoryId?: string;
 
   @ApiPropertyOptional({
     description: `${PHOTO_DESCRIPTION} 넣으면 사진을 바꾸고, 넣지 않으면 그대로 둔다. 사진 삭제는 없다.`,
@@ -81,6 +102,17 @@ export class EquipmentResponse {
 
   @ApiProperty({ description: "사진이 있는지. true면 GET /api/equipment/{id}/photo로 받는다." })
   hasPhoto!: boolean;
+
+  @ApiProperty({
+    description: "장비 분류 식별자(10진수 문자열). 미분류면 null.",
+    pattern: ROW_ID_PATTERN,
+    nullable: true,
+    type: "string",
+  })
+  categoryId!: string | null;
+
+  @ApiProperty({ description: "장비 분류 이름. 미분류면 null.", nullable: true, type: "string" })
+  categoryName!: string | null;
 }
 
 @ApiSchema({ name: "EquipmentListItem" })

@@ -12,6 +12,7 @@ import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import { categoryLabel } from "../features/categories/categories.ts";
 import { historyTypeLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
@@ -119,6 +120,8 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         size="large"
       />
       <dl className={records.info}>
+        <dt>분류</dt>
+        <dd>{categoryLabel(equipment.categoryName)}</dd>
         <dt>현재 상태</dt>
         <dd>
           <span

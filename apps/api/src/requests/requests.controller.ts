@@ -110,7 +110,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 목록",
     description:
-      "관리자는 전체, 대여자는 본인 신청만 본다. 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 반영 대기면 그 신청 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 최근 신청이 먼저다.",
+      "관리자는 전체, 대여자는 본인 신청만 본다. 관리자가 renterId(대여자 users.id, UUID)를 주면 그 대여자의 신청만 본다. 대여자 요청의 renterId는 무시한다. 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 반영 대기면 그 신청 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 최근 신청이 먼저다.",
   })
   @ApiOkResponse({ type: RentalRequestPageResponse })
   @ApiProblems("validation-failed", "chain-unavailable")
@@ -122,7 +122,11 @@ export class RequestsController {
       query.status === undefined
         ? {}
         : { badgeStatus: query.status === "REQUESTED" ? null : query.status };
-    const page = await this.requests.search(user, filter, { page: query.page, size: query.size });
+    const page = await this.requests.search(
+      user,
+      { ...filter, ...(query.renterId === undefined ? {} : { renterId: query.renterId }) },
+      { page: query.page, size: query.size },
+    );
     return {
       items: page.items.map(toResponse),
       total: page.total,
