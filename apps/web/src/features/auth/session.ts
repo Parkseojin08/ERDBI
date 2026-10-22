@@ -11,8 +11,14 @@ import { walletConfig } from "../../wallet/config.ts";
 import { createAccountGuard } from "./account-guard.ts";
 import { type LogOutResult, logOut } from "./logout.ts";
 import { ME_QUERY_KEY, meQueryOptions, useMe } from "./me.ts";
-import { ACCOUNT_SWITCHING_MESSAGE, accountSwitchMessage } from "./messages.ts";
+import {
+  ACCOUNT_SWITCHING_MESSAGE,
+  ACCOUNT_WITHDRAWN_MESSAGE,
+  accountSwitchMessage,
+  WITHDRAW_DONE_MESSAGE,
+} from "./messages.ts";
 import { type SignInResult, signIn } from "./sign-in.ts";
+import { type WithdrawResult, withdraw } from "./withdraw.ts";
 
 /** 웹이 가진 로그인 상태를 비운다. 보관 해시와 메모리 안내도 함께 지운다. 화면은 로그인 화면으로 돌아간다. */
 export function clearSession(): void {
@@ -24,6 +30,26 @@ export function clearSession(): void {
 /** 로그아웃한다. */
 export function logOutSession(): Promise<LogOutResult> {
   return logOut({ api, clearSession });
+}
+
+/** 회원 탈퇴한다. 성공하면 로그아웃과 같이 로그인 상태와 보관 해시를 비우고 복구 방법을 안내한다. */
+export function withdrawSession(): Promise<WithdrawResult> {
+  return withdraw({
+    api,
+    clearSession: () => {
+      clearSession();
+      setSessionNotice(WITHDRAW_DONE_MESSAGE);
+    },
+  });
+}
+
+/**
+ * 탈퇴한 계정이라는 응답을 받았을 때 부른다(다른 탭에서 탈퇴한 경우 등).
+ * 로그아웃 상태로 돌리고, 같은 지갑으로 다시 로그인하면 복구된다고 안내한다.
+ */
+export function handleAccountWithdrawn(): void {
+  clearSession();
+  setSessionNotice(ACCOUNT_WITHDRAWN_MESSAGE);
 }
 
 /** 지금 지갑 계정으로 서명 로그인하고, 성공하면 내 정보를 다시 받는다. */
