@@ -12,6 +12,7 @@ import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
 import { type MenuItem, visibleMenu } from "./menu.ts";
 import { PendingTransactions } from "./pending-transactions.tsx";
 import root from "./root-layout.module.css";
+import { ThemeToggle } from "./theme-toggle.tsx";
 import controls from "./ui/controls.module.css";
 import feedback from "./ui/feedback.module.css";
 import records from "./ui/records.module.css";
@@ -67,6 +68,7 @@ export function RootLayout() {
             </span>
           )}
         </nav>
+        <ThemeToggle />
         {me.data && (
           <div className={root.user}>
             <span className={records.address} title={me.data.address}>
