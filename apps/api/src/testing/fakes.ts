@@ -595,6 +595,7 @@ export class InMemoryRequestsRepository
       .filter(
         (row) =>
           (search.userId === undefined || row.requester.id === search.userId) &&
+          (search.department === undefined || row.requester.department === search.department) &&
           (search.badgeStatus === undefined || row.badgeStatus === search.badgeStatus),
       )
       .toReversed();

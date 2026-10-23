@@ -1723,7 +1723,7 @@
         "tags": ["requests"]
       },
       "get": {
-        "description": "관리자는 전체, 대여자는 본인 신청만 본다. 관리자가 renterId(대여자 users.id, UUID)를 주면 그 대여자의 신청만 본다. 대여자 요청의 renterId는 무시한다. 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 반영 대기면 그 신청 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 최근 신청이 먼저다.",
+        "description": "관리자는 전체, 대여자는 본인 신청만 본다. 관리자가 renterId(대여자 users.id, UUID)를 주면 그 대여자의 신청만 본다. 관리자가 department(부서)를 주면 앞뒤 공백을 없앤 값과 부서가 정확히 같은 신청자의 신청만 본다. 대여자 요청의 renterId·department는 무시한다(형식 검사는 한다). 범위를 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽으므로 노드가 내려가 있으면 chain-unavailable이다. 상태는 배지 사본으로 계산한다. 반영 대기면 그 신청 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 최근 신청이 먼저다.",
         "operationId": "RequestsController_list",
         "parameters": [
           {
@@ -1766,6 +1766,18 @@
             "description": "대여자 식별자(users.id, UUID)로 거른다. 관리자만 쓴다(대여자는 무시하고 본인 신청만 본다). 없으면 전체.",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "department",
+            "required": false,
+            "in": "query",
+            "description": "신청자 부서(users.department)로 거른다. 앞뒤 공백을 없앤 값과 부서가 정확히 같은 신청자의 신청만 준다(부분 일치·대소문자 무시 없음). 관리자만 쓴다(대여자는 무시하고 본인 신청만 본다). 없으면 전체. 앞뒤 공백을 없앤 뒤 빈 값이거나 100자를 넘으면 validation-failed(department)다. 없는 부서는 빈 목록이다. status·renterId·page·size와 함께 쓸 수 있다.",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 100,
+              "example": "개발팀",
               "type": "string"
             }
           }

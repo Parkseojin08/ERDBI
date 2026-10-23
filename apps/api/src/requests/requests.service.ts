@@ -36,6 +36,11 @@ export interface RequestListFilter {
   readonly badgeStatus?: BadgeStatusCode | null;
   /** 대여자(users.id)로 거름. 관리자만 적용되며 대여자 요청에서는 무시한다 */
   readonly renterId?: string;
+  /**
+   * 신청자 부서(users.department)와 정확히 같은 신청만. 앞뒤 공백을 없애고 빈 값을 거부한 값(입력 검증을 거친 값).
+   * 관리자만 적용되며 대여자 요청에서는 무시한다(renterId와 같은 규칙)
+   */
+  readonly department?: string;
 }
 
 /** 목록의 한 행: 처리 중 표시를 더한다 */
@@ -120,7 +125,8 @@ export class RequestsService {
   }
 
   /**
-   * 신청 목록. 관리자는 전체(renterId가 있으면 그 대여자만), 대여자면 본인 신청만 본다.
+   * 신청 목록. 관리자는 전체(renterId가 있으면 그 대여자만, department가 있으면 그 부서 신청자만),
+   * 대여자면 본인 신청만 본다(renterId·department는 무시한다).
    * 노드를 읽지 못하면 chain-unavailable(503)이다(범위를 정할 수 없다).
    * 행마다 처리 중 표시를 더하고 초기화 미반영이면 전체 처리 중을 둔다.
    */
@@ -134,9 +140,12 @@ export class RequestsService {
     const overview = await this.pending.overview();
     // 대여자는 renterId를 무시하고 본인 신청만 본다. 관리자는 renterId가 있으면 그 사용자의 신청만 본다.
     const userId = isAdmin ? filter.renterId : user.id;
+    // 부서 거름도 관리자에게만 적용한다. 대여자는 본인 신청 범위가 이미 정해져 있다.
+    const department = isAdmin ? filter.department : undefined;
     const { items, total } = await this.requests.search({
       ...window,
       ...(userId === undefined ? {} : { userId }),
+      ...(department === undefined ? {} : { department }),
       ...(filter.badgeStatus === undefined ? {} : { badgeStatus: filter.badgeStatus }),
     });
     return {

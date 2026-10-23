@@ -5,11 +5,20 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { EquipmentRepository } from "../src/equipment/equipment.repository.ts";
 import { newPhotoId } from "../src/equipment/photo.ts";
-import { type BadgeStatusCode, RequestsRepository } from "../src/requests/requests.repository.ts";
+import {
+  type BadgeStatusCode,
+  type RentalRequestSearch,
+  RequestsRepository,
+} from "../src/requests/requests.repository.ts";
 import { UsersRepository } from "../src/users/users.repository.ts";
 import { deleteUsers, loadTestConfig, newSession, randomAddress } from "./support.ts";
 
 const PAGE = { limit: 50, offset: 0 };
+
+/** 목록 결과의 신청 식별자(순서대로) */
+function idsOf(result: { items: { id: string }[] }): string[] {
+  return result.items.map((item) => item.id);
+}
 
 describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
   let pool: Pool;
@@ -28,15 +37,20 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
     return created;
   }
 
+  /** 신청 목록 검색. 쪽은 기본 PAGE다. */
+  function searchRequests(filter: Omit<RentalRequestSearch, "limit" | "offset">, page = PAGE) {
+    return requests.search({ ...page, ...filter });
+  }
+
   async function searchNames(q: string): Promise<string[]> {
     return (await equipment.search({ ...PAGE, q })).items.map((item) => item.name);
   }
 
-  async function createUser(name = "시험 사용자") {
+  async function createUser(name = "시험 사용자", department = "시험 부서") {
     const walletAddress = randomAddress();
     addresses.push(walletAddress);
     const user = await users.create(
-      { name, department: "시험 부서", contact: "010-0000-0000", walletAddress },
+      { name, department, contact: "010-0000-0000", walletAddress },
       newSession(),
     );
     if (user === null) {
@@ -353,6 +367,73 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
       expect((await requests.search({ ...PAGE, userId: bob.id })).items.map((i) => i.id)).toEqual([
         other,
       ]);
+    });
+
+    test("목록: 부서로 거르고 사용자·상태 거름, 페이지·전체 수와 함께 쓴다", async () => {
+      // 다른 데이터와 겹치지 않게 부서 이름에 표시를 넣는다.
+      const research = `${marker} 연구팀`;
+      const dev = `${marker} 개발팀`;
+      const alice = await createUser("앨리스", research);
+      const bob = await createUser("밥", research);
+      const carol = await createUser("캐럴", dev);
+      const target = await createEquipment("카메라");
+      const create = async (userId: string, reason: string) =>
+        (await requests.create({ userId, equipmentId: target.id, reason })) ?? "";
+
+      const a1 = await create(alice.id, "a1");
+      const b1 = await create(bob.id, "b1");
+      const c1 = await create(carol.id, "c1");
+      const a2 = await create(alice.id, "a2");
+      await insertBadge(a1, target.id, "RENTED");
+      await insertBadge(c1, target.id, "RENTED");
+
+      const inResearch = await searchRequests({ department: research });
+      expect(idsOf(inResearch)).toEqual([a2, b1, a1]);
+      expect(inResearch.total).toBe(3);
+      expect(inResearch.items.every((item) => item.requester.department === research)).toBe(true);
+      expect(idsOf(await searchRequests({ department: dev }))).toEqual([c1]);
+
+      // 상태 거름과 함께: 목록과 count 모두에 조건이 들어간다.
+      const rented = await searchRequests({ department: research, badgeStatus: "RENTED" });
+      expect([idsOf(rented), rented.total]).toEqual([[a1], 1]);
+      const waiting = await searchRequests({ department: research, badgeStatus: null });
+      expect([idsOf(waiting), waiting.total]).toEqual([[a2, b1], 2]);
+
+      // 사용자 거름과 함께: 둘 다 맞아야 한다.
+      expect(idsOf(await searchRequests({ department: research, userId: alice.id }))).toEqual([
+        a2,
+        a1,
+      ]);
+      const mismatch = await searchRequests({ department: dev, userId: alice.id });
+      expect([idsOf(mismatch), mismatch.total]).toEqual([[], 0]);
+
+      // 페이지: count는 거른 결과 전체 수다.
+      const page2 = await searchRequests({ department: research }, { limit: 2, offset: 2 });
+      expect([idsOf(page2), page2.total]).toEqual([[a1], 3]);
+    });
+
+    test("목록: 부서는 정확히 같은 값만 맞고(LIKE 아님) 없는 부서는 빈 목록이다", async () => {
+      const department = `${marker} 100%_팀'"\\`;
+      const user = await createUser("특수 문자", department);
+      const target = await createEquipment("노트북");
+      const id = await requests.create({ userId: user.id, equipmentId: target.id, reason: "x" });
+
+      const found = await requests.search({ ...PAGE, department });
+      expect([found.items.map((item) => item.id), found.total]).toEqual([[id], 1]);
+      for (const other of [
+        `${marker} 100`,
+        `${marker} 100%`,
+        `${marker} 1__%_팀'"\\`,
+        `${marker} 100%_팀'"`,
+        ` ${department}`,
+        `${department} `,
+        `${marker} 없는 부서`,
+      ]) {
+        const result = await requests.search({ ...PAGE, department: other });
+        expect([result.items, result.total]).toEqual([[], 0]);
+      }
+      // 부서 없이 사용자만 주면 그대로 보인다(부서 조건은 선택이다).
+      expect((await requests.search({ ...PAGE, userId: user.id })).total).toBe(1);
     });
 
     test("목록: 사용자를 지정하지 않으면 전체(관리자)이고 페이지로 나눈다", async () => {

@@ -1,11 +1,17 @@
 // 신청 경로(백엔드 API 설계 5절, 개발 4단계 2.1): 신청, 신청 목록(관리자 전체·대여자 본인).
 // 신청의 대여 불가 판정은 사본이 대여 불가일 때 컨트랙트로 다시 확인한다(사용자 결정 2026-10-23).
+// 신청 목록의 부서 거름(department)은 사용자 결정 2026-10-23(입력된 부서 값으로 바로 거른다).
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
+
+/** 부서 거름 쿼리(한 쪽 100행) */
+function departmentQuery(department: string): string {
+  return `?department=${encodeURIComponent(department)}&size=100`;
+}
 
 interface Member {
   readonly id: string;
@@ -344,6 +350,114 @@ describe("신청 경로", () => {
         expect(item.requester.address).toBe(alice.wallet.address);
       }
       expect(await reasons(`?renterId=${bob.id}&size=100`, alice.access)).not.toContain("b1");
+    });
+
+    test("관리자는 department로 그 부서 신청자의 신청만 본다", async () => {
+      const response = await list(departmentQuery("앨리스 부서"), admin.access).expect(200);
+
+      expect(response.body.total).toBe(response.body.items.length);
+      const reasonsOf = response.body.items.map((item: { reason: string }) => item.reason);
+      expect(reasonsOf).toEqual(expect.arrayContaining(["a1", "a2"]));
+      expect(reasonsOf).not.toContain("b1");
+      expect(reasonsOf).not.toContain("b2");
+      for (const item of response.body.items) {
+        expect(item.requester).toMatchObject({
+          department: "앨리스 부서",
+          address: alice.wallet.address,
+        });
+      }
+    });
+
+    test("department는 앞뒤 공백을 없앤 값으로 거른다", async () => {
+      expect(await reasons(departmentQuery("  앨리스 부서\t"), admin.access)).toEqual(
+        await reasons(departmentQuery("앨리스 부서"), admin.access),
+      );
+    });
+
+    test("department는 정확히 같은 부서만 맞고(부분 일치·LIKE 아님) 없는 부서는 빈 목록이다", async () => {
+      for (const department of [
+        "앨리스",
+        "앨리스  부서",
+        "앨리스 부서x",
+        "%",
+        "앨리스%",
+        "_리스 부서",
+        "없는 부서",
+      ]) {
+        const response = await list(departmentQuery(department), admin.access).expect(200);
+        expect(response.body).toMatchObject({ items: [], total: 0 });
+      }
+    });
+
+    test("관리자의 department는 상태 거름·renterId와 함께 쓴다", async () => {
+      expect(
+        await reasons(`${departmentQuery("앨리스 부서")}&status=RENTED`, admin.access),
+      ).toEqual(["a1"]);
+      expect(await reasons(`${departmentQuery("밥 부서")}&status=RENTED`, admin.access)).toEqual(
+        [],
+      );
+      expect(await reasons(`${departmentQuery("밥 부서")}&status=ISSUED`, admin.access)).toEqual([
+        "b1",
+      ]);
+      // 대여자와 부서가 맞으면 그 대여자의 신청, 다르면 빈 목록이다.
+      expect(
+        await reasons(
+          `${departmentQuery("밥 부서")}&renterId=${bob.id}&status=RETURNED`,
+          admin.access,
+        ),
+      ).toEqual(["b2"]);
+      expect(
+        await list(`${departmentQuery("앨리스 부서")}&renterId=${bob.id}`, admin.access)
+          .expect(200)
+          .then((response) => response.body),
+      ).toMatchObject({ items: [], total: 0 });
+    });
+
+    test("department 결과도 페이지로 나누고 전체 수는 거른 결과의 수다", async () => {
+      const all = await list(departmentQuery("밥 부서"), admin.access).expect(200);
+      const department = encodeURIComponent("밥 부서");
+      const first = await list(`?department=${department}&size=1`, admin.access).expect(200);
+      const second = await list(`?department=${department}&size=1&page=2`, admin.access).expect(
+        200,
+      );
+
+      expect(all.body.total).toBeGreaterThanOrEqual(2);
+      expect(first.body).toMatchObject({ total: all.body.total, page: 1, size: 1 });
+      expect(second.body).toMatchObject({ total: all.body.total, page: 2, size: 1 });
+      expect([first.body.items[0].id, second.body.items[0].id]).toEqual(
+        all.body.items.slice(0, 2).map((item: { id: string }) => item.id),
+      );
+    });
+
+    test("대여자는 department를 무시하고 본인 신청만 본다", async () => {
+      const own = await reasons("?size=100", alice.access);
+      expect(await reasons(departmentQuery("밥 부서"), alice.access)).toEqual(own);
+      expect(await reasons(departmentQuery("없는 부서"), alice.access)).toEqual(own);
+      expect(own).not.toContain("b1");
+    });
+
+    test.each([
+      ["빈 값", "?department="],
+      ["공백만", "?department=%20%20"],
+      ["탭·줄바꿈만", "?department=%09%0A"],
+      ["101자", `?department=${encodeURIComponent("가".repeat(101))}`],
+      ["여러 번", "?department=a&department=b"],
+    ])("잘못된 department(%s): validation-failed(400)", async (_name, query) => {
+      for (const access of [admin.access, alice.access]) {
+        const response = await list(query, access).expect(400);
+        expect(response.body).toMatchObject({
+          code: "validation-failed",
+          errors: [expect.objectContaining({ field: "department" })],
+        });
+      }
+    });
+
+    test("department는 앞뒤 공백을 없앤 뒤 100자까지 받는다", async () => {
+      const response = await list(
+        `?department=${encodeURIComponent(` ${"가".repeat(100)} `)}`,
+        admin.access,
+      ).expect(200);
+      expect(response.body).toMatchObject({ items: [], total: 0 });
     });
 
     test.each([

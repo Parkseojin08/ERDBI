@@ -1,4 +1,5 @@
 // 신청 요청·응답 형식(2026-10-13 확정). 신청 사유는 request.reason(TEXT)이라 길이 상한이 없다.
+// 신청 목록의 부서 거름(department)은 2026-10-23 사용자 결정: 입력된 부서 값으로 바로 거른다(부서 목록 테이블 없음).
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
 import { IsIn, IsOptional, IsString, IsUUID, Matches } from "class-validator";
 import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
@@ -8,6 +9,9 @@ import { BADGE_STATUS_CODES } from "../requests.repository.ts";
 /** 신청 상태: 배지가 없으면 REQUESTED(신청), 있으면 배지 상태(수령 전 승인 / 대여 중 / 반납) */
 export const REQUEST_STATUSES = ["REQUESTED", ...BADGE_STATUS_CODES] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+/** users.department 길이(VARCHAR(100), DB 테이블 목록 3.1). 가입 입력의 부서 상한과 같다. */
+const DEPARTMENT_MAX = 100;
 
 const STATUS_DESCRIPTION =
   "REQUESTED 신청(배지 없음) / ISSUED 수령 전 승인 / RENTED 대여 중 / RETURNED 반납. 배지 사본으로 계산한다.";
@@ -46,6 +50,17 @@ export class RentalRequestListQuery extends PageQuery {
   @IsOptional()
   @IsUUID("all", { message: "UUID 형식이어야 한다" })
   renterId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "신청자 부서(users.department)로 거른다. 앞뒤 공백을 없앤 값과 부서가 정확히 같은 신청자의 신청만 준다(부분 일치·대소문자 무시 없음). 관리자만 쓴다(대여자는 무시하고 본인 신청만 본다). 없으면 전체. 앞뒤 공백을 없앤 뒤 빈 값이거나 100자를 넘으면 validation-failed(department)다. 없는 부서는 빈 목록이다. status·renterId·page·size와 함께 쓸 수 있다.",
+    minLength: 1,
+    maxLength: DEPARTMENT_MAX,
+    example: "개발팀",
+  })
+  @IsOptional()
+  @RequiredText(DEPARTMENT_MAX)
+  department?: string;
 }
 
 @ApiSchema({ name: "RentalRequestEquipment" })

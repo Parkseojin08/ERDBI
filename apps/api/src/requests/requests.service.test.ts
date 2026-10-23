@@ -319,6 +319,67 @@ describe("RequestsService", () => {
       expect(page.items.every((item) => item.requester.id === "alice")).toBe(true);
     });
 
+    describe("부서 거름", () => {
+      // 캐럴은 다른 부서(연구팀)다. 앨리스·밥·관리자는 "부서"다.
+      const CAROL = { ...user("carol", "d"), department: "연구팀" };
+
+      beforeEach(async () => {
+        const { isUser: _isUser, ...requester } = CAROL;
+        repository.users.set(CAROL.id, requester);
+        await service.create(CAROL, { equipmentId: "1", reason: "c1" }); // 5
+        await service.create(CAROL, { equipmentId: "2", reason: "c2" }); // 6
+        repository.badges.set("6", "RENTED");
+      });
+
+      test("관리자는 department와 정확히 같은 부서 신청자의 신청만 본다", async () => {
+        const page = await service.search(ADMIN, { department: "연구팀" }, PAGE);
+        expect(page.items.map((item) => item.reason)).toEqual(["c2", "c1"]);
+        expect(page.total).toBe(2);
+        expect((await service.search(ADMIN, { department: "부서" }, PAGE)).total).toBe(4);
+      });
+
+      test("없는 부서·부분 일치는 빈 목록이다", async () => {
+        for (const department of ["없는 부서", "연구", "연구팀 "]) {
+          const page = await service.search(ADMIN, { department }, PAGE);
+          expect(page).toMatchObject({ items: [], total: 0 });
+        }
+      });
+
+      test("관리자의 department는 배지 상태·renterId와 함께 쓴다", async () => {
+        const rented = await service.search(
+          ADMIN,
+          { department: "연구팀", badgeStatus: "RENTED" },
+          PAGE,
+        );
+        expect(rented.items.map((item) => item.reason)).toEqual(["c2"]);
+        const carol = await service.search(
+          ADMIN,
+          { department: "연구팀", renterId: "carol" },
+          PAGE,
+        );
+        expect(carol.total).toBe(2);
+        const mismatch = await service.search(
+          ADMIN,
+          { department: "연구팀", renterId: "bob" },
+          PAGE,
+        );
+        expect(mismatch).toMatchObject({ items: [], total: 0 });
+      });
+
+      test("대여자의 department는 무시하고 본인 신청만 본다", async () => {
+        const page = await service.search(ALICE, { department: "연구팀" }, PAGE);
+        expect(page.items.map((item) => item.reason)).toEqual(["a2", "a1"]);
+        const own = await service.search(CAROL, { department: "부서" }, PAGE);
+        expect(own.items.map((item) => item.reason)).toEqual(["c2", "c1"]);
+      });
+
+      test("department 결과를 페이지로 나눈다", async () => {
+        const page = await service.search(ADMIN, { department: "연구팀" }, { page: 2, size: 1 });
+        expect(page).toMatchObject({ total: 2, page: 2, size: 1 });
+        expect(page.items.map((item) => item.reason)).toEqual(["c1"]);
+      });
+    });
+
     test("페이지 번호와 크기로 나눈다", async () => {
       const page = await service.search(ADMIN, {}, { page: 2, size: 3 });
       expect(page).toMatchObject({ total: 4, page: 2, size: 3 });
