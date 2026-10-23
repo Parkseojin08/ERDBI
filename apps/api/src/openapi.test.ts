@@ -300,7 +300,7 @@ describe("OpenAPI 명세", () => {
       const before = await request(ctx.server).get("/api/me").set("Cookie", cookie).expect(200);
       expectMatchesSchema(before.body, "MeResponse");
 
-      const signup = { name: "이름", department: "부서", contact: "연락처" };
+      const signup = { name: "이름", department: "부서", contact: "010-1234-5678" };
       expectMatchesSchema(signup, "SignupRequest");
       const created = await request(ctx.server)
         .post("/api/me")
@@ -315,7 +315,12 @@ describe("OpenAPI 명세", () => {
     test("장비·신청 응답 → Equipment·EquipmentPage·RentalRequest·RentalRequestPage", async () => {
       const wallet = createTestWallet();
       const user = await ctx.users.create(
-        { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+        {
+          name: "이름",
+          department: "부서",
+          contact: "010-1234-5678",
+          walletAddress: wallet.address,
+        },
         testSession(),
       );
       if (user === null) {

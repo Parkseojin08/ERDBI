@@ -28,7 +28,7 @@ describe("장비 경로", () => {
   async function signIn(name: string, isAdmin: boolean): Promise<[TestWallet, string]> {
     const wallet = createTestWallet();
     await ctx.users.create(
-      { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
+      { name, department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
       testSession(),
     );
     if (isAdmin) {
@@ -408,7 +408,12 @@ describe("장비 경로", () => {
       listCtx = await createTestApp();
       const wallet = createTestWallet();
       await listCtx.users.create(
-        { name: "대여자", department: "부서", contact: "연락처", walletAddress: wallet.address },
+        {
+          name: "대여자",
+          department: "부서",
+          contact: "010-1234-5678",
+          walletAddress: wallet.address,
+        },
         testSession(),
       );
       access = (await login(listCtx, wallet)).access;

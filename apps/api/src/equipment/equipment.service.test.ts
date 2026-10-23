@@ -30,7 +30,7 @@ const ADMIN: User = {
   id: "00000000-0000-7000-8000-000000000001",
   name: "관리자",
   department: "운영",
-  contact: "010",
+  contact: "010-1234-5678",
   walletAddress: `0x${"1".repeat(40)}`,
   isUser: true,
 };
@@ -38,7 +38,7 @@ const RENTER: User = {
   id: "00000000-0000-7000-8000-000000000003",
   name: "대여자",
   department: "개발",
-  contact: "010",
+  contact: "010-1234-5678",
   walletAddress: `0x${"3".repeat(40)}`,
   isUser: true,
 };

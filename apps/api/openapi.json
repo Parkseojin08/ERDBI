@@ -2289,9 +2289,11 @@
           },
           "contact": {
             "type": "string",
-            "description": "연락처. 앞뒤 공백을 없앤 뒤 1~100자.",
+            "description": "연락처. 앞뒤 공백을 없앤 뒤 하이픈을 넣은 국내 전화번호(예: 010-1234-5678, 02-123-4567).",
             "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$",
+            "example": "010-1234-5678"
           }
         },
         "required": ["name", "department", "contact"]
@@ -2313,9 +2315,11 @@
           },
           "contact": {
             "type": "string",
-            "description": "연락처. 앞뒤 공백을 없앤 뒤 1~100자.",
+            "description": "연락처. 앞뒤 공백을 없앤 뒤 하이픈을 넣은 국내 전화번호(예: 010-1234-5678, 02-123-4567).",
             "minLength": 1,
-            "maxLength": 100
+            "maxLength": 100,
+            "pattern": "^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$",
+            "example": "010-1234-5678"
           }
         },
         "required": ["name", "department", "contact"]

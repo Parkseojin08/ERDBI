@@ -45,7 +45,7 @@ describe("POST /api/auth/login", () => {
 
   async function register(wallet: TestWallet): Promise<void> {
     await ctx.users.create(
-      { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+      { name: "이름", department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
       testSession(),
     );
   }

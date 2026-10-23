@@ -30,7 +30,7 @@ function call(fetch: ReturnType<typeof vi.fn<FetchLike>>, index = 0) {
 
 describe("내 정보·탈퇴", () => {
   test("내 정보 수정은 PATCH /api/me에 JSON으로 보낸다", async () => {
-    const profile = { name: "가", department: "나", contact: "다" };
+    const profile = { name: "가", department: "나", contact: "010-1234-5678" };
     const fetch = vi.fn<FetchLike>(async () => json(200, profile));
     const api = createApiClient({ fetch, lock: createInTabLock() });
     expect(await api.updateProfile(profile)).toEqual(profile);

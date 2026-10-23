@@ -24,7 +24,7 @@ describe("신청 경로", () => {
       {
         name,
         department: `${name} 부서`,
-        contact: `${name} 연락처`,
+        contact: "010-2222-3333",
         walletAddress: wallet.address,
       },
       testSession(),
@@ -96,7 +96,7 @@ describe("신청 경로", () => {
         requester: {
           name: "앨리스",
           department: "앨리스 부서",
-          contact: "앨리스 연락처",
+          contact: "010-2222-3333",
           address: alice.wallet.address,
         },
         pending: false,

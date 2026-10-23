@@ -17,7 +17,12 @@ const me = {
   address: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
   registered: true,
   isAdmin: true,
-  user: { id: "0199d4f0-0000-7000-8000-000000000001", name: "가", department: "나", contact: "다" },
+  user: {
+    id: "0199d4f0-0000-7000-8000-000000000001",
+    name: "가",
+    department: "나",
+    contact: "010-1234-5678",
+  },
 };
 
 test("로그인 상태면 내 정보를 돌려준다", async () => {

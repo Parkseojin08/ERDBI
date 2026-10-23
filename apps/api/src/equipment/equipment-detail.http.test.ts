@@ -23,7 +23,7 @@ describe("장비 상세·배지 이력 경로", () => {
       {
         name,
         department: `${name} 부서`,
-        contact: `${name} 연락처`,
+        contact: "010-2222-3333",
         walletAddress: wallet.address,
       },
       testSession(),
@@ -96,7 +96,7 @@ describe("장비 상세·배지 이력 경로", () => {
             address: renter.wallet.address,
             name: "대여자",
             department: "대여자 부서",
-            contact: "대여자 연락처",
+            contact: "010-2222-3333",
           },
           badgeStatus: "RENTED",
         },

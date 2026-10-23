@@ -112,7 +112,9 @@ describe("요청과 오류", () => {
     const fetch: FetchLike = async () => problem(400, "validation-failed", { errors });
     const client = createApiClient({ fetch, lock: createInTabLock() });
 
-    const error = await apiFailure(client.signup({ name: "", department: "a", contact: "b" }));
+    const error = await apiFailure(
+      client.signup({ name: "", department: "a", contact: "010-1234-5678" }),
+    );
 
     expect(error.code).toBe("validation-failed");
     expect(error.status).toBe(400);
@@ -315,7 +317,7 @@ async function refreshSent(events: string[]): Promise<void> {
 }
 
 const credentials = { message: "m", signature: "0x1" };
-const profile = { name: "a", department: "b", contact: "c" };
+const profile = { name: "a", department: "b", contact: "010-1234-5678" };
 
 describe("쿠키를 바꾸는 요청과 갱신의 순서", () => {
   test("진행 중인 refresh가 끝난 뒤에 login을 보내 새 쿠키가 지워지지 않는다", async () => {

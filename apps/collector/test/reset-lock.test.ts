@@ -105,7 +105,7 @@ describe("잠금·초기화 감지 (PostgreSQL + Hardhat 노드)", () => {
     try {
       await setupClient.query(
         `INSERT INTO users (name, department, contact, wallet_address)
-         VALUES ('초기화 확인용', '시험', '없음', $1)
+         VALUES ('초기화 확인용', '시험', '010-0000-0000', $1)
          ON CONFLICT DO NOTHING`,
         [keeperAddress],
       );

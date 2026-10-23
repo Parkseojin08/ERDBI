@@ -19,7 +19,7 @@ function user(id: string, addressDigit: string): User {
     id,
     name: `사용자 ${id}`,
     department: "부서",
-    contact: "연락처",
+    contact: "010-1234-5678",
     walletAddress: `0x${addressDigit.repeat(40)}`,
     isUser: true,
   };
@@ -70,7 +70,7 @@ describe("RequestsService", () => {
           id: "alice",
           name: "사용자 alice",
           department: "부서",
-          contact: "연락처",
+          contact: "010-1234-5678",
           walletAddress: ALICE.walletAddress,
         },
         badgeStatus: null,

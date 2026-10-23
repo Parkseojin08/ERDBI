@@ -20,7 +20,7 @@ function postRefresh(ctx: TestApp, refresh: string | undefined) {
 /** 시험 사용자 행을 만든다(가입 때 만든 세션 1개는 어느 토큰과도 맞지 않는다). */
 async function register(ctx: TestApp, wallet: TestWallet): Promise<void> {
   await ctx.users.create(
-    { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+    { name: "이름", department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
     testSession(),
   );
 }

@@ -15,6 +15,7 @@ import {
   type SignupErrors,
   type SignupField,
   signupFields,
+  signupInputProps,
   signupLabels,
 } from "../features/auth/signup.ts";
 import { api } from "../lib/api-client.ts";
@@ -103,6 +104,7 @@ function ProfileForm({ initial }: { initial: MeResponse["user"] }) {
               name={field}
               value={input[field]}
               maxLength={signupMaxLength[field] * 2}
+              {...signupInputProps[field]}
               aria-invalid={errors[field] ? "true" : "false"}
               aria-describedby={errors[field] ? errorId : undefined}
               readOnly={busy}
