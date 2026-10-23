@@ -1,6 +1,7 @@
 // 신청 경로(백엔드 API 설계 5절, 개발 4단계 2.1): 신청, 신청 목록(관리자 전체·대여자 본인).
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -26,7 +27,7 @@ describe("신청 경로", () => {
         contact: `${name} 연락처`,
         walletAddress: wallet.address,
       },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      testSession(),
     );
     if (user === null) {
       throw new Error("시험 사용자를 만들지 못했다");

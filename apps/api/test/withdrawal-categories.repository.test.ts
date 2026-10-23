@@ -1,6 +1,6 @@
 // 회원 탈퇴·복구, 사용자 목록, 장비 분류, 장비 분류 지정 SQL을 실제 PostgreSQL에서 확인한다
 // (DB 테이블 목록 3.1·3.2·3.8, 마이그레이션 0004, 2026-10-22 사용자 결정).
-// 실행 전 npm run db:migrate로 0004까지 적용한다. 만든 행은 각 시험 뒤에 지운다.
+// 실행 전 npm run db:migrate로 0006까지 적용한다(탈퇴·복구는 0006 user_session을 쓴다). 만든 행은 각 시험 뒤에 지운다.
 import { randomBytes } from "node:crypto";
 import type { LowercaseAddress } from "@erbdi/shared";
 import { DatabaseError, Pool } from "pg";
@@ -11,15 +11,9 @@ import {
   type EquipmentCategory,
   EquipmentCategoryRepository,
 } from "../src/equipment-categories/equipment-category.repository.ts";
-import { type StoredRefreshToken, UsersRepository } from "../src/users/users.repository.ts";
-import { deleteUsers, loadTestConfig, randomAddress } from "./support.ts";
-
-function refreshToken(expiresInMs = 60_000): StoredRefreshToken {
-  return {
-    hash: randomBytes(32).toString("hex"),
-    expiresAt: new Date(Date.now() + expiresInMs),
-  };
-}
+import { UserSessionsRepository } from "../src/users/user-sessions.repository.ts";
+import { type NewUserSession, UsersRepository } from "../src/users/users.repository.ts";
+import { deleteUsers, loadTestConfig, newSession, randomAddress, sessionRows } from "./support.ts";
 
 async function caught(promise: Promise<unknown>): Promise<unknown> {
   try {
@@ -33,6 +27,7 @@ async function caught(promise: Promise<unknown>): Promise<unknown> {
 describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
   let pool: Pool;
   let users: UsersRepository;
+  let sessions: UserSessionsRepository;
   let categories: EquipmentCategoryRepository;
   let equipment: EquipmentRepository;
   const addresses: LowercaseAddress[] = [];
@@ -41,7 +36,7 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
   /** 다른 데이터와 겹치지 않게 이름에 넣는 표시(ASCII만 써서 정렬 규칙 차이를 피한다) */
   let marker: string;
 
-  async function createUser(name = `${marker} user`, refresh = refreshToken()) {
+  async function createUser(name = `${marker} user`, refresh: NewUserSession = newSession()) {
     const walletAddress = randomAddress();
     addresses.push(walletAddress);
     const user = await users.create(
@@ -55,16 +50,11 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
   }
 
   async function storedRow(walletAddress: string) {
-    const { rows } = await pool.query<{
-      isUser: boolean;
-      hash: string | null;
-      expires: Date | null;
-    }>(
-      `SELECT is_user AS "isUser", refresh_token_hash AS hash, refresh_expires_at AS expires
-       FROM users WHERE wallet_address = $1`,
+    const { rows } = await pool.query<{ isUser: boolean }>(
+      `SELECT is_user AS "isUser" FROM users WHERE wallet_address = $1`,
       [walletAddress],
     );
-    return rows[0];
+    return { isUser: rows[0]?.isUser, sessions: await sessionRows(pool, walletAddress) };
   }
 
   async function createCategory(name: string): Promise<EquipmentCategory> {
@@ -96,6 +86,7 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
   beforeAll(() => {
     pool = new Pool({ connectionString: loadTestConfig().databaseUrl });
     users = new UsersRepository(pool);
+    sessions = new UserSessionsRepository(pool);
     categories = new EquipmentCategoryRepository(pool);
     equipment = new EquipmentRepository(pool);
     marker = `t${randomBytes(6).toString("hex")}`;
@@ -116,15 +107,15 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
   });
 
   describe("회원 탈퇴와 복구", () => {
-    test("탈퇴는 is_user를 FALSE로, refresh 해시·만료를 함께 NULL로 둔다(CHECK 통과)", async () => {
+    test("탈퇴는 is_user를 FALSE로 두고 그 사용자의 세션을 모두 지운다", async () => {
       const user = await createUser();
+      await users.startSession(user.walletAddress, newSession());
+      const other = await createUser();
 
       expect(await users.withdraw(user.walletAddress)).toBe(true);
-      expect(await storedRow(user.walletAddress)).toEqual({
-        isUser: false,
-        hash: null,
-        expires: null,
-      });
+      expect(await storedRow(user.walletAddress)).toEqual({ isUser: false, sessions: [] });
+      // 다른 사용자의 세션은 그대로다.
+      expect(await sessionRows(pool, other.walletAddress)).toHaveLength(1);
       expect((await users.findByWalletAddress(user.walletAddress))?.isUser).toBe(false);
       // 이미 탈퇴한 계정은 다시 바뀌지 않는다.
       expect(await users.withdraw(user.walletAddress)).toBe(false);
@@ -132,25 +123,30 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
     });
 
     test("탈퇴 뒤에는 예전 refresh로 회전할 수 없다", async () => {
-      const refresh = refreshToken();
+      const refresh = newSession();
       const user = await createUser(undefined, refresh);
 
       await users.withdraw(user.walletAddress);
-      expect(await users.rotateRefreshToken(user.walletAddress, refresh.hash, refreshToken())).toBe(
-        false,
-      );
+      expect(await sessions.find(refresh.sessionId, user.walletAddress)).toBeNull();
+      expect(await sessions.rotate(refresh.sessionId, refresh.hash, newSession())).toBe(false);
     });
 
-    test("같은 지갑으로 다시 로그인하면 is_user가 TRUE로 돌아오고 새 refresh가 저장된다", async () => {
+    test("같은 지갑으로 다시 로그인하면 is_user가 TRUE로 돌아오고 새 세션이 만들어진다", async () => {
       const user = await createUser();
       await users.withdraw(user.walletAddress);
-      const next = refreshToken();
+      const next = newSession();
 
-      expect(await users.setRefreshToken(user.walletAddress, next)).toBe(true);
+      expect(await users.startSession(user.walletAddress, next)).toBe(true);
       expect(await storedRow(user.walletAddress)).toEqual({
         isUser: true,
-        hash: next.hash,
-        expires: next.expiresAt,
+        sessions: [
+          {
+            id: next.sessionId,
+            hash: next.hash,
+            expiresAt: next.expiresAt,
+            absoluteExpiresAt: next.absoluteExpiresAt,
+          },
+        ],
       });
       const restored = await users.findByWalletAddress(user.walletAddress);
       expect(restored).toMatchObject({ id: user.id, name: user.name, isUser: true });
@@ -189,7 +185,7 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
     test("복구한 계정은 다시 목록에 나온다", async () => {
       const user = await createUser(`${marker} back`);
       await users.withdraw(user.walletAddress);
-      await users.setRefreshToken(user.walletAddress, refreshToken());
+      await users.startSession(user.walletAddress, newSession());
 
       const { total } = await users.listRegistered({ limit: 1, offset: 0 });
       const page = await users.listRegistered({ limit: Math.max(total, 1), offset: 0 });

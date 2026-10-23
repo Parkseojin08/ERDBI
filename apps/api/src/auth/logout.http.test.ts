@@ -1,6 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { decodeJwt } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -18,7 +20,7 @@ async function loginRegistered(
 ): Promise<{ access: string; refresh: string }> {
   await ctx.users.create(
     { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
-    { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+    testSession(),
   );
   const { access, refresh } = await login(ctx, wallet);
   if (refresh === undefined) {
@@ -47,6 +49,11 @@ async function expectLoggedOut(pending: request.Test): Promise<void> {
   });
 }
 
+/** refresh가 가리키는 세션 식별자 */
+function sessionIdOf(refresh: string): string {
+  return String(decodeJwt(refresh).sid);
+}
+
 describe("POST /api/auth/logout", () => {
   let ctx: TestApp;
 
@@ -58,17 +65,35 @@ describe("POST /api/auth/logout", () => {
     await ctx.app.close();
   });
 
-  test("users의 해시를 비우고 두 쿠키를 지운다", async () => {
+  test("refresh 쿠키의 세션 행을 지우고 두 쿠키를 지운다", async () => {
     const wallet = createTestWallet();
     const session = await loginRegistered(ctx, wallet);
-    expect(ctx.users.storedRefresh(wallet.address)).not.toBeNull();
+    expect(ctx.users.session(sessionIdOf(session.refresh))).toBeDefined();
 
     await expectLoggedOut(
       postLogout(ctx, { erbdi_access: session.access, erbdi_refresh: session.refresh }),
     );
-    expect(ctx.users.storedRefresh(wallet.address)).toBeNull();
+    expect(ctx.users.session(sessionIdOf(session.refresh))).toBeUndefined();
     // 가입 정보는 그대로다.
     expect(await ctx.users.findByWalletAddress(wallet.address)).not.toBeNull();
+  });
+
+  test("한 브라우저의 로그아웃은 같은 지갑의 다른 브라우저 세션을 끝내지 않는다", async () => {
+    const wallet = createTestWallet();
+    const browserA = await loginRegistered(ctx, wallet);
+    const browserB = await login(ctx, wallet);
+
+    await expectLoggedOut(
+      postLogout(ctx, { erbdi_access: browserA.access, erbdi_refresh: browserA.refresh }),
+    );
+    expect(ctx.users.session(sessionIdOf(browserA.refresh))).toBeUndefined();
+    expect(ctx.users.session(sessionIdOf(browserB.refresh ?? ""))).toBeDefined();
+
+    await request(ctx.server)
+      .post("/api/auth/refresh")
+      .set("Origin", ctx.config.webOrigin)
+      .set("Cookie", cookieHeader({ erbdi_refresh: browserB.refresh ?? "" }))
+      .expect(204);
   });
 
   test("로그아웃한 refresh로는 갱신할 수 없다", async () => {
@@ -84,7 +109,7 @@ describe("POST /api/auth/logout", () => {
     expect(response.body.code).toBe("refresh-token-invalid");
   });
 
-  test("access가 만료됐어도 refresh 쿠키로 사용자를 확인해 해시를 비운다", async () => {
+  test("access가 만료됐어도 refresh 쿠키의 세션을 지운다", async () => {
     const short = await createTestApp({ config: { accessTokenTtlMs: 1000 } });
     try {
       const wallet = createTestWallet();
@@ -93,10 +118,17 @@ describe("POST /api/auth/logout", () => {
       await expectLoggedOut(
         postLogout(short, { erbdi_access: session.access, erbdi_refresh: session.refresh }),
       );
-      expect(short.users.storedRefresh(wallet.address)).toBeNull();
+      expect(short.users.session(sessionIdOf(session.refresh))).toBeUndefined();
     } finally {
       await short.app.close();
     }
+  });
+
+  test("refresh 쿠키 없이 access만 있으면 세션을 지우지 않는다(쿠키만 지움)", async () => {
+    const wallet = createTestWallet();
+    const session = await loginRegistered(ctx, wallet);
+    await expectLoggedOut(postLogout(ctx, { erbdi_access: session.access }));
+    expect(ctx.users.session(sessionIdOf(session.refresh))).toBeDefined();
   });
 
   test("가입 전 지갑도 로그아웃할 수 있다(쿠키만 지움)", async () => {
@@ -111,20 +143,21 @@ describe("POST /api/auth/logout", () => {
   test("위조한 쿠키로는 다른 사용자를 로그아웃시킬 수 없다", async () => {
     const wallet = createTestWallet();
     await loginRegistered(ctx, wallet);
-    const stored = ctx.users.storedRefresh(wallet.address);
+    const before = ctx.users.sessions(wallet.address).map((row) => ({ ...row }));
 
     await expectLoggedOut(postLogout(ctx, { erbdi_access: "garbage", erbdi_refresh: "garbage" }));
-    expect(ctx.users.storedRefresh(wallet.address)).toEqual(stored);
+    expect(ctx.users.sessions(wallet.address)).toEqual(before);
   });
 
-  test("다시 로그인하면 새 refresh를 받는다", async () => {
+  test("다시 로그인하면 새 세션의 refresh를 받는다", async () => {
     const wallet = createTestWallet();
     const session = await loginRegistered(ctx, wallet);
     await postLogout(ctx, { erbdi_access: session.access, erbdi_refresh: session.refresh });
 
     const again = await login(ctx, wallet);
     expect(again.refresh).toBeDefined();
-    expect(ctx.users.storedRefresh(wallet.address)).not.toBeNull();
+    expect(sessionIdOf(again.refresh ?? "")).not.toBe(sessionIdOf(session.refresh));
+    expect(ctx.users.session(sessionIdOf(again.refresh ?? ""))).toBeDefined();
   });
 
   test("Origin이 웹 주소가 아니면 로그아웃시키지 않는다", async () => {
@@ -137,6 +170,6 @@ describe("POST /api/auth/logout", () => {
       .expect(403);
     expect(response.body.code).toBe("origin-not-allowed");
     expect(response.headers["set-cookie"]).toBeUndefined();
-    expect(ctx.users.storedRefresh(wallet.address)).not.toBeNull();
+    expect(ctx.users.session(sessionIdOf(session.refresh))).toBeDefined();
   });
 });

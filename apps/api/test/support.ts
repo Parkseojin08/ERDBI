@@ -1,9 +1,10 @@
 // 통합 테스트 공통: 실제 설정값, 시험용 지갑 주소, 시험 데이터 정리.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUIDv7 } from "node:crypto";
 import { type LowercaseAddress, normalizeAddress } from "@erbdi/shared";
 import type { Pool } from "pg";
 import { type HDAccount, mnemonicToAccount } from "viem/accounts";
 import { type AppConfig, loadConfig } from "../src/config/config.ts";
+import type { NewUserSession } from "../src/users/users.repository.ts";
 
 /** 루트 .env와 apps/api/.env의 값(vitest.integration.config.ts가 읽어 둔다). */
 export function loadTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
@@ -15,9 +16,40 @@ export function randomAddress(): LowercaseAddress {
   return `0x${randomBytes(20).toString("hex")}`;
 }
 
-/** 시험이 만든 사용자를 지운다. 시험 데이터를 DB에 남기지 않는다. */
+/** 시험이 만든 사용자를 지운다. 세션 행(user_session)은 외래 키 ON DELETE CASCADE로 함께 지워진다. */
 export async function deleteUsers(pool: Pool, addresses: readonly string[]): Promise<void> {
   await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [addresses]);
+}
+
+/** 시험용 새 세션 값(무작위 해시). 만료는 지금부터의 ms. 절대 만료는 유휴 만료보다 이르지 않게 둔다. */
+export function newSession(expiresInMs = 60_000, absoluteInMs = Math.max(expiresInMs, 120_000)) {
+  return {
+    sessionId: randomUUIDv7(),
+    hash: randomBytes(32).toString("hex"),
+    // DB의 TIMESTAMPTZ는 마이크로초까지라 ms 값은 그대로 돌아온다.
+    expiresAt: new Date(Date.now() + expiresInMs),
+    absoluteExpiresAt: new Date(Date.now() + absoluteInMs),
+  } satisfies NewUserSession;
+}
+
+export interface SessionRow {
+  readonly id: string;
+  readonly hash: string;
+  readonly expiresAt: Date;
+  readonly absoluteExpiresAt: Date;
+}
+
+/** 그 지갑 사용자의 세션 행(만든 순서). */
+export async function sessionRows(pool: Pool, walletAddress: string): Promise<SessionRow[]> {
+  const { rows } = await pool.query<SessionRow>(
+    `SELECT s.id, s.refresh_token_hash AS hash, s.expires_at AS "expiresAt",
+            s.absolute_expires_at AS "absoluteExpiresAt"
+     FROM user_session s JOIN users u ON u.id = s.user_id
+     WHERE u.wallet_address = $1
+     ORDER BY s.created_at, s.id`,
+    [walletAddress],
+  );
+  return rows;
 }
 
 /** Hardhat 노드 기본 계정의 니모닉. 공개된 값이라 로컬 시험에만 쓴다(이더리움 개발 네트워크 설계 4절). */

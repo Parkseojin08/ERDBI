@@ -4,9 +4,10 @@
 // 트랜잭션이 아니며 노드에 아무것도 보내지 않는다. 키는 공개된 로컬 전용 값이다.
 // 전제: npm run db:migrate → npm run node → npm run contract:deploy → npm run api
 // 만료 확인은 API와 이 스크립트를 같은 짧은 수명으로 실행할 때만 한다
-// (예: NONCE_TTL=2s ACCESS_TOKEN_TTL=3s). 시험이 만든 users 행은 끝나면 지운다.
+// (예: NONCE_TTL=2s ACCESS_TOKEN_TTL=3s). 시험이 만든 users 행(세션 행 포함)은 끝나면 지운다.
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { decodeJwt } from "jose";
 import { Pool } from "pg";
 import { ConfigError, loadConfig } from "../src/config/config.ts";
 import { ApiClient, type ApiResponse } from "../test/api-client.ts";
@@ -17,7 +18,7 @@ const WAITABLE_TTL_MS = 10_000;
 const SIGNUP = { name: "확인 사용자", department: "확인 부서", contact: "010-0000-0000" };
 const COOKIE_TAIL = "Expires=[^;]+; HttpOnly; Secure; SameSite=Strict$";
 
-/** users.refresh_token_hash와 같은 계산: 토큰 원문의 SHA-256(소문자 16진수) */
+/** user_session.refresh_token_hash와 같은 계산: 토큰 원문의 SHA-256(소문자 16진수) */
 function hashRefreshToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -77,12 +78,23 @@ const addresses = [admin.address, renter.address];
 const pool = new Pool({ connectionString: config.databaseUrl });
 const client = () => new ApiClient(baseUrl, config);
 
-async function storedHash(address: string): Promise<string | null | undefined> {
-  const { rows } = await pool.query<{ hash: string | null }>(
-    "SELECT refresh_token_hash AS hash FROM users WHERE wallet_address = $1",
-    [address],
+/** refresh가 가리키는 세션 행(user_session)의 해시. 세션이 없으면 undefined. */
+async function sessionHash(refresh: string): Promise<string | undefined> {
+  const { rows } = await pool.query<{ hash: string }>(
+    "SELECT refresh_token_hash AS hash FROM user_session WHERE id = $1",
+    [String(decodeJwt(refresh).sid)],
   );
   return rows[0]?.hash;
+}
+
+/** 그 지갑 사용자의 세션 수(사용자 행이 없으면 0) */
+async function sessionCount(address: string): Promise<number> {
+  const { rows } = await pool.query<{ count: number }>(
+    `SELECT count(*)::int AS count FROM user_session s JOIN users u ON u.id = s.user_id
+     WHERE u.wallet_address = $1`,
+    [address],
+  );
+  return rows[0]?.count ?? 0;
 }
 
 async function run(): Promise<void> {
@@ -127,8 +139,7 @@ async function run(): Promise<void> {
   const crossOrigin = await api.post("/api/me", SIGNUP, { origin: "http://evil.example" });
   check(
     "Origin이 다른 가입 요청 → 403 origin-not-allowed",
-    isProblem(crossOrigin, 403, "origin-not-allowed") &&
-      (await storedHash(renter.address)) === undefined,
+    isProblem(crossOrigin, 403, "origin-not-allowed") && (await sessionCount(renter.address)) === 0,
     summary(crossOrigin),
   );
 
@@ -142,15 +153,16 @@ async function run(): Promise<void> {
   );
   check(
     "가입이 refresh 쿠키 설정 (HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=수명)",
-    new RegExp(`; Max-Age=${config.refreshTokenTtlMs / 1000}; Path=/api/auth; ${COOKIE_TAIL}`).test(
-      signedUp.setCookies.erbdi_refresh ?? "",
-    ),
+    new RegExp(
+      `; Max-Age=${Math.min(config.refreshTokenTtlMs, config.refreshAbsoluteTtlMs) / 1000}; Path=/api/auth; ${COOKIE_TAIL}`,
+    ).test(signedUp.setCookies.erbdi_refresh ?? ""),
     signedUp.setCookies.erbdi_refresh?.replace(/^[^;]+/, "erbdi_refresh=<JWT>"),
   );
   const firstRefresh = api.cookies.erbdi_refresh ?? "";
   check(
-    "users에는 refresh의 SHA-256 해시만 저장",
-    (await storedHash(renter.address)) === hashRefreshToken(firstRefresh),
+    "가입이 세션 1개를 만들고 세션 행에는 refresh의 SHA-256 해시만 저장",
+    (await sessionCount(renter.address)) === 1 &&
+      (await sessionHash(firstRefresh)) === hashRefreshToken(firstRefresh),
   );
 
   // 관리자 여부(컨트랙트)
@@ -173,20 +185,36 @@ async function run(): Promise<void> {
   const refreshed = await api.post("/api/auth/refresh");
   const secondRefresh = api.cookies.erbdi_refresh ?? "";
   check(
-    "갱신 → 204, 새 refresh 발급, users 해시 교체",
+    "갱신 → 204, 새 refresh 발급, 같은 세션 행의 해시 교체",
     refreshed.status === 204 &&
       secondRefresh !== firstRefresh &&
-      (await storedHash(renter.address)) === hashRefreshToken(secondRefresh),
+      (await sessionHash(secondRefresh)) === hashRefreshToken(secondRefresh),
     String(refreshed.status),
   );
 
-  // 이전 refresh 재사용 → 해시 비움, 다시 로그인
+  // 다른 브라우저 로그인: 세션이 하나 더 생기고 앞 브라우저는 계속 갱신된다(여러 기기 동시 로그인)
+  const other = client();
+  await other.login(renter);
+  const otherRefreshed = await other.post("/api/auth/refresh");
+  const keptRefreshed = await api.post("/api/auth/refresh");
+  const keptRefresh = api.cookies.erbdi_refresh ?? "";
+  check(
+    "다른 브라우저 로그인 → 세션 2개, 두 브라우저 모두 갱신 204",
+    (await sessionCount(renter.address)) === 2 &&
+      otherRefreshed.status === 204 &&
+      keptRefreshed.status === 204,
+    `${otherRefreshed.status}, ${keptRefreshed.status}`,
+  );
+
+  // 이전 refresh 재사용 → 그 세션만 지움, 다시 로그인
   const thief = client();
   thief.cookies.erbdi_refresh = firstRefresh;
   const reused = await thief.post("/api/auth/refresh");
   check(
-    "이전 refresh 재사용 → 401 refresh-token-invalid, users 해시 비움",
-    isProblem(reused, 401, "refresh-token-invalid") && (await storedHash(renter.address)) === null,
+    "이전 refresh 재사용 → 401 refresh-token-invalid, 그 세션만 지움(다른 브라우저 세션 유지)",
+    isProblem(reused, 401, "refresh-token-invalid") &&
+      (await sessionHash(keptRefresh)) === undefined &&
+      (await sessionCount(renter.address)) === 1,
     summary(reused),
   );
   const afterReuse = await api.post("/api/auth/refresh");
@@ -259,13 +287,16 @@ async function run(): Promise<void> {
   // 로그아웃
   const last = client();
   await last.login(renter);
+  const lastRefresh = last.cookies.erbdi_refresh ?? "";
+  const sessionsBefore = await sessionCount(renter.address);
   const loggedOut = await last.post("/api/auth/logout");
   const afterLogout = await last.get("/api/me");
   check(
-    "로그아웃 → 204, 쿠키 삭제, users 해시 비움, 이후 GET /me 401",
+    "로그아웃 → 204, 쿠키 삭제, 그 세션만 지움, 이후 GET /me 401",
     loggedOut.status === 204 &&
       Object.keys(last.cookies).length === 0 &&
-      (await storedHash(renter.address)) === null &&
+      (await sessionHash(lastRefresh)) === undefined &&
+      (await sessionCount(renter.address)) === sessionsBefore - 1 &&
       afterLogout.status === 401,
     `${loggedOut.status}, ${afterLogout.status}`,
   );

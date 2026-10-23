@@ -2,6 +2,7 @@
 // 2026-10-22 사용자 결정: 탈퇴는 계정 비활성화(is_user = false), 신청·배지 이력은 그대로 둔다.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -31,10 +32,7 @@ describe("가입 정보 수정·회원 탈퇴", () => {
     refresh: string | undefined;
   }> {
     const wallet = createTestWallet();
-    await ctx.users.create(
-      { ...VALID, walletAddress: wallet.address },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
-    );
+    await ctx.users.create({ ...VALID, walletAddress: wallet.address }, testSession());
     const session = await login(ctx, wallet);
     return { wallet, ...session };
   }
@@ -130,8 +128,11 @@ describe("가입 정보 수정·회원 탈퇴", () => {
       expect(response.body.code).toBe("not-registered");
     });
 
-    test("계정을 비활성화하고 refresh를 비우며 두 쿠키를 지운다", async () => {
+    test("계정을 비활성화하고 모든 세션을 지우며 두 쿠키를 지운다", async () => {
       const { wallet, access } = await registered();
+      // 다른 브라우저에서도 로그인해 둔다.
+      await login(ctx, wallet);
+      expect(ctx.users.sessions(wallet.address).length).toBeGreaterThanOrEqual(3);
       const response = await withdraw(access).expect(204);
 
       const cookies = parseSetCookies(response);
@@ -146,7 +147,7 @@ describe("가입 정보 수정·회원 탈퇴", () => {
 
       const stored = await ctx.users.findByWalletAddress(wallet.address);
       expect(stored?.isUser).toBe(false);
-      expect(ctx.users.storedRefresh(wallet.address)).toBeNull();
+      expect(ctx.users.sessions(wallet.address)).toEqual([]);
       // 행을 지우지 않고 가입 정보도 그대로 둔다(신청·배지 이력의 참조가 남는다).
       expect(stored?.name).toBe(VALID.name);
     });
@@ -214,6 +215,21 @@ describe("가입 정보 수정·회원 탈퇴", () => {
       expect((await ctx.users.findByWalletAddress(wallet.address))?.isUser).toBe(true);
     });
 
+    test("탈퇴하면 다른 브라우저의 refresh도 갱신되지 않는다(모든 세션 종료)", async () => {
+      const { wallet, access, refresh: browserA } = await registered();
+      const { refresh: browserB } = await login(ctx, wallet);
+      await withdraw(access).expect(204);
+
+      for (const refresh of [browserA, browserB]) {
+        const refreshed = await request(ctx.server)
+          .post("/api/auth/refresh")
+          .set("Origin", ctx.config.webOrigin)
+          .set("Cookie", cookieHeader({ erbdi_refresh: refresh ?? "" }))
+          .expect(401);
+        expect(refreshed.body.code).toBe("refresh-token-invalid");
+      }
+    });
+
     test("탈퇴한 지갑으로 다시 로그인하면 기존 계정을 복구한다(새 계정을 만들지 않는다)", async () => {
       const { wallet, access } = await registered();
       await withdraw(access).expect(204);
@@ -221,6 +237,13 @@ describe("가입 정보 수정·회원 탈퇴", () => {
 
       const session = await login(ctx, wallet);
       expect(session.refresh).toBeDefined();
+      // 복구 로그인은 새 세션 1개만 만든다(탈퇴 때 지운 세션은 돌아오지 않는다).
+      expect(ctx.users.sessions(wallet.address)).toHaveLength(1);
+      await request(ctx.server)
+        .post("/api/auth/refresh")
+        .set("Origin", ctx.config.webOrigin)
+        .set("Cookie", cookieHeader({ erbdi_refresh: session.refresh ?? "" }))
+        .expect(204);
       const stored = await ctx.users.findByWalletAddress(wallet.address);
       expect(stored).toMatchObject({ isUser: true, name: VALID.name });
       expect(ctx.users.count).toBe(usersBefore);

@@ -28,7 +28,7 @@ function toMe(address: LowercaseAddress, user: User | null, isAdmin: boolean): M
 
 export interface SignupResult {
   readonly me: MeResponse;
-  /** 가입과 함께 발급한 refresh token. 해시는 users 행에 저장돼 있다 */
+  /** 가입과 함께 발급한 첫 세션의 refresh token. 해시는 user_session 행에 저장돼 있다 */
   readonly refresh: IssuedRefreshToken;
 }
 
@@ -86,7 +86,7 @@ export class UsersService {
   }
 
   /**
-   * 회원 탈퇴(2026-10-22 결정): 계정을 비활성화한다. 신청·배지 이력은 두고, refresh 해시를 비운다.
+   * 회원 탈퇴(2026-10-22 결정): 계정을 비활성화한다. 신청·배지 이력은 두고, 그 사용자의 세션을 모두 지운다.
    * 관리자 지갑은 탈퇴할 수 없다. 관리자 판정은 컨트랙트(isAdmin)로 한다.
    */
   async withdraw(address: LowercaseAddress): Promise<void> {
@@ -99,7 +99,7 @@ export class UsersService {
   }
 
   /**
-   * 가입(백엔드 API 설계 4절·4.1): users 행을 만들며 refresh token 해시를 함께 저장한다.
+   * 가입(백엔드 API 설계 4절·4.1): users 행과 첫 세션(user_session, refresh token 해시)을 함께 만든다.
    * 지갑 주소는 로그인으로 검증된 소문자 값만 쓴다(요청 본문으로 받지 않는다).
    * 이미 가입한 지갑이면 already-registered(409), 탈퇴 계정이면 account-withdrawn(403)이다.
    * 탈퇴 계정은 다시 가입하지 않고 같은 지갑으로 로그인해 복구한다(2026-10-22 결정).
@@ -111,7 +111,7 @@ export class UsersService {
     }
     // 응답에 넣을 관리자 여부를 먼저 읽는다. 노드를 읽지 못하면 행을 만들기 전에 멈춘다.
     const isAdmin = await this.chain.isAdmin(address);
-    const refresh = await this.tokens.issueRefreshToken(address);
+    const refresh = await this.tokens.issueSessionRefreshToken(address);
     const user = await this.users.create(
       {
         name: input.name,

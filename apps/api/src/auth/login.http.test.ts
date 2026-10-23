@@ -2,7 +2,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { decodeJwt } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { issueNonce, login, parseSetCookies, postLogin, prepareLogin } from "../testing/http.ts";
+import { testSession } from "../testing/fakes.ts";
+import {
+  cookieHeader,
+  issueNonce,
+  login,
+  parseSetCookies,
+  postLogin,
+  prepareLogin,
+} from "../testing/http.ts";
 import { buildSiweMessage, createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
 import { hashRefreshToken } from "./token.service.ts";
@@ -27,7 +35,7 @@ describe("POST /api/auth/login", () => {
   async function register(wallet: TestWallet): Promise<void> {
     await ctx.users.create(
       { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      testSession(),
     );
   }
 
@@ -87,7 +95,7 @@ describe("POST /api/auth/login", () => {
         path: "/api/auth",
         expires: "Thu, 01 Jan 1970 00:00:00 GMT",
       });
-      expect(ctx.users.storedRefresh(wallet.address)).toBeUndefined();
+      expect(ctx.users.sessions(wallet.address)).toEqual([]);
     });
 
     test("access token에는 지갑 주소(소문자)만 있다", async () => {
@@ -99,7 +107,7 @@ describe("POST /api/auth/login", () => {
       expect(wallet.account.address).not.toBe(wallet.address);
     });
 
-    test("가입한 지갑: refresh 쿠키도 설정하고 users에는 해시만 저장한다", async () => {
+    test("가입한 지갑: 새 세션을 만들어 refresh 쿠키도 설정하고 세션 행에는 해시만 저장한다", async () => {
       const wallet = createTestWallet();
       await register(wallet);
       const before = Date.now();
@@ -119,26 +127,80 @@ describe("POST /api/auth/login", () => {
 
       const refresh = cookies.erbdi_refresh?.value ?? "";
       const payload = decodeJwt(refresh);
-      expect(Object.keys(payload).toSorted()).toEqual(["exp", "iat", "jti", "sub"]);
+      expect(Object.keys(payload).toSorted()).toEqual(["exp", "iat", "jti", "sid", "sub"]);
       expect(payload.sub).toBe(wallet.address);
 
-      const stored = ctx.users.storedRefresh(wallet.address);
+      const stored = ctx.users.session(String(payload.sid));
+      expect(stored?.walletAddress).toBe(wallet.address);
       expect(stored?.hash).toBe(hashRefreshToken(refresh));
       expect(stored?.hash).toMatch(/^[0-9a-f]{64}$/);
       expect(stored?.expiresAt.getTime()).toBe((payload.exp ?? 0) * 1000);
       expect(stored?.expiresAt.getTime()).toBeGreaterThan(before + 7 * 86_400_000 - 1000);
+      // 절대 만료는 로그인한 때부터 30일(REFRESH_ABSOLUTE_TTL 기본값)이다.
+      expect(stored?.absoluteExpiresAt.getTime()).toBeGreaterThan(before + 30 * 86_400_000 - 1000);
+      expect(stored?.absoluteExpiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 30 * 86_400_000);
     });
 
-    test("다시 로그인하면 이전 refresh를 덮어쓴다", async () => {
+    test("다른 브라우저에서 다시 로그인하면 세션이 하나 더 생기고 앞 세션은 그대로다", async () => {
       const wallet = createTestWallet();
       await register(wallet);
       const first = await login(ctx, wallet);
       const second = await login(ctx, wallet);
 
       expect(second.refresh).not.toBe(first.refresh);
-      expect(ctx.users.storedRefresh(wallet.address)?.hash).toBe(
-        hashRefreshToken(second.refresh ?? ""),
-      );
+      const firstSid = String(decodeJwt(first.refresh ?? "").sid);
+      const secondSid = String(decodeJwt(second.refresh ?? "").sid);
+      expect(firstSid).not.toBe(secondSid);
+      expect(ctx.users.session(firstSid)?.hash).toBe(hashRefreshToken(first.refresh ?? ""));
+      expect(ctx.users.session(secondSid)?.hash).toBe(hashRefreshToken(second.refresh ?? ""));
+    });
+
+    test("같은 브라우저에서 다시 로그인하면(refresh 쿠키가 실림) 그 브라우저의 이전 세션을 끝낸다", async () => {
+      const wallet = createTestWallet();
+      await register(wallet);
+      const other = await login(ctx, wallet);
+      const first = await login(ctx, wallet);
+      const response = await postLogin(ctx, await prepareLogin(ctx, wallet))
+        .set("Cookie", cookieHeader({ erbdi_refresh: first.refresh ?? "" }))
+        .expect(200);
+      const next = parseSetCookies(response).erbdi_refresh?.value ?? "";
+
+      expect(ctx.users.session(String(decodeJwt(first.refresh ?? "").sid))).toBeUndefined();
+      expect(ctx.users.session(String(decodeJwt(next).sid))).toBeDefined();
+      // 다른 브라우저의 세션은 그대로다.
+      expect(ctx.users.session(String(decodeJwt(other.refresh ?? "").sid))).toBeDefined();
+    });
+
+    test("로그인 서명이 틀리면 실린 refresh의 세션을 끝내지 않는다", async () => {
+      const wallet = createTestWallet();
+      await register(wallet);
+      const first = await login(ctx, wallet);
+      const { message } = await prepareLogin(ctx, wallet);
+      const signature = await createTestWallet().account.signMessage({ message });
+      await postLogin(ctx, { message, signature })
+        .set("Cookie", cookieHeader({ erbdi_refresh: first.refresh ?? "" }))
+        .expect(401);
+      expect(ctx.users.session(String(decodeJwt(first.refresh ?? "").sid))).toBeDefined();
+    });
+
+    test("로그인하면 그 사용자의 만료된 세션을 정리한다", async () => {
+      const wallet = createTestWallet();
+      await register(wallet);
+      const idle = await login(ctx, wallet);
+      const absolute = await login(ctx, wallet);
+      const live = await login(ctx, wallet);
+      const idleRow = ctx.users.session(String(decodeJwt(idle.refresh ?? "").sid));
+      const absoluteRow = ctx.users.session(String(decodeJwt(absolute.refresh ?? "").sid));
+      if (idleRow === undefined || absoluteRow === undefined) {
+        throw new Error("세션이 없다");
+      }
+      idleRow.expiresAt = new Date(Date.now() - 1000);
+      absoluteRow.absoluteExpiresAt = new Date(Date.now() - 1000);
+
+      await login(ctx, wallet);
+      expect(ctx.users.session(idleRow.id)).toBeUndefined();
+      expect(ctx.users.session(absoluteRow.id)).toBeUndefined();
+      expect(ctx.users.session(String(decodeJwt(live.refresh ?? "").sid))).toBeDefined();
     });
   });
 
@@ -283,8 +345,11 @@ describe("POST /api/auth/login", () => {
       expect(decodeJwt(cookies.erbdi_access?.value ?? "").sub).toBe(wallet.address);
       const refresh = cookies.erbdi_refresh?.value ?? "";
       expect(decodeJwt(refresh).sub).toBe(wallet.address);
-      // 소문자 주소로 저장한 사용자 행에 refresh 해시가 들어간다.
-      expect(ctx.users.storedRefresh(wallet.address)?.hash).toBe(hashRefreshToken(refresh));
+      // 소문자 주소로 저장한 사용자의 세션 행에 refresh 해시가 들어간다.
+      expect(ctx.users.session(String(decodeJwt(refresh).sid))?.walletAddress).toBe(wallet.address);
+      expect(ctx.users.session(String(decodeJwt(refresh).sid))?.hash).toBe(
+        hashRefreshToken(refresh),
+      );
     });
 
     test.each([

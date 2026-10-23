@@ -1,6 +1,7 @@
 // 통계 경로(7.7절). 요청 때 DB 사본을 집계한다.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -19,7 +20,7 @@ describe("통계 경로", () => {
       const wallet: TestWallet = createTestWallet();
       await ctx.users.create(
         { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
-        { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+        testSession(),
       );
       if (isAdmin) {
         ctx.chain.admins.add(wallet.address);

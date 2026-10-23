@@ -1,6 +1,7 @@
 // 장비 경로(백엔드 API 설계 5절, 개발 4단계 2.1): 등록·수정(관리자, multipart), 목록·상세·사진 조회(가입).
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -28,7 +29,7 @@ describe("장비 경로", () => {
     const wallet = createTestWallet();
     await ctx.users.create(
       { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      testSession(),
     );
     if (isAdmin) {
       ctx.chain.admins.add(wallet.address);
@@ -408,7 +409,7 @@ describe("장비 경로", () => {
       const wallet = createTestWallet();
       await listCtx.users.create(
         { name: "대여자", department: "부서", contact: "연락처", walletAddress: wallet.address },
-        { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+        testSession(),
       );
       access = (await login(listCtx, wallet)).access;
       for (const name of ["노트북 A", "노트북 B", "Canon 카메라"]) {

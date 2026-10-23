@@ -1,5 +1,5 @@
 -- DB 테이블 목록(Notion) 5절 확인 항목 재실행 스크립트.
--- 마이그레이션(0001·0002·0004·0005)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
+-- 마이그레이션(0001·0002·0004·0005·0006)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
 -- PASS/FAIL을 NOTICE로 출력하고, FAIL이 하나라도 있으면 마지막에 예외를 낸다.
 -- 모든 작업은 한 트랜잭션 안에서 하고 끝에서 ROLLBACK하므로 데이터·임시 객체를 남기지 않는다.
 -- 실행: npm run db:check  또는  psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/checks/table-list-checks.sql
@@ -223,45 +223,93 @@ BEGIN
 END;
 $$;
 
--- 20. refresh token 회전 UPDATE ... WHERE 이전 해시
+-- 20. refresh token 회전 UPDATE ... WHERE 이전 해시 (0006 user_session, API와 같은 조건)
 DO $$
 DECLARE
-  v_user   UUID;
-  v_old    TEXT := repeat('c', 64);
-  v_new    TEXT := repeat('d', 64);
-  v_rotate INTEGER;
-  v_reuse  INTEGER;
-  v_after  INTEGER;
+  v_user     UUID;
+  v_session  UUID;
+  v_old      TEXT := repeat('c', 64);
+  v_new      TEXT := repeat('d', 64);
+  v_rotate   INTEGER;
+  v_reuse    INTEGER;
+  v_deleted  INTEGER;
+  v_expired  INTEGER;
+  v_absolute INTEGER;
 BEGIN
-  INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash, refresh_expires_at)
-  VALUES ('확인6', '부서', '연락처', '0x' || repeat('6', 40), v_old, now() + interval '7 days')
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인6', '부서', '연락처', '0x' || repeat('6', 40))
   RETURNING id INTO v_user;
+  INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
+  VALUES (v_user, v_old, now() + interval '7 days', now() + interval '30 days')
+  RETURNING id INTO v_session;
 
-  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
-   WHERE id = v_user AND refresh_token_hash = v_old;
+  UPDATE user_session SET refresh_token_hash = v_new, expires_at = now() + interval '7 days',
+         last_used_at = now()
+   WHERE id = v_session AND refresh_token_hash = v_old
+     AND expires_at > now() AND absolute_expires_at > now();
   GET DIAGNOSTICS v_rotate = ROW_COUNT;
 
-  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
-   WHERE id = v_user AND refresh_token_hash = v_old;
+  UPDATE user_session SET refresh_token_hash = v_new, expires_at = now() + interval '7 days',
+         last_used_at = now()
+   WHERE id = v_session AND refresh_token_hash = v_old
+     AND expires_at > now() AND absolute_expires_at > now();
   GET DIAGNOSTICS v_reuse = ROW_COUNT;
 
-  UPDATE users SET refresh_token_hash = NULL, refresh_expires_at = NULL WHERE id = v_user;
-  UPDATE users SET refresh_token_hash = v_new, refresh_expires_at = now() + interval '7 days'
-   WHERE id = v_user AND refresh_token_hash = v_new;
-  GET DIAGNOSTICS v_after = ROW_COUNT;
+  -- 재사용 감지: 그 세션 행만 지운다. 지운 뒤에는 새 해시로도 회전하지 않는다.
+  DELETE FROM user_session WHERE id = v_session;
+  UPDATE user_session SET refresh_token_hash = v_old
+   WHERE id = v_session AND refresh_token_hash = v_new
+     AND expires_at > now() AND absolute_expires_at > now();
+  GET DIAGNOSTICS v_deleted = ROW_COUNT;
 
-  PERFORM pg_temp.record('refresh token 회전 (정상/재사용/무효화 뒤)', '1/0/0',
-    format('%s/%s/%s', v_rotate, v_reuse, v_after));
+  -- 유휴 만료가 지난 세션
+  INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
+  VALUES (v_user, v_old, now() - interval '1 second', now() + interval '30 days')
+  RETURNING id INTO v_session;
+  UPDATE user_session SET refresh_token_hash = v_new
+   WHERE id = v_session AND refresh_token_hash = v_old
+     AND expires_at > now() AND absolute_expires_at > now();
+  GET DIAGNOSTICS v_expired = ROW_COUNT;
+
+  -- 절대 만료가 지난 세션 (유휴 만료도 같은 시각)
+  INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
+  VALUES (v_user, v_old, now() - interval '1 second', now() - interval '1 second')
+  RETURNING id INTO v_session;
+  UPDATE user_session SET refresh_token_hash = v_new
+   WHERE id = v_session AND refresh_token_hash = v_old
+     AND expires_at > now() AND absolute_expires_at > now();
+  GET DIAGNOSTICS v_absolute = ROW_COUNT;
+
+  PERFORM pg_temp.record('refresh token 회전 (정상/재사용/세션 삭제 뒤/유휴 만료/절대 만료)',
+    '1/0/0/0/0', format('%s/%s/%s/%s/%s', v_rotate, v_reuse, v_deleted, v_expired, v_absolute));
 END;
 $$;
 
--- 21. refresh 해시만 저장·형식 오류
-SELECT pg_temp.expect('refresh 해시만 저장 (만료 없음)', '거부 (23514)', format(
-  'INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash) VALUES (%L, %L, %L, %L, %L)',
-  '확인7', '부서', '연락처', '0x' || repeat('7', 40), repeat('e', 64)));
-SELECT pg_temp.expect('refresh 해시 형식 오류', '거부 (23514)', format(
-  'INSERT INTO users (name, department, contact, wallet_address, refresh_token_hash, refresh_expires_at) VALUES (%L, %L, %L, %L, %L, now())',
-  '확인8', '부서', '연락처', '0x' || repeat('8', 40), repeat('E', 64)));
+-- 21. 세션 행의 해시 없음·형식 오류·없는 사용자·유휴 만료가 절대 만료를 넘음 (0006)
+DO $$
+DECLARE
+  v_user UUID;
+BEGIN
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인7', '부서', '연락처', '0x' || repeat('7', 40))
+  RETURNING id INTO v_user;
+  PERFORM pg_temp.expect('세션 refresh 해시 없음', '거부 (23502)', format(
+    'INSERT INTO user_session (user_id, expires_at, absolute_expires_at) VALUES (%L, now(), now())',
+    v_user));
+  PERFORM pg_temp.expect('세션 refresh 해시 형식 오류', '거부 (23514)', format(
+    'INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at) VALUES (%L, %L, now(), now())',
+    v_user, repeat('E', 64)));
+  PERFORM pg_temp.expect('없는 사용자의 세션', '거부 (23503)', format(
+    'INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at) VALUES (%L, %L, now(), now())',
+    '00000000-0000-7000-8000-000000000000', repeat('e', 64)));
+  PERFORM pg_temp.expect('세션 유휴 만료가 절대 만료보다 늦음', '거부 (23514)', format(
+    'INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at) VALUES (%L, %L, now() + interval %L, now())',
+    v_user, repeat('e', 64), '1 day'));
+  PERFORM pg_temp.expect('세션 만료 없음', '거부 (23502)', format(
+    'INSERT INTO user_session (user_id, refresh_token_hash) VALUES (%L, %L)',
+    v_user, repeat('e', 64)));
+END;
+$$;
 
 -- 22. CHAR 컬럼 수
 DO $$
@@ -271,7 +319,7 @@ BEGIN
   SELECT count(*) INTO v_count FROM information_schema.columns
    WHERE table_schema = 'public'
      AND table_name IN ('users', 'equipment', 'request', 'badge', 'badge_event', 'sync_state',
-                        'equipment_category')
+                        'equipment_category', 'user_session')
      AND data_type = 'character';
   PERFORM pg_temp.record('CHAR 컬럼 수', '0', v_count::TEXT);
 END;
@@ -423,6 +471,61 @@ BEGIN
     FROM equipment WHERE id = v_equipment;
   PERFORM pg_temp.record('0005 장비 사용 중지·재개 (등록/중지/재개)', 'NULL/값 있음/NULL',
     format('%s/%s/%s', v_default, v_suspended, v_resumed));
+END;
+$$;
+
+-- 28. 0006 기기별 세션 (사용자 결정 2026-10-23): users의 refresh 칼럼 제거, user_session 형식·인덱스,
+--     한 사용자의 세션 여러 개, 세션 식별자 UUID v7, 사용자 행 삭제 때 세션 삭제
+DO $$
+DECLARE
+  v_old_columns INTEGER;
+  v_old_checks  INTEGER;
+  v_columns     TEXT;
+  v_index       INTEGER;
+  v_user        UUID;
+  v_session     UUID;
+  v_sessions    INTEGER;
+  v_after       INTEGER;
+BEGIN
+  SELECT count(*) INTO v_old_columns FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'users'
+     AND column_name IN ('refresh_token_hash', 'refresh_expires_at');
+  SELECT count(*) INTO v_old_checks FROM pg_constraint
+   WHERE conrelid = 'users'::regclass AND contype = 'c'
+     AND pg_get_constraintdef(oid) LIKE '%refresh%';
+  PERFORM pg_temp.record('0006 users의 refresh 칼럼·CHECK 제거 (칼럼/CHECK)', '0/0',
+    format('%s/%s', v_old_columns, v_old_checks));
+
+  SELECT string_agg(format('%s %s %s', column_name, data_type,
+           CASE WHEN is_nullable = 'YES' THEN 'NULL' ELSE 'NOT NULL' END), ', ' ORDER BY ordinal_position)
+    INTO v_columns FROM information_schema.columns
+   WHERE table_schema = 'public' AND table_name = 'user_session';
+  PERFORM pg_temp.record('0006 user_session 칼럼',
+    'id uuid NOT NULL, user_id uuid NOT NULL, refresh_token_hash character varying NOT NULL, '
+    || 'expires_at timestamp with time zone NOT NULL, absolute_expires_at timestamp with time zone NOT NULL, '
+    || 'created_at timestamp with time zone NOT NULL, last_used_at timestamp with time zone NOT NULL',
+    coalesce(v_columns, '없음'));
+
+  SELECT count(*) INTO v_index FROM pg_indexes
+   WHERE schemaname = 'public' AND tablename = 'user_session'
+     AND indexname = 'user_session_user_id_idx' AND indexdef LIKE '%(user_id)%';
+  PERFORM pg_temp.record('0006 user_session_user_id_idx', '1', v_index::TEXT);
+
+  INSERT INTO users (name, department, contact, wallet_address)
+  VALUES ('확인13', '부서', '연락처', '0x' || repeat('d', 40))
+  RETURNING id INTO v_user;
+  INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
+  VALUES (v_user, repeat('1', 64), now() + interval '7 days', now() + interval '30 days')
+  RETURNING id INTO v_session;
+  INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
+  VALUES (v_user, repeat('2', 64), now() + interval '7 days', now() + interval '30 days');
+  SELECT count(*) INTO v_sessions FROM user_session WHERE user_id = v_user;
+  PERFORM pg_temp.record('0006 한 사용자의 세션 2개, 세션 식별자 UUID 버전', '2, 7',
+    format('%s, %s', v_sessions, uuid_extract_version(v_session)));
+
+  DELETE FROM users WHERE id = v_user;
+  SELECT count(*) INTO v_after FROM user_session WHERE user_id = v_user;
+  PERFORM pg_temp.record('0006 사용자 행 삭제 뒤 세션 수', '0', v_after::TEXT);
 END;
 $$;
 

@@ -104,18 +104,20 @@ statement를 넣지 않으므로 주소 다음에 빈 줄이 2개다. Nonce 자�
 | 쿠키 | 내용 | 속성 | 설정되는 때 |
 |---|---|---|---|
 | \`${ACCESS_COOKIE}\` | access token(JWT, 지갑 주소만 담음) | \`HttpOnly; Secure; SameSite=Strict; Path=${ACCESS_COOKIE_PATH}; Max-Age=900\`(설정값 \`ACCESS_TOKEN_TTL\`, 기본 15분) | 로그인, 갱신 |
-| \`${REFRESH_COOKIE}\` | refresh token(JWT, 지갑 주소와 jti) | \`HttpOnly; Secure; SameSite=Strict; Path=${REFRESH_COOKIE_PATH}; Max-Age=604800\`(설정값 \`REFRESH_TOKEN_TTL\`, 기본 7일) | 가입한 지갑의 로그인, 가입, 갱신 |
+| \`${REFRESH_COOKIE}\` | refresh token(JWT, 지갑 주소, 토큰 식별자 jti, 세션 식별자 sid) | \`HttpOnly; Secure; SameSite=Strict; Path=${REFRESH_COOKIE_PATH}; Max-Age=604800\`(설정값 \`REFRESH_TOKEN_TTL\`, 기본 7일. 세션의 절대 만료가 더 가까우면 그때까지) | 가입한 지갑의 로그인, 가입, 갱신 |
 
 - \`${REFRESH_COOKIE}\`는 Path 때문에 \`${REFRESH_COOKIE_PATH}/*\` 요청에만 실린다.
 - 가입 전 지갑은 로그인해도 \`${ACCESS_COOKIE}\`만 받는다. 가입(\`POST /api/me\`)하면 \`${REFRESH_COOKIE}\`를 받는다. 가입 전에 access가 만료되면 다시 로그인한다.
-- refresh는 사용자당 1개다. 새 로그인이 이전 것을 덮어쓴다. 서버에는 SHA-256 해시만 저장한다.
+- 로그인(가입) 1번이 세션 1개다. 같은 지갑으로 여러 브라우저·기기에서 동시에 로그인할 수 있고, 세션마다 refresh가 따로 있다. 서버에는 SHA-256 해시만 저장한다.
+- 세션 만료는 두 가지다. 유휴 만료는 회전할 때마다 \`REFRESH_TOKEN_TTL\`(기본 7일)만큼 늘어나고, 절대 만료는 로그인한 때부터 \`REFRESH_ABSOLUTE_TTL\`(기본 30일)로 고정이다. 절대 만료가 지나면 갱신이 거부되어 지갑 서명으로 다시 로그인한다.
+- 로그아웃은 그 브라우저의 세션만, 탈퇴는 그 사용자의 모든 세션을 끝낸다.
 - 삭제는 같은 이름·Path에 빈 값과 \`Expires=Thu, 01 Jan 1970 00:00:00 GMT\`로 한다(로그아웃, 갱신 실패).
 - Secure 쿠키지만 \`http://localhost\`·\`http://127.0.0.1\`에서는 브라우저가 저장·전송한다(Chromium 확인).
 
 ## 토큰 갱신
 
 - access가 없거나 만료·위조면 로그인이 필요한 경로가 \`unauthenticated\`(401)를 돌려준다. 웹은 이 코드일 때만 \`POST /api/auth/refresh\`를 시도한다. 갱신은 브라우저 안 모든 탭에서 하나씩 처리한다(Web Locks). 락을 얻으면 원 요청을 먼저 다시 보내고, 또 \`unauthenticated\`면 갱신 후 다시 보낸다.
-- 갱신이 \`refresh-token-invalid\`(401)면 로그인 화면으로 간다. 이때 서버는 그 사용자의 refresh를 무효로 하고 두 쿠키를 지운다.
+- 갱신이 \`refresh-token-invalid\`(401)면 로그인 화면으로 간다. 이때 서버는 그 세션의 refresh를 무효로 하고 두 쿠키를 지운다. 같은 지갑의 다른 브라우저·기기 세션은 영향을 받지 않는다.
 - 로그인 실패(\`nonce-invalid\`, \`signature-invalid\`)도 401이지만 갱신 대상이 아니다. 상태 코드가 아니라 code로 구분한다.
 
 ## 권한
