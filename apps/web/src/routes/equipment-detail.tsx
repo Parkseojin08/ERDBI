@@ -8,6 +8,17 @@ import { useConfig } from "wagmi";
 import { ConfirmDialog } from "../components/confirm-dialog.tsx";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
+import { HistoryTable } from "../components/history-table.tsx";
+import { MenuIcon } from "../components/menu-icon.tsx";
+import {
+  Page,
+  PageBody,
+  PageHeader,
+  PageMessage,
+  PageSection,
+  Toolbar,
+  ToolbarSeparator,
+} from "../components/page.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
@@ -15,15 +26,16 @@ import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import table from "../components/ui/table.module.css";
 import { categoryLabel } from "../features/categories/categories.ts";
 import { setEquipmentSuspended } from "../features/equipment/suspension.ts";
-import { historyTypeLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 import { requestReturn, type TxRequestResult } from "../tx/actions.ts";
 import { logTxFailure } from "../tx/diagnostics.ts";
+import styles from "./detail.module.css";
 
 const route = getRouteApi("/equipment/$id");
 
@@ -138,22 +150,22 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
 
   if (detail.isPending) {
     return (
-      <section className={layout.card}>
-        <p>장비를 불러오는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">장비를 불러오는 중입니다.</p>
+      </PageMessage>
     );
   }
 
   if (detail.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
+      <PageMessage>
         <p className={feedback.error} role="alert">
           장비를 불러오지 못했습니다. {describeError(detail.error)}
         </p>
         <Link to="/" className={controls.textLink}>
           장비 목록으로
         </Link>
-      </section>
+      </PageMessage>
     );
   }
 
@@ -165,38 +177,16 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const suspended = isAdmin && "suspended" in equipment ? equipment.suspended : null;
 
   return (
-    <section className={`${layout.card} ${layout.stack}`}>
-      <h1>{equipment.name}</h1>
-      <EquipmentPhoto
-        id={equipment.id}
-        name={equipment.name}
-        hasPhoto={equipment.hasPhoto}
-        size="large"
-      />
-      <dl className={records.info}>
-        <dt>분류</dt>
-        <dd>{categoryLabel(equipment.categoryName)}</dd>
-        <dt>현재 상태</dt>
-        <dd>
-          <span className={records.rowLine}>
-            <EquipmentStatusTags item={equipment} />
-          </span>
-        </dd>
-      </dl>
-      {holder && <HolderBlock holder={holder} />}
-      {message && (
-        <p className={feedback.error} role="alert">
-          {message}
-        </p>
-      )}
-      {suspendNotice && (
-        <p className={feedback.notice} role="status">
-          {suspendNotice}
-        </p>
-      )}
-      {/* 끊김·체인 다름이면 반납 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
-      {canReturn && signState === "blocked" && <SignGuardNotice />}
-      <div className={layout.actions}>
+    <Page labelledBy="equipment-detail-title">
+      <PageHeader title={equipment.name} titleId="equipment-detail-title" />
+      <Toolbar
+        end={
+          <Link to="/" className={`${controls.buttonLink} ${controls.ghost}`}>
+            <MenuIcon name="back" className={controls.icon} />
+            장비 목록으로
+          </Link>
+        }
+      >
         <Link
           to="/equipment/$id/request"
           params={{ id: equipment.id }}
@@ -218,11 +208,13 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
           <Link
             to="/equipment/$id/edit"
             params={{ id: equipment.id }}
-            className={`${controls.buttonLink} ${controls.secondary}`}
+            className={`${controls.buttonLink} ${controls.ghost}`}
           >
+            <MenuIcon name="edit" className={controls.icon} />
             수정
           </Link>
         )}
+        {suspended !== null && <ToolbarSeparator />}
         {suspended === false && (
           <button
             type="button"
@@ -249,10 +241,53 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
             {resumeBusy ? "재개하는 중" : "사용 재개"}
           </button>
         )}
-        <Link to="/" className={controls.textLink}>
-          장비 목록으로
-        </Link>
-      </div>
+      </Toolbar>
+      <PageBody>
+        {message && (
+          <p className={feedback.error} role="alert">
+            {message}
+          </p>
+        )}
+        {suspendNotice && (
+          <p className={feedback.notice} role="status">
+            {suspendNotice}
+          </p>
+        )}
+        {/* 끊김·체인 다름이면 반납 확인 버튼 대신 안내와 다시 연결(전환) 버튼을 보인다. */}
+        {canReturn && signState === "blocked" && <SignGuardNotice />}
+        <div className={styles.overview}>
+          <EquipmentPhoto
+            id={equipment.id}
+            name={equipment.name}
+            hasPhoto={equipment.hasPhoto}
+            size="large"
+          />
+          <dl className={records.info}>
+            <dt>분류</dt>
+            <dd>{categoryLabel(equipment.categoryName)}</dd>
+            <dt>현재 상태</dt>
+            <dd>
+              <span className={table.tags}>
+                <EquipmentStatusTags item={equipment} />
+              </span>
+            </dd>
+            {holder && <HolderRows holder={holder} />}
+          </dl>
+        </div>
+        <BadgesBlock
+          items={badges.data?.items}
+          total={badges.data?.total}
+          page={badges.data?.page ?? page}
+          size={badges.data?.size ?? PAGE_SIZE}
+          isPending={badges.isPending}
+          isError={badges.isError}
+          error={badges.error}
+          onPage={setPage}
+          onRetry={() => {
+            void badges.refetch();
+          }}
+        />
+      </PageBody>
       {suspended !== null && (
         <ConfirmDialog
           open={suspendOpen}
@@ -276,28 +311,16 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
           </p>
         </ConfirmDialog>
       )}
-      <BadgesBlock
-        items={badges.data?.items}
-        total={badges.data?.total}
-        page={badges.data?.page ?? page}
-        size={badges.data?.size ?? PAGE_SIZE}
-        isPending={badges.isPending}
-        isError={badges.isError}
-        error={badges.error}
-        onPage={setPage}
-        onRetry={() => {
-          void badges.refetch();
-        }}
-      />
-    </section>
+    </Page>
   );
 }
 
-function HolderBlock({ holder }: { holder: NonNullable<EquipmentAdminDetail["holder"]> }) {
+/** 정보 목록 안의 권한자 정보 행(관리자 응답에만 있다). */
+function HolderRows({ holder }: { holder: NonNullable<EquipmentAdminDetail["holder"]> }) {
   const borrower = holder.borrower;
   const hasProfile = borrower.name !== null && borrower.department !== null;
   return (
-    <dl className={records.info}>
+    <>
       <dt>권한자 정보</dt>
       <dd>
         배지 {holder.badgeId} · {holder.badgeStatus === "RENTED" ? "대여 중" : "수령 전 승인"}
@@ -324,7 +347,7 @@ function HolderBlock({ holder }: { holder: NonNullable<EquipmentAdminDetail["hol
           </p>
         )}
       </dd>
-    </dl>
+    </>
   );
 }
 
@@ -350,15 +373,14 @@ function BadgesBlock({
   onRetry: () => void;
 }) {
   return (
-    <div className={layout.stack}>
-      <h2>배지 이력</h2>
-      {isPending && <p>이력을 불러오는 중입니다.</p>}
+    <PageSection title="배지 이력" titleId="equipment-badges-title">
+      {isPending && <p role="status">이력을 불러오는 중입니다.</p>}
       {isError && (
         <div className={layout.stack}>
           <p className={feedback.error} role="alert">
             이력을 불러오지 못했습니다. {describeError(error)}
           </p>
-          <button type="button" onClick={onRetry}>
+          <button type="button" className={layout.selfStart} onClick={onRetry}>
             다시 불러오기
           </button>
         </div>
@@ -370,32 +392,10 @@ function BadgesBlock({
           </p>
         ) : (
           <>
-            <ul className={records.rows}>
-              {items.map((item) => (
-                <li
-                  key={`${item.txHash}-${item.type}`}
-                  className={`${records.row} ${records.rowTop}`}
-                >
-                  <div className={records.rowBody}>
-                    <div className={records.rowLine}>
-                      <span className={records.rowTitle}>{historyTypeLabels[item.type]}</span>
-                      <span className={feedback.muted}>
-                        {new Date(item.blockTime).toLocaleString()}
-                      </span>
-                    </div>
-                    <span className={records.address} title={item.signer}>
-                      서명자 {item.signer}
-                    </span>
-                    <span className={records.address} title={item.txHash}>
-                      트랜잭션 {item.txHash}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <HistoryTable items={items} caption="배지 이력" />
             <Pager page={page} size={size} total={total ?? 0} onPage={onPage} />
           </>
         ))}
-    </div>
+    </PageSection>
   );
 }

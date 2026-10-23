@@ -3,6 +3,7 @@ import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { AdminGate } from "../components/admin-gate.tsx";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
+import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
@@ -39,19 +40,19 @@ function EquipmentEdit() {
 
   if (detail.isPending) {
     return (
-      <section className={layout.card}>
-        <p>장비를 불러오는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">장비를 불러오는 중입니다.</p>
+      </PageMessage>
     );
   }
   if (detail.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
+      <PageMessage>
         <p className={feedback.error} role="alert">
           장비를 불러오지 못했습니다. {describeError(detail.error)}
         </p>
         <Link to="/">장비 목록으로</Link>
-      </section>
+      </PageMessage>
     );
   }
   return <EquipmentForm current={detail.data} />;
@@ -59,7 +60,7 @@ function EquipmentEdit() {
 
 /**
  * 장비 등록·수정 양식. current가 null이면 등록이다.
- * embedded면 관리자 페이지 안에 들어가므로 카드 없이 그리고 제목을 h2로 둔다.
+ * embedded면 관리자 페이지의 면 안에 들어가므로 면을 따로 두지 않고 머리를 절 머리(h2)로 둔다.
  */
 export function EquipmentForm({
   current,
@@ -121,156 +122,166 @@ export function EquipmentForm({
     void submit();
   }
 
-  const Heading = embedded ? "h2" : "h1";
   const busyLabel = current ? "저장하는 중" : "등록하는 중";
 
   const form = (
     <>
-      <Heading>{current ? "장비 수정" : "장비 등록"}</Heading>
-      <form className={layout.stack} onSubmit={handleSubmit} noValidate>
-        <label>
-          장비명
-          <input
-            name="name"
-            value={name}
-            maxLength={equipmentNameMaxLength * 2}
-            aria-invalid={errors.name ? "true" : "false"}
-            aria-describedby={errors.name ? "equipment-name-error" : undefined}
-            readOnly={busy}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-          {errors.name && (
-            <span id="equipment-name-error" className={feedback.fieldError} role="alert">
-              {errors.name}
-            </span>
-          )}
-        </label>
+      <PageHeader
+        level={embedded ? 2 : 1}
+        title={current ? "장비 수정" : "장비 등록"}
+        titleId="equipment-form-title"
+      />
+      <PageBody>
+        <form
+          className={`${layout.stack} ${pageForm}`}
+          onSubmit={handleSubmit}
+          noValidate
+          aria-labelledby="equipment-form-title"
+        >
+          <label>
+            장비명
+            <input
+              name="name"
+              value={name}
+              maxLength={equipmentNameMaxLength * 2}
+              aria-invalid={errors.name ? "true" : "false"}
+              aria-describedby={errors.name ? "equipment-name-error" : undefined}
+              readOnly={busy}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+            />
+            {errors.name && (
+              <span id="equipment-name-error" className={feedback.fieldError} role="alert">
+                {errors.name}
+              </span>
+            )}
+          </label>
 
-        <label>
-          분류 (선택)
-          <select
-            name="categoryId"
-            value={categoryId}
-            aria-describedby="equipment-category-hint"
-            onChange={(event) => {
-              if (!busy) setCategoryId(event.target.value);
-            }}
-          >
-            <option value="">{UNCATEGORIZED_LABEL}</option>
-            {currentMissing && <option value={currentMissing.id}>{currentMissing.name}</option>}
-            {categoryItems.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-          <span id="equipment-category-hint" className={`${feedback.muted} ${feedback.hint}`}>
-            {categories.isPending
-              ? "분류 목록을 불러오는 중입니다."
-              : categoryItems.length === 0 && !categories.isError
-                ? "등록된 분류가 없습니다. 관리자 페이지의 장비 분류 관리에서 추가할 수 있습니다."
-                : "고르지 않으면 미분류입니다."}
-          </span>
-        </label>
-        {categories.isError && (
-          <div className={layout.actions}>
-            <p className={feedback.error} role="alert">
-              분류 목록을 불러오지 못했습니다. {describeError(categories.error)}
-            </p>
-            <button
-              type="button"
-              className={controls.secondary}
-              disabled={categories.isFetching}
-              aria-busy={categories.isFetching}
-              onClick={() => {
-                void categories.refetch();
+          <label>
+            분류 (선택)
+            <select
+              name="categoryId"
+              value={categoryId}
+              aria-describedby="equipment-category-hint"
+              onChange={(event) => {
+                if (!busy) setCategoryId(event.target.value);
               }}
             >
-              {categories.isFetching ? "불러오는 중" : "분류 다시 불러오기"}
-            </button>
-          </div>
-        )}
-
-        {current && (
-          <div className={layout.stack}>
-            <span className={feedback.labelText}>현재 사진</span>
-            <EquipmentPhoto
-              id={current.id}
-              name={current.name}
-              hasPhoto={current.hasPhoto}
-              size="large"
-            />
-          </div>
-        )}
-
-        <label>
-          {current ? "사진 교체 (선택)" : "사진 (선택)"}
-          <input
-            key={fileKey}
-            type="file"
-            name="photo"
-            accept={PHOTO_ACCEPT}
-            disabled={busy}
-            aria-invalid={errors.photo ? "true" : "false"}
-            onChange={(event) => {
-              setPhoto(event.target.files?.[0] ?? null);
-            }}
-          />
-          <span className={`${feedback.muted} ${feedback.hint}`}>
-            JPEG, PNG, WebP 파일 1장. {current ? "고르지 않으면 사진은 그대로입니다." : ""}
-          </span>
-          {errors.photo && (
-            <span className={feedback.fieldError} role="alert">
-              {errors.photo}
+              <option value="">{UNCATEGORIZED_LABEL}</option>
+              {currentMissing && <option value={currentMissing.id}>{currentMissing.name}</option>}
+              {categoryItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+            <span id="equipment-category-hint" className={`${feedback.muted} ${feedback.hint}`}>
+              {categories.isPending
+                ? "분류 목록을 불러오는 중입니다."
+                : categoryItems.length === 0 && !categories.isError
+                  ? "등록된 분류가 없습니다. 관리자 페이지의 장비 분류 관리에서 추가할 수 있습니다."
+                  : "고르지 않으면 미분류입니다."}
             </span>
+          </label>
+          {categories.isError && (
+            <div className={layout.actions}>
+              <p className={feedback.error} role="alert">
+                분류 목록을 불러오지 못했습니다. {describeError(categories.error)}
+              </p>
+              <button
+                type="button"
+                className={controls.secondary}
+                disabled={categories.isFetching}
+                aria-busy={categories.isFetching}
+                onClick={() => {
+                  void categories.refetch();
+                }}
+              >
+                {categories.isFetching ? "불러오는 중" : "분류 다시 불러오기"}
+              </button>
+            </div>
           )}
-        </label>
-        {photo && (
-          <button
-            type="button"
-            className={controls.secondary}
-            disabled={busy}
-            onClick={() => {
-              setPhoto(null);
-              setFileKey(fileKey + 1);
-            }}
-          >
-            고른 사진 취소
-          </button>
-        )}
 
-        {errors.form && (
-          <p className={feedback.error} role="alert">
-            {errors.form}
-          </p>
-        )}
-        {message && (
-          <p className={feedback.error} role="alert">
-            {message}
-          </p>
-        )}
-        <div className={layout.actions}>
-          <button type="submit" disabled={busy} aria-busy={busy}>
-            {busy ? busyLabel : current ? "수정 저장" : "등록"}
-          </button>
-          {current ? (
-            <Link to="/equipment/$id" params={{ id: current.id }} className={controls.textLink}>
-              취소
-            </Link>
-          ) : (
-            !embedded && (
-              <Link to="/" className={controls.textLink}>
+          {current && (
+            <div className={layout.stack}>
+              <span className={feedback.labelText}>현재 사진</span>
+              <EquipmentPhoto
+                id={current.id}
+                name={current.name}
+                hasPhoto={current.hasPhoto}
+                size="large"
+              />
+            </div>
+          )}
+
+          <label>
+            {current ? "사진 교체 (선택)" : "사진 (선택)"}
+            <input
+              key={fileKey}
+              type="file"
+              name="photo"
+              accept={PHOTO_ACCEPT}
+              disabled={busy}
+              aria-invalid={errors.photo ? "true" : "false"}
+              onChange={(event) => {
+                setPhoto(event.target.files?.[0] ?? null);
+              }}
+            />
+            <span className={`${feedback.muted} ${feedback.hint}`}>
+              JPEG, PNG, WebP 파일 1장. {current ? "고르지 않으면 사진은 그대로입니다." : ""}
+            </span>
+            {errors.photo && (
+              <span className={feedback.fieldError} role="alert">
+                {errors.photo}
+              </span>
+            )}
+          </label>
+          {photo && (
+            <button
+              type="button"
+              className={`${controls.secondary} ${layout.selfStart}`}
+              disabled={busy}
+              onClick={() => {
+                setPhoto(null);
+                setFileKey(fileKey + 1);
+              }}
+            >
+              고른 사진 취소
+            </button>
+          )}
+
+          {errors.form && (
+            <p className={feedback.error} role="alert">
+              {errors.form}
+            </p>
+          )}
+          {message && (
+            <p className={feedback.error} role="alert">
+              {message}
+            </p>
+          )}
+          <div className={layout.actions}>
+            <button type="submit" disabled={busy} aria-busy={busy}>
+              {busy ? busyLabel : current ? "수정 저장" : "등록"}
+            </button>
+            {current ? (
+              <Link to="/equipment/$id" params={{ id: current.id }} className={controls.textLink}>
                 취소
               </Link>
-            )
-          )}
-        </div>
-      </form>
+            ) : (
+              !embedded && (
+                <Link to="/" className={controls.textLink}>
+                  취소
+                </Link>
+              )
+            )}
+          </div>
+        </form>
+      </PageBody>
     </>
   );
 
-  if (embedded) return <div className={layout.stack}>{form}</div>;
-  return <section className={`${layout.card} ${layout.stack}`}>{form}</section>;
+  if (embedded) return form;
+  return <Page labelledBy="equipment-form-title">{form}</Page>;
 }

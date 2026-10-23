@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { decideAdminAccess, type RegisteredMe } from "../features/admin/admin-access.ts";
 import { meQueryOptions } from "../features/auth/me.ts";
 import { describeError } from "../lib/error-messages.ts";
+import { Page, PageBody, PageHeader, PageMessage } from "./page.tsx";
 import controls from "./ui/controls.module.css";
 import feedback from "./ui/feedback.module.css";
 import layout from "./ui/layout.module.css";
@@ -25,48 +26,52 @@ export function AdminGate({ children }: { children: (me: RegisteredMe) => ReactN
   switch (access.kind) {
     case "checking":
       return (
-        <section className={layout.card} aria-busy="true">
+        <PageMessage busy>
           <p role="status">관리자 권한을 확인하는 중입니다.</p>
-        </section>
+        </PageMessage>
       );
     case "login":
       return <Navigate to="/login" />;
     case "failed":
       return (
-        <section className={`${layout.card} ${layout.stack}`}>
-          <h1>권한을 확인하지 못했습니다</h1>
-          <p className={feedback.error} role="alert">
-            관리자 여부를 확인하지 못했습니다. 권한이 없다는 뜻은 아닙니다.{" "}
-            {describeError(access.error)}
-          </p>
-          <div className={layout.actions}>
-            <button
-              type="button"
-              disabled={me.isFetching}
-              aria-busy={me.isFetching}
-              onClick={() => {
-                void me.refetch();
-              }}
-            >
-              {me.isFetching ? "확인하는 중" : "다시 확인"}
-            </button>
-            <Link to="/" className={controls.textLink}>
-              홈으로
-            </Link>
-          </div>
-        </section>
+        <Page labelledBy="admin-gate-title">
+          <PageHeader title="권한을 확인하지 못했습니다" titleId="admin-gate-title" />
+          <PageBody>
+            <p className={feedback.error} role="alert">
+              관리자 여부를 확인하지 못했습니다. 권한이 없다는 뜻은 아닙니다.{" "}
+              {describeError(access.error)}
+            </p>
+            <div className={layout.actions}>
+              <button
+                type="button"
+                disabled={me.isFetching}
+                aria-busy={me.isFetching}
+                onClick={() => {
+                  void me.refetch();
+                }}
+              >
+                {me.isFetching ? "확인하는 중" : "다시 확인"}
+              </button>
+              <Link to="/" className={controls.textLink}>
+                홈으로
+              </Link>
+            </div>
+          </PageBody>
+        </Page>
       );
     case "denied":
       return (
-        <section className={`${layout.card} ${layout.stack}`}>
-          <h1>접근 권한이 없습니다</h1>
-          <p className={feedback.error} role="alert">
-            이 화면은 관리자만 쓸 수 있습니다. 관리자 지갑으로 로그인했는지 확인하세요.
-          </p>
-          <Link to="/" className={controls.buttonLink}>
-            홈으로
-          </Link>
-        </section>
+        <Page labelledBy="admin-gate-title">
+          <PageHeader title="접근 권한이 없습니다" titleId="admin-gate-title" />
+          <PageBody>
+            <p className={feedback.error} role="alert">
+              이 화면은 관리자만 쓸 수 있습니다. 관리자 지갑으로 로그인했는지 확인하세요.
+            </p>
+            <Link to="/" className={`${controls.buttonLink} ${layout.selfStart}`}>
+              홈으로
+            </Link>
+          </PageBody>
+        </Page>
       );
   }
   return <>{children(access.me)}</>;

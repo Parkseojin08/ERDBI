@@ -93,3 +93,47 @@
   background: var(--color-surface-card);
   border-color: var(--color-danger);
 }
+
+/* 가벼운 버튼(도구 줄의 동작, 쪽 번호). 테두리 없는 글자 버튼에 아이콘을 붙인다. 마우스를 올리면 바탕이 옅게 깔린다.
+ * 행동의 무게는 보조와 같다. 주요 행동(발급, 저장 등)은 기본 버튼을 그대로 쓴다. */
+.ghost,
+.buttonLink.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  background: transparent;
+  border-color: transparent;
+}
+
+.ghost:hover,
+.ghost:active,
+.buttonLink.ghost:hover {
+  color: var(--color-text-primary);
+  background: var(--color-surface-inset);
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.ghost:disabled,
+.ghost:disabled:hover {
+  color: var(--color-disabled-text);
+  background: transparent;
+  border-color: transparent;
+  text-decoration: none;
+}
+
+.ghost[aria-busy="true"]:disabled {
+  color: var(--color-text-primary);
+  background: transparent;
+  border-color: transparent;
+}
+
+/* 버튼 안 아이콘. 글자색을 따른다. */
+.icon {
+  flex: none;
+  inline-size: var(--icon-size-xs);
+  block-size: var(--icon-size-xs);
+}

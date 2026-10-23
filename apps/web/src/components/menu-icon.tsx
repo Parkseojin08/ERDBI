@@ -1,9 +1,22 @@
 import type { MenuIconName } from "./menu.ts";
 
-// 메뉴 아이콘. 선 굵기 2의 24px 격자 선 아이콘(lucide 모양)이고 색은 글자색(currentColor)을 따른다.
+// 메뉴·도구 줄 아이콘. 선 굵기 2의 24px 격자 선 아이콘(lucide 모양)이고 색은 글자색(currentColor)을 따른다.
 // 글자와 함께 쓰는 장식이라 보조 기술에는 숨긴다.
 
-type IconName = MenuIconName | "menu" | "close";
+export type IconName =
+  | MenuIconName
+  | "menu"
+  | "close"
+  | "plus"
+  | "search"
+  | "edit"
+  | "back"
+  | "refresh"
+  | "first"
+  | "prev"
+  | "next"
+  | "last"
+  | "photo-off";
 
 const paths: Record<IconName, string[]> = {
   equipment: [
@@ -27,6 +40,31 @@ const paths: Record<IconName, string[]> = {
   ],
   menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
   close: ["M18 6 6 18", "M6 6l12 12"],
+  plus: ["M5 12h14", "M12 5v14"],
+  search: ["m21 21-4.34-4.34", "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"],
+  edit: [
+    "M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z",
+    "m15 5 4 4",
+  ],
+  back: ["m12 19-7-7 7-7", "M19 12H5"],
+  refresh: [
+    "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",
+    "M21 3v5h-5",
+    "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",
+    "M8 16H3v5",
+  ],
+  first: ["m11 17-5-5 5-5", "m18 17-5-5 5-5"],
+  prev: ["m15 18-6-6 6-6"],
+  next: ["m9 18 6-6-6-6"],
+  last: ["m6 17 5-5-5-5", "m13 17 5-5-5-5"],
+  "photo-off": [
+    "M10.41 10.41a2 2 0 1 1-2.83-2.83",
+    "M13.5 13.5 6 21",
+    "M18 12l3 3",
+    "M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.05-.22 1.41-.59",
+    "M21 15V5a2 2 0 0 0-2-2H9",
+    "m2 2 20 20",
+  ],
 };
 
 export function MenuIcon({ name, className }: { name: IconName; className?: string }) {

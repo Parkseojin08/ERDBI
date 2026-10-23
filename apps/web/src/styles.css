@@ -50,6 +50,15 @@
   /* 확인 창 뒤를 덮는 막 */
   --color-scrim: rgb(22 29 40 / 0.45);
 
+  /* 본문 목록(표): 열 머리 바탕, 열 머리 아래선, 마우스 올린 행 바탕.
+   * 대비: 열 머리 글자(secondary) 7.12, 마우스 올린 행의 본문 글자 15.47·링크 6.46. */
+  --color-surface-table-head: #f6f7f9;
+  --color-surface-row-hover: #f1f5fb;
+  --color-border-table-head: #c4ccd8;
+
+  /* 위험 절(회원 탈퇴 등) 바탕. 위험 색 글자 5.92, 흐린 글자 6.91. */
+  --color-surface-danger-soft: #fdf1f0;
+
   /* 사이드바: 강조색(#1a55b0) 단색 면. 글자·포커스 링은 흰색, 현재 항목은 밝은 바탕에 진한 글자.
    * 대비: 글자 7.07, 흐린 글자 5.45, 마우스 올린 항목 글자 8.84, 현재 항목 글자·표시 막대 9.02, 포커스 링 7.07(바탕 대비). */
   --color-sidebar-bg: #1a55b0;
@@ -80,6 +89,8 @@
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
   --font-size-display: 2.5rem;
+  /* 본문 페이지 머리의 제목. 목록 글자(sm)보다 확실히 크게 두되, 촘촘한 화면에 맞춰 display보다 작다. */
+  --font-size-title: 1.5rem;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
@@ -105,7 +116,17 @@
   /* 크기 */
   --control-min-size: 40px;
   --target-min-size: 24px;
-  --content-max-width: 760px;
+  /* 본문 면의 최대 폭. 아주 넓은 화면에서 줄이 끝없이 길어지지 않게 한다. */
+  --content-max-width: 1440px;
+  /* 입력 양식·정보 목록의 최대 폭. 입력란을 화면 전체로 늘이지 않는다. */
+  --form-max-width: 480px;
+  --info-max-width: 720px;
+  --info-label-width: 9rem;
+  /* 목록 행 높이와 도구 줄·행 안의 작은 컨트롤 높이(대상 크기 24px 이상). */
+  --row-min-height: 40px;
+  --control-compact-size: 32px;
+  --icon-size-xs: 16px;
+  --photo-thumb-size: 32px;
   --sidebar-width: 240px;
   --sidebar-indicator-width: 4px;
   --icon-size-sm: 18px;
@@ -114,7 +135,6 @@
   --photo-large-max: 420px;
   --photo-placeholder-size: 120px;
   --size-field-min: 10em;
-  --size-label-min: 5em;
   --size-search-min: 12em;
 
   /* 동작 */
@@ -161,6 +181,12 @@
   --color-disabled-surface: #283140;
 
   --color-scrim: rgb(0 0 0 / 0.6);
+
+  /* 대비: 열 머리 글자(secondary) 8.33, 마우스 올린 행의 본문 글자 12.29·링크 8.18. 위험 색 글자 8.14, 흐린 글자 8.70. */
+  --color-surface-table-head: #1b2330;
+  --color-surface-row-hover: #1f2836;
+  --color-border-table-head: #3d4859;
+  --color-surface-danger-soft: #2a1b1d;
 
   /* 사이드바: 어두운 바탕에 맞춘 진한 강조색 면.
    * 대비: 글자 11.16, 흐린 글자 8.06, 마우스 올린 항목 글자 8.71, 현재 항목 글자·표시 막대 10.26, 포커스 링 11.16(바탕 대비). */
@@ -279,6 +305,8 @@ select {
   min-inline-size: 0;
   padding: var(--space-2) var(--space-3);
   font: inherit;
+  /* 라벨(굵은 글자) 안에 있어도 입력한 값은 보통 굵기로 보인다. */
+  font-weight: var(--font-weight-regular);
   color: var(--color-text-primary);
   background: var(--color-surface-card);
   border: var(--border-width) solid var(--color-border-control);

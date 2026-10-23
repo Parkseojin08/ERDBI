@@ -3,6 +3,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
+import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
@@ -115,88 +116,97 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
 
   if (equipment.isPending) {
     return (
-      <section className={layout.card}>
-        <p>장비를 불러오는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">장비를 불러오는 중입니다.</p>
+      </PageMessage>
     );
   }
 
   if (equipment.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
-        <h1>신청</h1>
-        <p className={feedback.error} role="alert">
-          대상 장비를 불러오지 못했습니다. {describeError(equipment.error)}
-        </p>
-        <Link to="/" className={controls.textLink}>
-          장비 목록으로
-        </Link>
-      </section>
+      <Page labelledBy="request-new-title">
+        <PageHeader title="신청" titleId="request-new-title" />
+        <PageBody>
+          <p className={feedback.error} role="alert">
+            대상 장비를 불러오지 못했습니다. {describeError(equipment.error)}
+          </p>
+          <Link to="/" className={controls.textLink}>
+            장비 목록으로
+          </Link>
+        </PageBody>
+      </Page>
     );
   }
 
   const target = equipment.data;
   return (
-    <section className={layout.card}>
-      <h1>신청</h1>
-      <form className={layout.stack} onSubmit={handleSubmit} noValidate>
-        <div className={records.row}>
-          <EquipmentPhoto id={target.id} name={target.name} hasPhoto={target.hasPhoto} />
-          <div className={records.rowBody}>
-            <span className={feedback.muted}>대상 장비</span>
-            <strong>{target.name}</strong>
+    <Page labelledBy="request-new-title">
+      <PageHeader title="신청" titleId="request-new-title" />
+      <PageBody>
+        <form
+          className={`${layout.stack} ${pageForm}`}
+          onSubmit={handleSubmit}
+          noValidate
+          aria-labelledby="request-new-title"
+        >
+          <div className={records.row}>
+            <EquipmentPhoto id={target.id} name={target.name} hasPhoto={target.hasPhoto} />
+            <div className={records.rowBody}>
+              <span className={feedback.muted}>대상 장비</span>
+              <strong>{target.name}</strong>
+            </div>
           </div>
-        </div>
-        <label>
-          신청 사유
-          <textarea
-            name="reason"
-            rows={4}
-            value={reason}
-            aria-invalid={reasonError ? "true" : "false"}
-            disabled={busy}
-            onChange={(event) => {
-              setReason(event.target.value);
-            }}
-          />
-          {reasonError && (
-            <span className={feedback.fieldError} role="alert">
-              {reasonError}
-            </span>
-          )}
-        </label>
-        {message && (
-          <p className={feedback.error} role="alert">
-            {message}
-          </p>
-        )}
-        {choosingWallet && connection.status !== "connected" && connectors.length > 0 && (
-          <div className={layout.actions}>
-            <WalletConnectButtons
-              connectors={connectors}
-              action="연결"
-              busy={busy}
-              onConnect={(connector) => {
-                void chooseWallet(connector);
+          <label>
+            신청 사유
+            <textarea
+              name="reason"
+              rows={4}
+              value={reason}
+              aria-invalid={reasonError ? "true" : "false"}
+              disabled={busy}
+              onChange={(event) => {
+                setReason(event.target.value);
               }}
             />
+            {reasonError && (
+              <span className={feedback.fieldError} role="alert">
+                {reasonError}
+              </span>
+            )}
+          </label>
+          {message && (
+            <p className={feedback.error} role="alert">
+              {message}
+            </p>
+          )}
+          {choosingWallet && connection.status !== "connected" && connectors.length > 0 && (
+            <div className={layout.actions}>
+              <WalletConnectButtons
+                connectors={connectors}
+                action="연결"
+                busy={busy}
+                onConnect={(connector) => {
+                  void chooseWallet(connector);
+                }}
+              />
+            </div>
+          )}
+          {done && (
+            <p className={feedback.notice} role="status">
+              신청했습니다. 상태는 신청이며 관리자가 배지를 발급하면 바뀝니다.{" "}
+              <Link to="/requests">신청 목록 보기</Link>
+            </p>
+          )}
+          <div className={layout.actions}>
+            <button type="submit" disabled={busy} aria-busy={busy}>
+              신청
+            </button>
+            <Link to="/" className={controls.textLink}>
+              장비 목록으로
+            </Link>
           </div>
-        )}
-        {done && (
-          <p className={feedback.notice} role="status">
-            신청했습니다. 상태는 신청이며 관리자가 배지를 발급하면 바뀝니다.{" "}
-            <Link to="/requests">신청 목록 보기</Link>
-          </p>
-        )}
-        <div className={layout.actions}>
-          <button type="submit" disabled={busy} aria-busy={busy}>
-            신청
-          </button>
-          <Link to="/" className={controls.textLink}>
-            장비 목록으로
-          </Link>
-        </div>
-      </form>
-    </section>
+        </form>
+      </PageBody>
+    </Page>
   );
 }

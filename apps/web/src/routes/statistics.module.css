@@ -1,0 +1,9 @@
+/* 통계: 발급 건수 숫자 강조. */
+
+/* 발급 건수는 표 안에서 가장 먼저 읽히게 크게 둔다. */
+.count {
+  margin-inline-end: var(--space-1);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}

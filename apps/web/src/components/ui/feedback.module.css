@@ -82,3 +82,13 @@
   color: var(--color-text-warn);
   background: var(--color-surface-warn);
 }
+
+/* 화면에는 숨기고 보조 기술에는 읽히는 글자. 부모에 위치 기준(position: relative)을 둔다. */
+.srOnly {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -8,6 +8,19 @@
   border-radius: var(--radius-md);
 }
 
+.thumb {
+  position: relative;
+  inline-size: var(--photo-thumb-size);
+  block-size: var(--photo-thumb-size);
+  flex: none;
+  border-radius: var(--radius-sm);
+}
+
+.emptyIcon {
+  inline-size: var(--icon-size-xs);
+  block-size: var(--icon-size-xs);
+}
+
 .small {
   inline-size: var(--photo-small-size);
   block-size: var(--photo-small-size);

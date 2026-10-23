@@ -1,0 +1,271 @@
+/* 본문 목록 표. 면 폭 전체를 쓰고, 행마다 얇은 구분선과 일정한 높이(약 40px)를 둔다.
+ * 마우스를 올리거나 행 안에 포커스가 있으면 바탕이 옅게 바뀐다.
+ * 좁은 화면(768px 미만)에서는 가로 넘침 없이 행을 두 줄 카드형으로 접는다(열 머리는 화면에서 숨기고 보조 기술에는 남긴다). */
+
+.wrap {
+  position: relative;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.table th {
+  block-size: var(--row-min-height);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+  text-align: start;
+  white-space: nowrap;
+  background: var(--color-surface-table-head);
+  border-block-end: var(--border-width) solid var(--color-border-table-head);
+}
+
+.table td {
+  block-size: var(--row-min-height);
+  padding: var(--space-1) var(--space-3);
+  vertical-align: middle;
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-inline-start: var(--space-4);
+}
+
+.table th:last-child,
+.table td:last-child {
+  padding-inline-end: var(--space-4);
+}
+
+.table tbody tr {
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.table tbody tr:hover,
+.table tbody tr:focus-within {
+  background: var(--color-surface-row-hover);
+}
+
+/* 내용 길이만큼만 쓰는 열(상태, 동작, 숫자). */
+.shrink {
+  inline-size: 1%;
+  white-space: nowrap;
+}
+
+.num {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th.num {
+  text-align: end;
+}
+
+/* 남는 폭을 쓰고 넘치는 글자는 말줄임으로 자르는 열(신청 사유, 주소). 글자 전체는 문서에 남아 보조 기술이 읽는다. */
+.truncate {
+  max-inline-size: 0;
+}
+
+/* 말줄임 열 중 넓게 쓰는 열(신청 사유)과 좁게 쓰는 열(주소). */
+.wide {
+  inline-size: 26%;
+}
+
+/* 넓은 화면에서 제목 칸이 다른 열에 밀려 낱말마다 줄을 바꾸지 않게 최소 폭을 둔다. */
+@media (min-width: 768px) {
+  .table td.primary {
+    min-inline-size: 11em;
+  }
+}
+
+.narrow {
+  inline-size: 14%;
+}
+
+/* 전화번호처럼 하이픈에서 끊기면 읽기 어려운 값. */
+.nowrap {
+  white-space: nowrap;
+}
+
+.clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 행의 제목(장비명 등). 굵기와 링크 색으로 먼저 읽히게 하고, 마우스·포커스 때 밑줄을 그린다. */
+.titleLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-min-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-link);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.titleLink:hover,
+.titleLink:focus-visible {
+  text-decoration: underline;
+}
+
+.titleText {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+/* 한 칸 안에 태그 여러 개를 나란히 둔다. */
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* 행 안의 동작 버튼 묶음. */
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.rowActions :is(button, a[class]) {
+  block-size: var(--control-compact-size);
+  min-block-size: var(--control-compact-size);
+  padding-block: 0;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+/* 내용 길이만큼 쓰는 열 안의 태그·동작 버튼은 한 줄로 둔다. */
+.shrink .tags,
+.shrink .rowActions {
+  flex-wrap: nowrap;
+}
+
+.mono {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+}
+
+/* 행 안에서 편집하는 칸(분류 이름 수정). */
+.table td.editCell {
+  padding-block: var(--space-3);
+}
+
+/* 좁은 화면 접기에서 값 앞에 붙는 항목 이름. 넓은 화면에서는 열 머리가 대신한다. */
+.cellLabel {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .table,
+  .table tbody,
+  .table tr,
+  .table td {
+    display: block;
+  }
+
+  /* 열 머리는 화면에서 숨기고 보조 기술에는 남긴다. 위치 기준은 .wrap이다. */
+  .table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-block-end: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  .table td,
+  .table td:first-child,
+  .table td:last-child {
+    block-size: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  /* 첫 줄: 제목 칸이 한 줄을 다 쓴다. 나머지 칸은 둘째 줄에 이어 놓인다. */
+  .primary {
+    flex: 1 1 100%;
+    min-inline-size: 0;
+  }
+
+  /* 사진 칸이 있으면 제목 칸 왼쪽에 붙인다. */
+  .lead {
+    flex: none;
+  }
+
+  .lead + .primary {
+    flex-basis: calc(100% - var(--photo-thumb-size) - var(--space-3));
+  }
+
+  /* 긴 글자 칸(사유, 주소)은 자기 줄을 쓰고 말줄임으로 자른다. */
+  .truncate {
+    flex: 1 1 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+  }
+
+  .shrink {
+    inline-size: auto;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* 동작 칸은 둘째 줄 오른쪽 끝. */
+  .end {
+    margin-inline-start: auto;
+  }
+
+  .cellLabel {
+    display: inline;
+    margin-inline-end: var(--space-1);
+    font-size: var(--font-size-xs);
+    color: var(--color-text-secondary);
+  }
+
+  .editCell {
+    flex: 1 1 100%;
+  }
+}
+
+/* 본문 여백 안에 놓인 표(상세의 이력, 통계)는 얇은 테두리로 감싼다. */
+.framed {
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.framed .table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+@media (max-width: 767.98px) {
+  .framed .table tbody tr:last-child {
+    border-block-end: 0;
+  }
+}

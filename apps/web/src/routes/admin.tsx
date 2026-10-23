@@ -2,14 +2,13 @@
 // 관리자가 아니면 AdminGate가 관리자 화면 대신 안내를 보이고, 아래 내용(과 그 데이터 요청)은 그리지 않는다.
 import { getRouteApi } from "@tanstack/react-router";
 import { AdminGate } from "../components/admin-gate.tsx";
-import layout from "../components/ui/layout.module.css";
+import { Page, PageHeader, pageField } from "../components/page.tsx";
 import {
   type AdminSection,
   adminSectionLabels,
   adminSections,
   defaultAdminSection,
 } from "../features/admin/admin-search.ts";
-import styles from "./admin.module.css";
 import { CategoryManager } from "./admin-categories.tsx";
 import { EquipmentForm } from "./equipment-edit.tsx";
 import { Statistics } from "./statistics.tsx";
@@ -29,30 +28,33 @@ function Admin() {
   const navigate = route.useNavigate();
 
   return (
-    <section className={`${layout.card} ${layout.stack}`}>
-      <div className={styles.head}>
-        <h1>관리자 페이지</h1>
-        <label className={styles.sectionPicker}>
-          표시할 내용
-          <select
-            value={section}
-            onChange={(event) => {
-              const value = event.target.value;
-              if (!isAdminSection(value)) return;
-              void navigate({ search: value === defaultAdminSection ? {} : { section: value } });
-            }}
-          >
-            {adminSections.map((value) => (
-              <option key={value} value={value}>
-                {adminSectionLabels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+    <Page labelledBy="admin-title">
+      <PageHeader
+        title="관리자 페이지"
+        titleId="admin-title"
+        aside={
+          <label className={pageField}>
+            표시할 내용
+            <select
+              value={section}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (!isAdminSection(value)) return;
+                void navigate({ search: value === defaultAdminSection ? {} : { section: value } });
+              }}
+            >
+              {adminSections.map((value) => (
+                <option key={value} value={value}>
+                  {adminSectionLabels[value]}
+                </option>
+              ))}
+            </select>
+          </label>
+        }
+      />
       {section === "categories" && <CategoryManager />}
       {section === "equipment" && <EquipmentForm current={null} embedded />}
       {section === "statistics" && <Statistics embedded />}
-    </section>
+    </Page>
   );
 }

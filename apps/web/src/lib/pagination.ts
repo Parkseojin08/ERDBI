@@ -14,3 +14,14 @@ export function parsePage(value: unknown): number {
 export function lastPage(total: number, size: number): number {
   return Math.max(1, Math.ceil(total / size));
 }
+
+/**
+ * 쪽 번호 줄에 보일 번호들. 현재 쪽을 가운데에 두고 최대 span개를 보인다.
+ * 앞뒤 끝에 닿으면 반대쪽으로 채운다. 결과는 1부터 last 사이의 오름차순이다.
+ */
+export function pageWindow(page: number, last: number, span = 5): number[] {
+  const count = Math.max(1, Math.min(span, last));
+  const current = Math.min(Math.max(1, page), last);
+  const start = Math.min(Math.max(1, current - Math.floor((count - 1) / 2)), last - count + 1);
+  return Array.from({ length: count }, (_, index) => start + index);
+}
