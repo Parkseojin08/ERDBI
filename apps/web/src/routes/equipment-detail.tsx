@@ -6,7 +6,6 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
 import { ConfirmDialog } from "../components/confirm-dialog.tsx";
-import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
 import { HistoryTable } from "../components/history-table.tsx";
 import { MenuIcon } from "../components/menu-icon.tsx";
@@ -20,6 +19,7 @@ import {
   ToolbarSeparator,
 } from "../components/page.tsx";
 import { Pager } from "../components/pager.tsx";
+import { EquipmentPhotoViewer } from "../components/photo-lightbox-view.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import controls from "../components/ui/controls.module.css";
@@ -256,11 +256,10 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         {/* 끊김·체인 다름이면 반납 확인 버튼 대신 안내와 다시 연결(전환) 버튼을 보인다. */}
         {canReturn && signState === "blocked" && <SignGuardNotice />}
         <div className={styles.overview}>
-          <EquipmentPhoto
+          <EquipmentPhotoViewer
             id={equipment.id}
             name={equipment.name}
             hasPhoto={equipment.hasPhoto}
-            size="large"
           />
           <dl className={records.info}>
             <dt>분류</dt>

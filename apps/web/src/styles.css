@@ -136,11 +136,16 @@
   --photo-small-size: 64px;
   --photo-large-max: 420px;
   --photo-placeholder-size: 120px;
+  /* 장비 사진 크게 보기: 사진 칸은 화면의 90%까지(비율 유지). */
+  --lightbox-photo-max-inline: 90vw;
+  --lightbox-photo-max-block: 90vh;
   --size-field-min: 10em;
   --size-search-min: 12em;
 
   /* 동작 */
   --duration-fast: 150ms;
+  /* 창 여닫기 페이드(사진 크게 보기). */
+  --duration-fade: 180ms;
   --duration-spin: 800ms;
   --easing-standard: ease-out;
 
@@ -357,6 +362,7 @@ label {
 @media (prefers-reduced-motion: reduce) {
   :root {
     --duration-fast: 0ms;
+    --duration-fade: 0ms;
     --duration-spin: 0ms;
   }
 }

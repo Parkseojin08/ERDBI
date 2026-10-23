@@ -1,0 +1,122 @@
+/* 장비 사진 크게 보기. 상세의 큰 사진을 누르면 화면 전체를 덮는 투명한 창 가운데에 사진을 띄우고,
+ * 뒤는 막(scrim)으로 약간 어둡게 덮는다. 창이 화면 전체라 사진 밖을 누르면 창 자신이 눌린다.
+ * 여닫을 때 짧게 페이드하고, 동작 줄이기 설정이면 --duration-fade가 0이 되어 바로 바뀐다. */
+
+/* 상세 화면의 사진 버튼. 모양은 사진 그대로 두고 커서만 확대 모양으로 바꾼다. */
+.trigger {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: var(--photo-large-max);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+}
+
+.trigger > img {
+  transition: border-color var(--duration-fast) var(--easing-standard);
+}
+
+.trigger:hover > img,
+.trigger:active > img {
+  border-color: var(--color-border-control);
+}
+
+.dialog {
+  position: fixed;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  border: 0;
+  opacity: 0;
+  transition:
+    opacity var(--duration-fade) var(--easing-standard),
+    overlay var(--duration-fade) allow-discrete,
+    display var(--duration-fade) allow-discrete;
+}
+
+.dialog[open] {
+  display: grid;
+  place-items: center;
+  opacity: 1;
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+  opacity: 0;
+  transition:
+    opacity var(--duration-fade) var(--easing-standard),
+    overlay var(--duration-fade) allow-discrete,
+    display var(--duration-fade) allow-discrete;
+}
+
+.dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .dialog[open],
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* 사진은 화면 90% 칸에 비율을 지켜 담는다(작은 사진도 칸에 맞춰 키운다). 칸 안의 빈 자리는 사진 밖으로 본다. */
+.photo {
+  display: block;
+  inline-size: var(--lightbox-photo-max-inline);
+  block-size: var(--lightbox-photo-max-block);
+  object-fit: contain;
+  cursor: default;
+}
+
+.fallback {
+  max-inline-size: min(var(--form-max-width), calc(100vw - 2 * var(--space-4)));
+  margin: 0;
+  padding: var(--space-6);
+  color: var(--color-text-primary);
+  text-align: center;
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+/* 오른쪽 위 닫기 버튼. 막 위에서도 보이게 카드 면과 경계선을 쓴다. */
+.close {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-min-size);
+  block-size: var(--control-min-size);
+  padding: 0;
+  color: var(--color-text-primary);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.close:hover,
+.close:active {
+  background: var(--color-surface-inset);
+}
+
+.closeIcon {
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+}
