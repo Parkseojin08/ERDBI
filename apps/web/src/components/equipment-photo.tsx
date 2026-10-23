@@ -35,5 +35,9 @@ export function EquipmentPhoto({
   }
   const version = photoVersion(id);
   const src = version === 0 ? equipmentPhotoPath(id) : `${equipmentPhotoPath(id)}?v=${version}`;
-  return <img className={`${styles.photo} ${sizeClass}`} src={src} alt={`${name} 사진`} />;
+  // 목록 행 사진(thumb)은 화면에 들어올 때 받고 디코딩이 화면 그리기를 막지 않게 한다. 상세의 큰 사진은 바로 받는다.
+  const lazy = size === "thumb" ? ({ loading: "lazy", decoding: "async" } as const) : {};
+  return (
+    <img className={`${styles.photo} ${sizeClass}`} src={src} alt={`${name} 사진`} {...lazy} />
+  );
 }
