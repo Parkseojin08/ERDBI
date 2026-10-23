@@ -86,11 +86,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
       />
       {isAdmin && (
         <Toolbar>
-          <Link
-            to="/admin"
-            search={{ section: "equipment" }}
-            className={`${controls.buttonLink} ${controls.ghost}`}
-          >
+          <Link to="/equipment/new" className={`${controls.buttonLink} ${controls.ghost}`}>
             <MenuIcon name="plus" className={controls.icon} />
             장비 등록
           </Link>

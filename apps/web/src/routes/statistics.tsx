@@ -1,9 +1,10 @@
 // 통계 (관리자). 장비별 발급 건수·현재 대여 여부, 상태별 신청 건수를 보인다.
 // 현재 대여 여부는 대여 중만이며 대여 가능 여부로 읽히지 않게 "대여 중"으로 보인다.
-// 관리자 페이지의 "통계" 항목으로 보인다(접근 판정은 관리자 페이지의 AdminGate가 한다).
+// 사이드바 관리자 메뉴의 "통계"(/statistics)다. 접근 판정은 AdminGate가 한다.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { AdminGate } from "../components/admin-gate.tsx";
 import { Page, PageBody, PageHeader, PageSection } from "../components/page.tsx";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
@@ -15,18 +16,18 @@ import { requestStatuses } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 import styles from "./statistics.module.css";
 
-/**
- * embedded면 관리자 페이지의 면 안에 들어가므로 면을 따로 두지 않고 머리를 절 머리(h2)로 낮춘다.
- * 상태별 신청 건수(숫자 칸)를 먼저 두고, 그 아래에 장비별 발급 건수 표를 둔다.
- */
-export function Statistics({ embedded = false }: { embedded?: boolean }) {
+/** 통계(관리자, 사이드바 "통계" 메뉴, /statistics). 관리자가 아니면 화면과 데이터 요청을 막는다. */
+export function StatisticsPage() {
+  return <AdminGate>{() => <Statistics />}</AdminGate>;
+}
+
+/** 상태별 신청 건수(숫자 칸)를 먼저 두고, 그 아래에 장비별 발급 건수 표를 둔다. */
+function Statistics() {
   const statistics = useQuery({
     queryKey: ["statistics"],
     queryFn: () => api.getStatistics(),
     retry: false,
   });
-  const level = embedded ? 2 : 1;
-  const subLevel = embedded ? 3 : 2;
 
   let content: ReactNode;
   if (statistics.isPending) {
@@ -63,7 +64,7 @@ export function Statistics({ embedded = false }: { embedded?: boolean }) {
             전체 처리 중
           </p>
         )}
-        <PageSection title="상태별 신청 건수" titleId="statistics-requests" level={subLevel}>
+        <PageSection title="상태별 신청 건수" titleId="statistics-requests">
           <dl className={records.statGrid}>
             {requestStatuses.map((status) => (
               <div key={status} className={records.statCell}>
@@ -73,7 +74,7 @@ export function Statistics({ embedded = false }: { embedded?: boolean }) {
             ))}
           </dl>
         </PageSection>
-        <PageSection title="장비별 발급 건수" titleId="statistics-equipment" level={subLevel}>
+        <PageSection title="장비별 발급 건수" titleId="statistics-equipment">
           {data.equipment.length === 0 ? (
             <p className={records.empty}>
               아직 등록된 장비가 없습니다. 장비를 등록하면 발급 건수가 여기에 집계됩니다.
@@ -125,18 +126,9 @@ export function Statistics({ embedded = false }: { embedded?: boolean }) {
     );
   }
 
-  const header = <PageHeader level={level} title="통계" titleId="statistics-title" />;
-  if (embedded) {
-    return (
-      <>
-        {header}
-        {content}
-      </>
-    );
-  }
   return (
     <Page labelledBy="statistics-title" busy={statistics.isPending}>
-      {header}
+      <PageHeader title="통계" titleId="statistics-title" />
       {content}
     </Page>
   );

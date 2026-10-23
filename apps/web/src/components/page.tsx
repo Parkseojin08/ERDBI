@@ -1,5 +1,5 @@
 // 본문 공통 틀. 넓은 흰 면(Page) 안에 페이지 머리(PageHeader), 도구 줄(Toolbar), 본문(PageBody)을 차례로 둔다.
-// 관리자 페이지처럼 한 면 안에 항목이 들어가면 PageHeader의 level을 2로 낮춰 절 머리로 쓴다.
+// 한 면 안에 하위 항목이 들어가면 PageHeader의 level을 2로 낮춰 절 머리로 쓴다.
 import type { ReactNode } from "react";
 import styles from "./page.module.css";
 

@@ -24,10 +24,14 @@ const editRoute = getRouteApi("/equipment/$id/edit");
 
 /**
  * 장비 수정(관리자). 장비명·분류를 고치거나 사진을 고르면 교체한다. 사진 삭제는 없다.
- * 장비 등록은 관리자 페이지의 "장비 등록" 항목에 있다.
  */
 export function EquipmentEditPage() {
   return <AdminGate>{() => <EquipmentEdit />}</AdminGate>;
+}
+
+/** 장비 등록(관리자, 사이드바 "장비 등록" 메뉴, /equipment/new). */
+export function EquipmentNewPage() {
+  return <AdminGate>{() => <EquipmentForm current={null} />}</AdminGate>;
 }
 
 function EquipmentEdit() {
@@ -58,17 +62,8 @@ function EquipmentEdit() {
   return <EquipmentForm current={detail.data} />;
 }
 
-/**
- * 장비 등록·수정 양식. current가 null이면 등록이다.
- * embedded면 관리자 페이지의 면 안에 들어가므로 면을 따로 두지 않고 머리를 절 머리(h2)로 둔다.
- */
-export function EquipmentForm({
-  current,
-  embedded = false,
-}: {
-  current: EditableEquipment | null;
-  embedded?: boolean;
-}) {
+/** 장비 등록·수정 양식. current가 null이면 등록이다. */
+function EquipmentForm({ current }: { current: EditableEquipment | null }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState(current?.name ?? "");
@@ -126,11 +121,7 @@ export function EquipmentForm({
 
   const form = (
     <>
-      <PageHeader
-        level={embedded ? 2 : 1}
-        title={current ? "장비 수정" : "장비 등록"}
-        titleId="equipment-form-title"
-      />
+      <PageHeader title={current ? "장비 수정" : "장비 등록"} titleId="equipment-form-title" />
       <PageBody>
         <form
           className={`${layout.stack} ${pageForm}`}
@@ -180,7 +171,7 @@ export function EquipmentForm({
               {categories.isPending
                 ? "분류 목록을 불러오는 중입니다."
                 : categoryItems.length === 0 && !categories.isError
-                  ? "등록된 분류가 없습니다. 관리자 페이지의 장비 분류 관리에서 추가할 수 있습니다."
+                  ? "등록된 분류가 없습니다. 관리자 메뉴의 장비 분류 관리에서 추가할 수 있습니다."
                   : "고르지 않으면 미분류입니다."}
             </span>
           </label>
@@ -270,11 +261,9 @@ export function EquipmentForm({
                 취소
               </Link>
             ) : (
-              !embedded && (
-                <Link to="/" className={controls.textLink}>
-                  취소
-                </Link>
-              )
+              <Link to="/" className={controls.textLink}>
+                취소
+              </Link>
             )}
           </div>
         </form>
@@ -282,6 +271,5 @@ export function EquipmentForm({
     </>
   );
 
-  if (embedded) return form;
   return <Page labelledBy="equipment-form-title">{form}</Page>;
 }

@@ -1,17 +1,18 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { RootLayout } from "./components/root-layout.tsx";
-import { parseAdminSearch } from "./features/admin/admin-search.ts";
+import { adminLegacyTarget } from "./features/admin/admin-redirect.ts";
 import { parseEquipmentSearch } from "./features/equipment/search.ts";
 import { parseRequestSearch } from "./features/requests/status.ts";
-import { AdminPage } from "./routes/admin.tsx";
+import { AdminCategoriesPage } from "./routes/admin-categories.tsx";
 import { EquipmentDetailPage } from "./routes/equipment-detail.tsx";
-import { EquipmentEditPage } from "./routes/equipment-edit.tsx";
+import { EquipmentEditPage, EquipmentNewPage } from "./routes/equipment-edit.tsx";
 import { EquipmentListPage } from "./routes/equipment-list.tsx";
 import { LoginPage } from "./routes/login.tsx";
 import { ProfilePage } from "./routes/profile.tsx";
 import { RequestDetailPage } from "./routes/request-detail.tsx";
 import { RequestListPage } from "./routes/request-list.tsx";
 import { RequestNewPage } from "./routes/request-new.tsx";
+import { StatisticsPage } from "./routes/statistics.tsx";
 
 // 경로는 코드로 등록한다. 장비 목록이 로그인 뒤 첫 화면이다.
 const rootRoute = createRootRoute({ component: RootLayout });
@@ -29,12 +30,20 @@ const loginRoute = createRoute({
   component: LoginPage,
 });
 
-// 관리자 기능은 관리자 페이지 하나에 모은다(?section=으로 표시할 내용을 고른다).
+// 관리자 기능은 사이드바 메뉴 세 화면이다(장비 분류 관리, 장비 등록, 통계). 각 화면이 AdminGate로 권한을 확인한다.
+// 예전 관리자 통합 페이지 주소(/admin, /admin?section=...)는 해당 화면으로 보낸다(하위 호환).
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
-  validateSearch: parseAdminSearch,
-  component: AdminPage,
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: adminLegacyTarget(search as Record<string, unknown>), replace: true });
+  },
+});
+
+const adminCategoriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/categories",
+  component: AdminCategoriesPage,
 });
 
 const profileRoute = createRoute({
@@ -43,14 +52,11 @@ const profileRoute = createRoute({
   component: ProfilePage,
 });
 
-// 예전 관리자 화면 주소는 관리자 페이지의 해당 항목으로 보낸다.
-// "/equipment/new"가 "/equipment/$id"보다 먼저 맞도록 정적 경로를 따로 둔다(라우터가 정적 경로를 우선한다).
+// 장비 등록. "/equipment/new"가 "/equipment/$id"보다 먼저 맞도록 정적 경로로 둔다(라우터가 정적 경로를 우선한다).
 const equipmentNewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/equipment/new",
-  beforeLoad: () => {
-    throw redirect({ to: "/admin", search: { section: "equipment" }, replace: true });
-  },
+  component: EquipmentNewPage,
 });
 
 const equipmentDetailRoute = createRoute({
@@ -87,15 +93,14 @@ const requestDetailRoute = createRoute({
 const statisticsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/statistics",
-  beforeLoad: () => {
-    throw redirect({ to: "/admin", search: { section: "statistics" }, replace: true });
-  },
+  component: StatisticsPage,
 });
 
 const routeTree = rootRoute.addChildren([
   equipmentListRoute,
   loginRoute,
   adminRoute,
+  adminCategoriesRoute,
   profileRoute,
   equipmentNewRoute,
   equipmentDetailRoute,

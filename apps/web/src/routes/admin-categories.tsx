@@ -1,10 +1,11 @@
-// 장비 분류 관리(관리자 페이지의 첫 항목). 목록, 추가, 이름 수정, 삭제.
+// 장비 분류 관리(사이드바 관리자 메뉴, /admin/categories). 목록, 추가, 이름 수정, 삭제.
 // 같은 이름(category-name-taken)과 사용 중 삭제(category-in-use)는 API가 거부하고 이유를 안내한다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { AdminGate } from "../components/admin-gate.tsx";
 import { ConfirmDialog } from "../components/confirm-dialog.tsx";
 import { MenuIcon } from "../components/menu-icon.tsx";
-import { PageBody, PageHeader, PageNotes, pageField, Toolbar } from "../components/page.tsx";
+import { Page, PageBody, PageHeader, PageNotes, pageField, Toolbar } from "../components/page.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
@@ -33,7 +34,20 @@ function useRefreshCategories() {
   };
 }
 
-export function CategoryManager() {
+/** 장비 분류 관리(관리자, 사이드바 "장비 분류 관리" 메뉴, /admin/categories). */
+export function AdminCategoriesPage() {
+  return (
+    <AdminGate>
+      {() => (
+        <Page labelledBy="categories-title">
+          <CategoryManager />
+        </Page>
+      )}
+    </AdminGate>
+  );
+}
+
+function CategoryManager() {
   const list = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,
     queryFn: () => api.listCategories(),
@@ -46,8 +60,8 @@ export function CategoryManager() {
   return (
     <>
       <PageHeader
-        level={2}
         title="장비 분류 관리"
+        titleId="categories-title"
         summary={list.data ? `전체 ${list.data.items.length}개` : undefined}
       />
       <Toolbar>
