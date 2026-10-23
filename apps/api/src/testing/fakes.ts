@@ -416,6 +416,25 @@ function slice<T>(rows: readonly T[], { limit, offset }: PageWindow): T[] {
   return rows.slice(offset, offset + limit);
 }
 
+/**
+ * BIGINT 컬럼과 비교하는 매개변수를 PostgreSQL이 거부하는 경우의 오류(정수가 아니면 22P02,
+ * 범위 밖이면 22003). 받아들이면 null이다.
+ */
+function bigintParameterError(value: string): Error | null {
+  if (!/^[+-]?\d+$/.test(value)) {
+    return Object.assign(new Error(`invalid input syntax for type bigint: "${value}"`), {
+      code: "22P02",
+    });
+  }
+  const parsed = BigInt(value);
+  if (parsed > 9_223_372_036_854_775_807n || parsed < -9_223_372_036_854_775_808n) {
+    return Object.assign(new Error(`value "${value}" is out of range for type bigint`), {
+      code: "22003",
+    });
+  }
+  return null;
+}
+
 /** EquipmentRepository 대역. 식별자는 1부터 늘어난다. */
 export class InMemoryEquipmentRepository
   implements Pick<EquipmentRepository, keyof EquipmentRepository>
@@ -561,6 +580,11 @@ export class InMemoryRequestsRepository
   }
 
   findById(id: string): Promise<RentalRequest | null> {
+    // request.id는 BIGINT라 PostgreSQL은 범위 밖 값을 오류로 거부한다. 대역도 같게 거부한다.
+    const bigintError = bigintParameterError(id);
+    if (bigintError !== null) {
+      return Promise.reject(bigintError);
+    }
     const row = this.rows.find((candidate) => candidate.id === id);
     return Promise.resolve(row === undefined ? null : this.withBadge(row));
   }

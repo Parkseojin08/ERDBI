@@ -33,6 +33,7 @@ const BIGINT_MAX = 9_223_372_036_854_775_807n;
 
 /**
  * 경로·본문으로 받은 식별자(equipment.id·request.id, BIGINT 자동 증가)를 확인한다.
+ * 컨트랙트가 돌려준 식별자(uint256)를 DB에서 찾을 때도 쓴다(BIGINT 범위 밖이면 조회 오류가 난다).
  * 1 이상 BIGINT 범위의 10진수 문자열이면 그대로, 아니면 null(그런 행은 있을 수 없다).
  */
 export function parseRowId(value: string): string | null {

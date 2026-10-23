@@ -1,6 +1,6 @@
 // 장비 상세·배지 이력 경로(7.4·7.5·7.7절). 대여자에게는 대여 가능·불가만 보인다.
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
@@ -135,6 +135,67 @@ describe("장비 상세·배지 이력 경로", () => {
         mismatch: true,
         mismatchReasons: ["missing-request"],
       });
+    });
+
+    test.each([
+      ["2^63 (BIGINT 최댓값 + 1)", (2n ** 63n).toString()],
+      ["2^256 - 1 (uint256 최댓값)", (2n ** 256n - 1n).toString()],
+      ["0", "0"],
+    ])(
+      "holder 불일치: 신청 식별자가 request.id 범위(1 이상 BIGINT) 밖(%s)이면 조회하지 않고 missing-request다",
+      async (_, requestId) => {
+        ctx.chain.badges.set("35", {
+          requestId,
+          equipmentId,
+          renter: renter.wallet.address,
+          status: 2,
+        });
+        const lookups = vi.spyOn(ctx.requests, "findById");
+        try {
+          const response = await get(`/api/equipment/${equipmentId}`, admin.access).expect(200);
+          // 반납에 필요한 배지 식별자·대여자·상태는 그대로 보인다.
+          expect(response.body).toMatchObject({
+            available: false,
+            holder: {
+              badgeId: "35",
+              borrower: {
+                address: renter.wallet.address,
+                name: "대여자",
+                department: "대여자 부서",
+                contact: "010-2222-3333",
+              },
+              badgeStatus: "RENTED",
+              mismatch: true,
+              mismatchReasons: ["missing-request"],
+            },
+          });
+          expect(lookups).not.toHaveBeenCalled();
+        } finally {
+          lookups.mockRestore();
+        }
+      },
+    );
+
+    test("holder 불일치: 신청 식별자가 BIGINT 최댓값이면 조회하고, 없으면 missing-request다", async () => {
+      const requestId = (2n ** 63n - 1n).toString();
+      ctx.chain.badges.set("36", {
+        requestId,
+        equipmentId,
+        renter: renter.wallet.address,
+        status: 1,
+      });
+      const lookups = vi.spyOn(ctx.requests, "findById");
+      try {
+        const response = await get(`/api/equipment/${equipmentId}`, admin.access).expect(200);
+        expect(response.body.holder).toMatchObject({
+          badgeId: "36",
+          badgeStatus: "ISSUED",
+          mismatchReasons: ["missing-request"],
+        });
+        expect(lookups).toHaveBeenCalledExactlyOnceWith(requestId);
+      } finally {
+        lookups.mockRestore();
+      }
     });
 
     test("사본과 일치하면 처리 중이 아니다", async () => {
