@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { MeResponse } from "../lib/api-schema.ts";
-import { visibleMenu } from "./menu.ts";
+import { hasMenu, menuItemCurrent, visibleMenu } from "./menu.ts";
 
 const user = {
   name: "가",
@@ -55,4 +55,43 @@ test("관리자 메뉴는 관리자 페이지 하나로 모으고 관리자 페�
   expect(visibleMenu(me({ isAdmin: false })).admin.some((item) => item.to === "/admin")).toBe(
     false,
   );
+});
+
+test("메뉴 항목마다 아이콘이 있고 경로가 겹치지 않는다", () => {
+  const menu = visibleMenu(me({ isAdmin: true }));
+  const items = [...menu.common, ...menu.admin];
+  expect(items.map((item) => item.icon)).toEqual(["equipment", "requests", "profile", "admin"]);
+  expect(new Set(items.map((item) => item.to)).size).toBe(items.length);
+});
+
+test("메뉴가 없으면 메뉴 버튼을 그리지 않는다", () => {
+  expect(hasMenu(visibleMenu(null))).toBe(false);
+  expect(hasMenu(visibleMenu(me({ registered: false, user: null })))).toBe(false);
+  expect(hasMenu(visibleMenu(me({ isAdmin: false })))).toBe(true);
+});
+
+test("현재 경로와 같은 항목만 aria-current page다", () => {
+  expect(menuItemCurrent("/", "/")).toBe("page");
+  expect(menuItemCurrent("/requests", "/requests")).toBe("page");
+  expect(menuItemCurrent("/requests/", "/requests")).toBe("page");
+  expect(menuItemCurrent("/profile", "/profile")).toBe("page");
+  expect(menuItemCurrent("/admin", "/admin")).toBe("page");
+  expect(menuItemCurrent("/requests", "/")).toBeNull();
+  expect(menuItemCurrent("/profile", "/requests")).toBeNull();
+  expect(menuItemCurrent("/login", "/")).toBeNull();
+});
+
+test("상세 화면에서는 위 메뉴 항목이 section으로 표시된다", () => {
+  expect(menuItemCurrent("/requests/12", "/requests")).toBe("section");
+  expect(menuItemCurrent("/equipment/3", "/")).toBe("section");
+  expect(menuItemCurrent("/equipment/3/edit", "/")).toBe("section");
+  expect(menuItemCurrent("/equipment/3/request", "/")).toBe("section");
+  expect(menuItemCurrent("/equipment/3", "/requests")).toBeNull();
+  // 이름이 앞부분만 같은 경로는 아래 화면이 아니다.
+  expect(menuItemCurrent("/requestsx", "/requests")).toBeNull();
+  expect(menuItemCurrent("/admin-old", "/admin")).toBeNull();
+});
+
+test("준비 중 항목(경로 없음)은 현재 항목이 되지 않는다", () => {
+  expect(menuItemCurrent("/", null)).toBeNull();
 });

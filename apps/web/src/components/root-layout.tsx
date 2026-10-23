@@ -1,5 +1,5 @@
-import { Link, Outlet } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, Outlet, useRouterState } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection } from "wagmi";
 import { useMe } from "../features/auth/me.ts";
 import {
@@ -9,7 +9,9 @@ import {
   useSessionNotice,
 } from "../features/auth/session.ts";
 import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
-import { type MenuItem, visibleMenu } from "./menu.ts";
+import { type DrawerEvent, nextDrawer, WIDE_MEDIA_QUERY } from "./drawer.ts";
+import { hasMenu, type MenuItem, menuItemCurrent, visibleMenu } from "./menu.ts";
+import { MenuIcon } from "./menu-icon.tsx";
 import { PendingTransactions } from "./pending-transactions.tsx";
 import root from "./root-layout.module.css";
 import { ThemeToggle } from "./theme-toggle.tsx";
@@ -17,17 +19,67 @@ import controls from "./ui/controls.module.css";
 import feedback from "./ui/feedback.module.css";
 import records from "./ui/records.module.css";
 
-function MenuEntry({ item }: { item: MenuItem }) {
-  if (item.to) return <Link to={item.to}>{item.label}</Link>;
-  return <span className={root.navDisabled}>{item.label} (준비 중)</span>;
+const SERVICE_NAME = "ERBDI 장비 대여권";
+const SIDEBAR_ID = "app-sidebar";
+const MAIN_ID = "main-content";
+const ADMIN_GROUP_LABEL_ID = "app-sidebar-admin";
+
+function MenuEntry({
+  item,
+  pathname,
+  onSelect,
+}: {
+  item: MenuItem;
+  pathname: string;
+  onSelect: () => void;
+}) {
+  const label = (
+    <>
+      <MenuIcon name={item.icon} className={root.navIcon} />
+      <span>{item.label}</span>
+    </>
+  );
+  if (!item.to) {
+    return (
+      <span className={`${root.navItem} ${root.navDisabled}`}>
+        {label}
+        <span className={root.navNote}>(준비 중)</span>
+      </span>
+    );
+  }
+  const current = menuItemCurrent(pathname, item.to);
+  return (
+    <Link
+      to={item.to}
+      className={root.navItem}
+      // 라우터의 활성 판정은 경로가 같을 때만(검색 조건 무관) 맞게 해 menuItemCurrent의 "page"와 같게 둔다.
+      activeOptions={{ exact: true, includeSearch: false }}
+      aria-current={current === "page" ? "page" : current === "section" ? "true" : undefined}
+      data-current={current ?? undefined}
+      onClick={onSelect}
+    >
+      {label}
+    </Link>
+  );
 }
 
-/** 모든 화면의 바깥 틀. 위쪽에 메뉴, 로그인한 지갑, 로그아웃을 둔다. */
+/**
+ * 모든 화면의 바깥 틀. 왼쪽 사이드바에 서비스 이름과 메뉴를, 본문 위쪽 바에 테마 전환·로그인한 지갑·로그아웃을 둔다.
+ * 768px 미만에서는 사이드바를 숨기고 상단 바의 메뉴 버튼으로 서랍처럼 연다(drawer.ts).
+ */
 export function RootLayout() {
   const me = useMe();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerOpenRef = useRef(false);
+  const pendingFocusRef = useRef<"menu" | "button" | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const menu = visibleMenu(me.data);
+  const showMenuButton = hasMenu(menu);
   const connection = useConnection();
   const sessionNotice = useSessionNotice();
   useAccountGuard();
@@ -36,6 +88,61 @@ export function RootLayout() {
   // 지갑을 다시 연결하는 중(화면을 막 열었을 때)에는 안내하지 않는다.
   const settled = connection.status === "connected" || connection.status === "disconnected";
   const blocked = me.data && settled ? signBlockReason(connection) : null;
+
+  const drawerEvent = useCallback((event: DrawerEvent) => {
+    const change = nextDrawer(drawerOpenRef.current, event);
+    drawerOpenRef.current = change.open;
+    pendingFocusRef.current = change.focusMenu ? "menu" : change.focusButton ? "button" : null;
+    setDrawerOpen(change.open);
+  }, []);
+
+  // 서랍이 그려진 뒤(또는 숨겨진 뒤) 포커스를 옮긴다. 열면 메뉴 안 첫 링크, Esc·바깥·메뉴 선택으로 닫으면 메뉴 버튼.
+  useEffect(() => {
+    const target = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    if (target === "menu" && drawerOpen) {
+      sidebarRef.current?.querySelector<HTMLElement>("a[href]")?.focus();
+    } else if (target === "button" && !drawerOpen) {
+      menuButtonRef.current?.focus();
+    }
+  }, [drawerOpen]);
+
+  // 서랍이 열려 있을 때만 Esc와 포커스 이동을 듣는다.
+  // 포커스가 서랍과 메뉴 버튼 밖(덮개 뒤 본문)으로 나가면 서랍을 닫는다.
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") drawerEvent("escape");
+    }
+    function onFocusIn(event: FocusEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (sidebarRef.current?.contains(target) || menuButtonRef.current?.contains(target)) return;
+      drawerEvent("focus-left");
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("focusin", onFocusIn);
+    };
+  }, [drawerOpen, drawerEvent]);
+
+  // 화면이 넓어지면 사이드바가 늘 보이므로 서랍 상태를 닫힘으로 되돌린다.
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
+    const query = window.matchMedia(WIDE_MEDIA_QUERY);
+    function onChange() {
+      if (query.matches) drawerEvent("wide");
+    }
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, [drawerEvent]);
+
+  // 메뉴가 사라지면(로그아웃 등) 메뉴 버튼도 없어지므로 서랍을 닫는다.
+  useEffect(() => {
+    if (!showMenuButton) drawerEvent("wide");
+  }, [showMenuButton, drawerEvent]);
 
   async function handleLogout() {
     setBusy(true);
@@ -49,67 +156,135 @@ export function RootLayout() {
     }
   }
 
+  const selectMenu = () => drawerEvent("select");
+
   return (
     <div className={root.app}>
-      <header className={root.header}>
-        <span className={root.title}>
-          <Link to="/">ERBDI 장비 대여권</Link>
-        </span>
-        <nav className={root.nav} aria-label="메뉴">
-          {menu.common.map((item) => (
-            <MenuEntry key={item.label} item={item} />
-          ))}
-          {menu.admin.length > 0 && (
-            <span className={root.navGroup}>
-              <span className={root.navGroupLabel}>관리자 메뉴</span>
+      <a
+        className={root.skipLink}
+        href={`#${MAIN_ID}`}
+        onClick={(event) => {
+          // 주소의 # 조각을 바꾸지 않고 본문으로 포커스만 옮긴다.
+          event.preventDefault();
+          mainRef.current?.focus();
+        }}
+      >
+        본문으로 바로 가기
+      </a>
+
+      <nav
+        id={SIDEBAR_ID}
+        ref={sidebarRef}
+        className={root.sidebar}
+        aria-label="주 메뉴"
+        data-open={drawerOpen ? "true" : undefined}
+      >
+        <Link to="/" className={root.brand} onClick={selectMenu}>
+          {SERVICE_NAME}
+        </Link>
+        {menu.common.length > 0 && (
+          <ul className={root.navList}>
+            {menu.common.map((item) => (
+              <li key={item.label}>
+                <MenuEntry item={item} pathname={pathname} onSelect={selectMenu} />
+              </li>
+            ))}
+          </ul>
+        )}
+        {menu.admin.length > 0 && (
+          <div className={root.navGroup}>
+            <p className={root.navGroupLabel} id={ADMIN_GROUP_LABEL_ID}>
+              관리자 메뉴
+            </p>
+            <ul className={root.navList} aria-labelledby={ADMIN_GROUP_LABEL_ID}>
               {menu.admin.map((item) => (
-                <MenuEntry key={item.label} item={item} />
+                <li key={item.label}>
+                  <MenuEntry item={item} pathname={pathname} onSelect={selectMenu} />
+                </li>
               ))}
-            </span>
-          )}
-        </nav>
-        <ThemeToggle />
-        {me.data && (
-          <div className={root.user}>
-            <span className={records.address} title={me.data.address}>
-              {me.data.address.slice(0, 6)}…{me.data.address.slice(-4)}
-            </span>
-            {me.data.registered && (
-              <span className={root.badge}>{me.data.isAdmin ? "관리자" : "대여자"}</span>
-            )}
-            <button
-              type="button"
-              className={controls.secondary}
-              disabled={busy}
-              aria-busy={busy}
-              onClick={() => {
-                void handleLogout();
-              }}
-            >
-              로그아웃
-            </button>
+            </ul>
           </div>
         )}
-      </header>
-      {message && (
-        <p className={feedback.banner} role="alert">
-          {message}
-        </p>
+        {!showMenuButton && <p className={root.navEmpty}>로그인하고 가입하면 메뉴가 보입니다.</p>}
+      </nav>
+
+      {drawerOpen && (
+        // 덮개는 마우스·터치로 바깥을 누를 때 닫는 자리다. 키보드는 Esc와 메뉴 버튼으로 닫는다.
+        <div className={root.scrim} aria-hidden="true" onClick={() => drawerEvent("outside")} />
       )}
-      {sessionNotice && (
-        <p className={feedback.banner} role="status">
-          {sessionNotice}
-        </p>
-      )}
-      {blocked && (
-        <p className={feedback.banner} role="status">
-          {signBlockMessages[blocked]}
-        </p>
-      )}
-      <PendingTransactions />
-      <main className={root.main}>
-        <Outlet />
-      </main>
+
+      <div className={root.body}>
+        <header className={root.topbar}>
+          {showMenuButton && (
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className={root.menuButton}
+              aria-expanded={drawerOpen}
+              aria-controls={SIDEBAR_ID}
+              onClick={() => drawerEvent("toggle")}
+            >
+              <MenuIcon name={drawerOpen ? "close" : "menu"} className={root.navIcon} />
+              <span>메뉴</span>
+            </button>
+          )}
+          <Link to="/" className={root.topbarBrand}>
+            {SERVICE_NAME}
+          </Link>
+          <div className={root.topbarActions}>
+            <ThemeToggle />
+            {me.data && (
+              <div className={root.user}>
+                <span className={root.account}>
+                  <MenuIcon name="profile" className={root.accountIcon} />
+                  <span className={records.address} title={me.data.address}>
+                    {me.data.address.slice(0, 6)}…{me.data.address.slice(-4)}
+                  </span>
+                </span>
+                {me.data.registered && (
+                  <span className={root.badge}>{me.data.isAdmin ? "관리자" : "대여자"}</span>
+                )}
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  disabled={busy}
+                  aria-busy={busy}
+                  onClick={() => {
+                    void handleLogout();
+                  }}
+                >
+                  로그아웃
+                </button>
+              </div>
+            )}
+          </div>
+        </header>
+        {(message || sessionNotice || blocked) && (
+          <div className={root.notices}>
+            {message && (
+              <p className={feedback.banner} role="alert">
+                {message}
+              </p>
+            )}
+            {sessionNotice && (
+              <p className={feedback.banner} role="status">
+                {sessionNotice}
+              </p>
+            )}
+            {blocked && (
+              <p className={feedback.banner} role="status">
+                {signBlockMessages[blocked]}
+              </p>
+            )}
+          </div>
+        )}
+        <div className={root.pending}>
+          <PendingTransactions />
+        </div>
+        <main id={MAIN_ID} ref={mainRef} className={root.main} tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }
