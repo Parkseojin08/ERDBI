@@ -1,6 +1,7 @@
 // 신청 경로(백엔드 API 설계 5절, 개발 4단계 2.1): 신청, 신청 목록(관리자 전체·대여자 본인).
+// 신청의 대여 불가 판정은 사본이 대여 불가일 때 컨트랙트로 다시 확인한다(사용자 결정 2026-10-23).
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
@@ -126,19 +127,72 @@ describe("신청 경로", () => {
       });
     });
 
-    test("대여 불가 장비는 equipment-unavailable(409)이고 신청을 만들지 않는다", async () => {
+    test("사본이 대여 불가이고 컨트랙트에 유효 대여권이 있으면 equipment-unavailable(409)이고 신청을 만들지 않는다", async () => {
       ctx.requests.equipment.set("50", "대여 중 장비");
       ctx.requests.unavailableEquipment.add("50");
+      ctx.chain.badges.set("500", {
+        requestId: "5000",
+        equipmentId: "50",
+        renter: bob.wallet.address,
+        status: 2, // Rented
+      });
       const before = (await list("?size=100", admin.access).expect(200)).body.total;
 
       const response = await post({ equipmentId: "50", reason: "사유" }, alice.access).expect(409);
 
       expect(response.headers["content-type"]).toContain("application/problem+json");
-      expect(response.body).toMatchObject({ status: 409, code: "equipment-unavailable" });
+      expect(response.body).toMatchObject({
+        status: 409,
+        code: "equipment-unavailable",
+        title: "대여 불가 장비라 신청할 수 없다",
+      });
       expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before);
 
+      // 컨트랙트에서 반납되면 사본이 대여 불가로 남아 있어도(수집기 지연) 컨트랙트 기준으로 받는다.
+      ctx.chain.badges.set("500", {
+        requestId: "5000",
+        equipmentId: "50",
+        renter: bob.wallet.address,
+        status: 3, // Returned
+      });
+      const created = await post({ equipmentId: "50", reason: "반납 직후" }, alice.access).expect(
+        201,
+      );
+      expect(created.body).toMatchObject({
+        equipment: { id: "50", name: "대여 중 장비" },
+        reason: "반납 직후",
+        status: "REQUESTED",
+        pending: false,
+      });
+      expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before + 1);
+      ctx.chain.badges.delete("500");
       ctx.requests.unavailableEquipment.delete("50");
-      await post({ equipmentId: "50", reason: "사유" }, alice.access).expect(201);
+    });
+
+    test("사본이 대여 불가이고 컨트랙트에 유효 대여권이 없으면 신청을 만든다(201)", async () => {
+      ctx.requests.equipment.set("52", "사본만 대여 중인 장비");
+      ctx.requests.unavailableEquipment.add("52");
+
+      const response = await post({ equipmentId: "52", reason: "사유" }, alice.access).expect(201);
+
+      expect(response.body).toMatchObject({ equipment: { id: "52" }, status: "REQUESTED" });
+      ctx.requests.unavailableEquipment.delete("52");
+    });
+
+    test("사본이 대여 불가이고 노드를 읽지 못하면 chain-unavailable(503)이고 신청을 만들지 않는다", async () => {
+      ctx.requests.equipment.set("53", "확인할 수 없는 장비");
+      ctx.requests.unavailableEquipment.add("53");
+      const before = (await list("?size=100", admin.access).expect(200)).body.total;
+
+      ctx.chain.unavailable = true;
+      const response = await post({ equipmentId: "53", reason: "사유" }, alice.access).expect(503);
+
+      expect(response.headers["content-type"]).toContain("application/problem+json");
+      expect(response.body).toMatchObject({ status: 503, code: "chain-unavailable" });
+      expect(JSON.stringify(response.body)).not.toMatch(/suspend|중지/i);
+      ctx.chain.unavailable = false;
+      expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before);
+      ctx.requests.unavailableEquipment.delete("53");
     });
 
     test("사용 중지 장비는 대여 불가와 같은 equipment-unavailable(409)이고 중지를 드러내지 않는다", async () => {
@@ -146,7 +200,13 @@ describe("신청 경로", () => {
       ctx.requests.suspendedEquipment.add("51");
       const before = (await list("?size=100", admin.access).expect(200)).body.total;
 
+      // 중지 판정은 컨트랙트를 읽지 않는다. 노드가 내려가 있어도 503이 아니라 409다.
+      ctx.chain.unavailable = true;
+      const reads = vi.spyOn(ctx.chain, "activeBadgeIdByEquipment");
       const response = await post({ equipmentId: "51", reason: "사유" }, alice.access).expect(409);
+      expect(reads).not.toHaveBeenCalled();
+      reads.mockRestore();
+      ctx.chain.unavailable = false;
 
       expect(response.headers["content-type"]).toContain("application/problem+json");
       expect(response.body).toMatchObject({
@@ -183,9 +243,12 @@ describe("신청 경로", () => {
       expect(noOrigin.body.code).toBe("origin-not-allowed");
     });
 
-    test("신청은 노드가 내려가 있어도 된다", async () => {
+    test("사본이 대여 가능하면 컨트랙트를 읽지 않아 노드가 내려가 있어도 신청할 수 있다", async () => {
       ctx.chain.unavailable = true;
+      const reads = vi.spyOn(ctx.chain, "activeBadgeIdByEquipment");
       await post({ equipmentId: "1", reason: "노드 없이" }, bob.access).expect(201);
+      expect(reads).not.toHaveBeenCalled();
+      reads.mockRestore();
     });
   });
 

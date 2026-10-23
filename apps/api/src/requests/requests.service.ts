@@ -83,10 +83,15 @@ export class RequestsService {
 
   /**
    * 신청. 만든 직후에는 배지가 없어 상태가 신청이다. 장비가 없으면 null.
-   * 사용 중지 장비와 대여 불가 장비(유효 배지 사본이 있음)는 같은 equipment-unavailable(409)로
-   * 거부한다. 대여자는 대여 가능·불가만 보므로 이 경로에서는 중지 상태를 드러내지 않는다
-   * (사용자 결정 2026-10-22).
-   * 이 검사는 DB 사본 기준의 사전 검사이고, 최종 판단은 발급 때 컨트랙트가 한다.
+   * 판정 순서(사용자 결정 2026-10-23, 원본 2.2 "불일치 때 유효 여부는 컨트랙트 기준"):
+   * 1. 장비 없음 → null(호출하는 쪽이 not-found).
+   * 2. 사용 중지 → equipment-unavailable(409). 중지는 관리자의 DB 결정이라 컨트랙트를 읽지 않는다.
+   * 3. DB 사본이 대여 가능 → 신청을 만든다. 컨트랙트를 읽지 않으므로 노드가 꺼져 있어도 된다.
+   * 4. DB 사본이 대여 불가 → 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 본다.
+   *    없으면(0) 신청을 만들고, 있으면 equipment-unavailable(409)이다.
+   *    노드를 읽지 못하면 chain-unavailable(503)이다(컨트랙트로 확인할 수 없다).
+   * 대여자는 대여 가능·불가만 보므로 중지와 대여 불가는 같은 코드·문구다(사용자 결정 2026-10-22).
+   * 최종 판단은 발급 때 컨트랙트가 한다.
    */
   async create(user: User, input: NewRequestInput): Promise<RentalRequest | null> {
     const suspended = await this.requests.isEquipmentSuspended(input.equipmentId);
@@ -100,7 +105,10 @@ export class RequestsService {
     if (available === null) {
       return null;
     }
-    if (!available) {
+    if (
+      !available &&
+      (await this.chain.activeBadgeIdByEquipment(BigInt(input.equipmentId))) !== 0n
+    ) {
       throw new ProblemException("equipment-unavailable");
     }
     const id = await this.requests.create({

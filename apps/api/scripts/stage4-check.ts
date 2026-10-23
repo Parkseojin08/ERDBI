@@ -2,7 +2,8 @@
 // 실제 PostgreSQL·Hardhat 노드·R2에 붙은 API로 장비·신청 완료 조건을 확인한다.
 // - 관리자만 장비 등록·수정, 대여자 요청 거부 / 사진 R2 저장·조회, 교체 후 이전 객체 삭제, 사진 없는 장비
 // - 허용 외 형식·크기 상한 초과 거부 / 장비명 검색·대여 가능 여부 / 신청 상태 = 신청, 대여자는 본인 신청만
-// - 필수 항목의 빈 값·공백 거부 / 대여 불가 장비 신청 거부 / 관리자 검사 응답 시간
+// - 필수 항목의 빈 값·공백 거부 / 사본만 대여 불가인 장비 신청(컨트랙트 기준 수용) / 관리자 검사 응답 시간
+//   (컨트랙트에 유효 대여권이 있을 때의 신청 거부 409는 stage6-check가 실제 발급·수령으로 본다)
 // - 0번 계정으로 관리자 해제 직후 관리자 기능 거부(노드에 해제 트랜잭션을 보내고, 확인 뒤 다시 등록한다.
 //   개발자 실행 예외. Hardhat 0번 계정 키는 공개된 키라 로컬에서만 쓴다)
 // 전제: npm run db:migrate, npm run node, npm run contract:deploy, npm run api
@@ -410,7 +411,9 @@ try {
     `total ${String(prop(adminList, "total"))}`,
   );
 
-  // 8-2. 대여 불가 장비 신청 거부(badge 사본에 유효 배지를 시험 데이터로 넣는다. 끝에 지운다)
+  // 8-2. 사본만 대여 불가인 장비의 신청(badge 사본에 유효 배지를 시험 데이터로 넣는다. 끝에 지운다).
+  // 사본이 대여 불가이면 컨트랙트로 다시 확인한다(사용자 결정 2026-10-23). 이 배지는 컨트랙트에 없으므로
+  // 컨트랙트 기준으로 신청을 받는다. 컨트랙트에 유효 대여권이 있을 때의 거부(409)는 stage6-check가 본다.
   const badgeId = BigInt(`0x${randomBytes(12).toString("hex")}`).toString();
   badgeIds.push(badgeId);
   await pool.query(
@@ -425,15 +428,15 @@ try {
         [equipmentId],
       )
     ).rows[0]?.n;
-  const requestsBefore = await countRequests();
-  const blocked = await send(renterApi, "POST", "/api/requests", {
+  const requestsBefore = (await countRequests()) ?? 0;
+  const copyOnly = await send(renterApi, "POST", "/api/requests", {
     equipmentId,
-    reason: "대여 중 신청",
+    reason: "사본만 대여 중인 장비 신청",
   });
   check(
-    "대여 불가 장비(ISSUED 배지 사본) 신청은 equipment-unavailable(409), 신청이 늘지 않음",
-    isProblem(blocked, 409, "equipment-unavailable") && requestsBefore === (await countRequests()),
-    summary(blocked),
+    "사본만 대여 불가(ISSUED 배지 사본, 컨트랙트에 없음)인 장비 신청은 컨트랙트 기준 201, 신청이 1건 늘어남",
+    copyOnly.status === 201 && (await countRequests()) === requestsBefore + 1,
+    summary(copyOnly),
   );
   const listedBlocked = items(
     await send(renterApi, "GET", `/api/equipment?q=${encodeURIComponent(marker)}`),

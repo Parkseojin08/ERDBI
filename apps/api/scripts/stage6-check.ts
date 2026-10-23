@@ -1,5 +1,6 @@
 // 6단계 확인 스크립트 (개발자 실행, 떠 있는 API 대상): npm run api:stage6-check
 // 완료 조건 1~9번의 API 쪽을 확인한다. 10·11·13번은 수집기를 멈춰야 해서 제외한다.
+// 유효 대여권이 있는 장비의 신청 거부(409, 사본이 대여 불가일 때 컨트랙트로 재확인)도 여기서 본다.
 // 전제: npm run db:migrate, npm run node, npm run contract:deploy, npm run collector, npm run api
 // (배지 사본은 실제 수집기가 채우게 한다. 수집기가 떠 있어야 처리 중 → 반영됨이 된다).
 // 발급·수령·반납은 evm_setAutomine false로 자동 채굴을 끄고 보낸 뒤 evm_mine으로 채굴한다.
@@ -377,6 +378,29 @@ try {
     prop(receive.beforeMine.body, "result") === "pending" &&
       prop(receive.confirmed.body, "result") === "confirmed",
     `수령 ${receive.hash} 채굴 전 ${summary(receive.beforeMine)}`,
+  );
+
+  // 유효 대여권이 있는 장비의 신청 거부. 사본이 대여 불가라 컨트랙트로 다시 확인하고,
+  // 컨트랙트에도 유효 대여권이 있으므로 equipment-unavailable(409)이다(사용자 결정 2026-10-23).
+  const countRequests = async (): Promise<number> =>
+    (
+      await pool.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM request WHERE equipment_id = $1",
+        [equipmentId],
+      )
+    ).rows[0]?.n ?? -1;
+  const requestsBefore = await countRequests();
+  const blocked = await send(otherApi, "POST", "/api/requests", {
+    equipmentId,
+    reason: "대여 중 신청",
+  });
+  if (blocked.status === 201) {
+    createdRequests.push(String(prop(blocked.body, "id")));
+  }
+  check(
+    "유효 대여권(RENTED)이 있는 장비 신청은 equipment-unavailable(409), 신청이 늘지 않음",
+    isProblem(blocked, 409, "equipment-unavailable") && (await countRequests()) === requestsBefore,
+    summary(blocked),
   );
 
   // 조건 5: 장비 상세 역할별 노출(수령 반영 뒤, 유효 대여권이 있는 동안).

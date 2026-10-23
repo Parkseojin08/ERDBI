@@ -84,10 +84,16 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 (대상 장비 + 사유)",
     description:
-      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 장비가 없으면 not-found, 대여 불가 장비(유효 배지가 있음(DB 사본 기준) 또는 관리자가 사용 중지)면 equipment-unavailable(409)이다. 대여자에게는 불가 사유를 나누지 않는다. 최종 판단은 발급 때 컨트랙트가 한다.",
+      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 판정 순서: 장비가 없으면 not-found(404). 관리자가 사용 중지한 장비면 equipment-unavailable(409)이다(컨트랙트를 읽지 않음). DB 사본에 유효 대여권이 없으면 신청을 만든다(컨트랙트를 읽지 않으므로 노드가 내려가 있어도 된다). DB 사본에 유효 대여권이 있으면 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 확인한다. 컨트랙트에 유효 대여권이 없으면 신청을 만들고, 있으면 equipment-unavailable(409)이다. 이때 노드를 읽지 못하면 chain-unavailable(503)이다. 대여자에게는 불가 사유(사용 중지·대여 중)를 나누지 않는다. 최종 판단은 발급 때 컨트랙트가 한다.",
   })
   @ApiCreatedResponse({ type: RentalRequestResponse })
-  @ApiProblems("validation-failed", "origin-not-allowed", "not-found", "equipment-unavailable")
+  @ApiProblems(
+    "validation-failed",
+    "origin-not-allowed",
+    "not-found",
+    "equipment-unavailable",
+    "chain-unavailable",
+  )
   async create(
     @CurrentUser() user: User,
     @Body() body: RentalRequestCreate,
