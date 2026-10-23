@@ -8,6 +8,10 @@ import { MaxCharacters, RequiredText, trimValue } from "../../common/validation.
 const NAME_MAX = 100;
 /** 분류 식별자 필드: 빈 값(미분류·분류 해제) 또는 10진수 식별자. 범위 검사는 컨트롤러가 한다. */
 const CATEGORY_FIELD_PATTERN = /^(?:[0-9]{1,19})?$/;
+/** 목록 분류 거름에서 미분류(category_id IS NULL)를 뜻하는 값 */
+export const UNCATEGORIZED = "none";
+/** 목록 분류 거름 값: 분류 식별자(ROW_ID_PATTERN과 같은 형식) 또는 none. 범위 검사는 컨트롤러가 한다. */
+const CATEGORY_FILTER_PATTERN = `^(?:${UNCATEGORIZED}|[1-9][0-9]{0,18})$`;
 const PHOTO_DESCRIPTION =
   "장비 사진 1장. JPEG·PNG·WebP(파일 앞부분으로 판단한다), 크기는 설정값 PHOTO_MAX_BYTES(기본 5242880바이트) 이하.";
 
@@ -86,6 +90,20 @@ export class EquipmentListQuery extends PageQuery {
   @IsString({ message: "문자열이어야 한다" })
   @MaxCharacters(NAME_MAX)
   q?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "분류로 거른다. 분류 식별자(GET /api/equipment-categories의 id, 10진수 문자열)면 그 분류의 장비만, none이면 미분류 장비만 준다. 없으면 전체. 앞뒤 공백은 없앤다. 빈 값·형식이 아닌 값은 validation-failed(categoryId)다. 없는 분류 식별자는 빈 목록이다. q·page·size와 함께 쓸 수 있다.",
+    pattern: CATEGORY_FILTER_PATTERN,
+    example: "3",
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => trimValue(value))
+  @IsString({ message: "문자열이어야 한다" })
+  @Matches(new RegExp(CATEGORY_FILTER_PATTERN), {
+    message: `분류 식별자 또는 ${UNCATEGORIZED}여야 한다`,
+  })
+  categoryId?: string;
 }
 
 /**

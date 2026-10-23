@@ -42,6 +42,7 @@ import {
   EquipmentPageResponse,
   EquipmentResponse,
   EquipmentUpdateForm,
+  UNCATEGORIZED,
 } from "./dto/equipment.dto.ts";
 import {
   BadgeHistoryPageResponse,
@@ -93,6 +94,26 @@ function parseCategoryField(value: string | undefined): string | null | undefine
   return rowId;
 }
 
+/**
+ * 목록의 분류 거름 쿼리를 바꾼다. 없으면 undefined(전체), none이면 null(미분류), 식별자면 그 값이다.
+ * 형식은 DTO가 검사했고, 여기서는 BIGINT 범위를 넘는 식별자를 validation-failed로 거부한다.
+ */
+function parseCategoryFilter(value: string | undefined): string | null | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === UNCATEGORIZED) {
+    return null;
+  }
+  const rowId = parseRowId(value);
+  if (rowId === null) {
+    throw new ProblemException("validation-failed", {
+      errors: [{ field: "categoryId", message: `분류 식별자 또는 ${UNCATEGORIZED}여야 한다` }],
+    });
+  }
+  return rowId;
+}
+
 function toDetailResponse(
   detail: EquipmentDetail,
 ): EquipmentDetailResponse | EquipmentAdminDetailResponse {
@@ -127,9 +148,9 @@ export class EquipmentController {
   @RequireRegistered()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary: "장비명 검색 목록, 대여 가능 여부",
+    summary: "장비명 검색·분류 거름 목록, 대여 가능 여부",
     description:
-      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
+      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다. categoryId로 분류(또는 none: 미분류)를 거를 수 있고 모든 역할이 쓴다.",
   })
   @ApiExtraModels(EquipmentPageResponse, EquipmentAdminPageResponse)
   @ApiResponse({
@@ -151,10 +172,13 @@ export class EquipmentController {
     @CurrentUser() user: User,
     @Query() query: EquipmentListQuery,
   ): Promise<EquipmentPageResponse | EquipmentAdminPageResponse> {
-    const page = await this.equipment.search(user, query.q, {
-      page: query.page,
-      size: query.size,
-    });
+    const categoryId = parseCategoryFilter(query.categoryId);
+    const page = await this.equipment.search(
+      user,
+      query.q,
+      { page: query.page, size: query.size },
+      categoryId,
+    );
     return {
       items: page.items.map((item) => {
         const row = {

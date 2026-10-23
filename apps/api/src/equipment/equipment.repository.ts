@@ -51,6 +51,8 @@ export interface UpdatedEquipment {
 export interface EquipmentSearch extends PageWindow {
   /** 장비명 검색어. 없으면 전체 */
   readonly q?: string;
+  /** 분류 거름. 없으면 전체, null이면 미분류(category_id IS NULL)만, 식별자면 그 분류만 */
+  readonly categoryId?: string | null;
 }
 
 const COLUMNS = `e.id::text AS id, e.name, e.photo_id AS "photoId",
@@ -160,20 +162,24 @@ export class EquipmentRepository {
    * 장비명 검색 목록(백엔드 API 설계 5절). 검색어가 장비명에 들어 있으면 맞는다(대소문자 구분 없음).
    * 대여 가능 여부는 DB 사본으로 계산한다. 최근 등록한 장비가 먼저다.
    * 사용 중지 장비는 유효 배지가 없어도 대여 불가다(신청 사전 검사도 중지를 먼저 거부한다).
+   * 분류 거름(categoryId)은 검색어와 함께 쓴다. 없는 분류 식별자면 빈 목록이다.
    */
   async search(search: EquipmentSearch): Promise<{ items: EquipmentListItem[]; total: number }> {
     const pattern = search.q === undefined || search.q === "" ? null : `%${escapeLike(search.q)}%`;
-    const where = `($1::text IS NULL OR e.name ILIKE $1 ESCAPE '\\')`;
+    // $2는 분류로 거를지, $3은 분류 식별자다. $3이 NULL이면 미분류(category_id IS NULL)만 맞는다.
+    const where = `($1::text IS NULL OR e.name ILIKE $1 ESCAPE '\\')
+      AND (NOT $2::boolean OR e.category_id IS NOT DISTINCT FROM $3::bigint)`;
+    const filter = [pattern, search.categoryId !== undefined, search.categoryId ?? null];
     const [items, count] = await Promise.all([
       this.pool.query<EquipmentListItem>(
         `SELECT ${COLUMNS}, (e.suspended_at IS NULL AND ${AVAILABLE}) AS available
          FROM equipment e WHERE ${where}
-         ORDER BY e.id DESC LIMIT $2 OFFSET $3`,
-        [pattern, search.limit, search.offset],
+         ORDER BY e.id DESC LIMIT $4 OFFSET $5`,
+        [...filter, search.limit, search.offset],
       ),
       this.pool.query<{ total: number }>(
         `SELECT count(*)::int AS total FROM equipment e WHERE ${where}`,
-        [pattern],
+        filter,
       ),
     ]);
     return { items: items.rows, total: count.rows[0]?.total ?? 0 };

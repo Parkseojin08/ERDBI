@@ -846,7 +846,7 @@
     },
     "/api/equipment": {
       "get": {
-        "description": "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다.",
+        "description": "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다. categoryId로 분류(또는 none: 미분류)를 거를 수 있고 모든 역할이 쓴다.",
         "operationId": "EquipmentController_list",
         "parameters": [
           {
@@ -879,6 +879,17 @@
             "description": "장비명 검색어. 장비명에 들어 있으면 맞는다(대소문자 구분 없음). 앞뒤 공백은 없앤다. 없거나 비면 전체.",
             "schema": {
               "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "분류로 거른다. 분류 식별자(GET /api/equipment-categories의 id, 10진수 문자열)면 그 분류의 장비만, none이면 미분류 장비만 준다. 없으면 전체. 앞뒤 공백은 없앤다. 빈 값·형식이 아닌 값은 validation-failed(categoryId)다. 없는 분류 식별자는 빈 목록이다. q·page·size와 함께 쓸 수 있다.",
+            "schema": {
+              "pattern": "^(?:none|[1-9][0-9]{0,18})$",
+              "example": "3",
               "type": "string"
             }
           }
@@ -947,7 +958,7 @@
             "erbdi_access": []
           }
         ],
-        "summary": "장비명 검색 목록, 대여 가능 여부",
+        "summary": "장비명 검색·분류 거름 목록, 대여 가능 여부",
         "tags": ["equipment"]
       },
       "post": {

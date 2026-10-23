@@ -502,6 +502,7 @@ export class InMemoryEquipmentRepository
     const keyword = search.q?.toLowerCase();
     const matched = [...this.rows.values()]
       .filter((row) => keyword === undefined || row.name.toLowerCase().includes(keyword))
+      .filter((row) => search.categoryId === undefined || row.categoryId === search.categoryId)
       .toReversed()
       .map((row) => ({
         ...this.view(row),
