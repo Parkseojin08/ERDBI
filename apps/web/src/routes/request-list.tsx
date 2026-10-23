@@ -32,7 +32,7 @@ import {
   statusLabels,
 } from "../features/requests/status.ts";
 import { api } from "../lib/api-client.ts";
-import { requestStatuses } from "../lib/api-schema.ts";
+import { type RentalRequest, requestStatuses } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 
@@ -154,70 +154,7 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
                 </p>
               </PageNotes>
             )}
-            <div className={table.wrap}>
-              <table className={table.table}>
-                <caption className={feedback.srOnly}>{titleText}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">장비</th>
-                    <th scope="col">상태</th>
-                    <th scope="col">신청 사유</th>
-                    {isAdmin && <th scope="col">신청자</th>}
-                    {isAdmin && <th scope="col">지갑 주소</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className={table.primary}>
-                        <Link
-                          to="/requests/$id"
-                          params={{ id: item.id }}
-                          className={table.titleLink}
-                        >
-                          {item.equipment.name}
-                        </Link>
-                      </td>
-                      <td className={table.shrink}>
-                        <span className={table.tags}>
-                          <StatusTag status={item.status} />
-                          {item.status === "RETURNED" && (
-                            <span className={table.muted}>{returnedNote}</span>
-                          )}
-                          {item.pending && (
-                            <span className={`${feedback.tag} ${feedback.tagPending}`}>
-                              처리 중
-                            </span>
-                          )}
-                        </span>
-                      </td>
-                      <td className={`${table.truncate} ${table.wide}`}>
-                        <span className={table.clip} title={item.reason}>
-                          {item.reason}
-                        </span>
-                      </td>
-                      {isAdmin && (
-                        <td>
-                          <span className={table.cellLabel}>신청자</span>
-                          {item.requester.name} · {item.requester.department} ·{" "}
-                          <span className={table.nowrap}>{item.requester.contact}</span>
-                        </td>
-                      )}
-                      {isAdmin && (
-                        <td className={`${table.truncate} ${table.narrow}`}>
-                          <span
-                            className={`${table.clip} ${table.mono} ${table.muted}`}
-                            title={item.requester.address}
-                          >
-                            {item.requester.address}
-                          </span>
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <RequestTable items={list.data.items} isAdmin={isAdmin} caption={titleText} />
             <PageFooter>
               <Pager
                 page={list.data.page}
@@ -233,6 +170,90 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
           </PageBody>
         ))}
     </Page>
+  );
+}
+
+/**
+ * 신청 목록 표. 관리자에게만 신청자·부서·지갑 주소 열을 둔다.
+ * 부서는 길면 말줄임하고 전체 값은 title로 둔다.
+ */
+export function RequestTable({
+  items,
+  isAdmin,
+  caption,
+}: {
+  items: readonly RentalRequest[];
+  isAdmin: boolean;
+  caption: string;
+}) {
+  return (
+    <div className={table.wrap}>
+      <table className={table.table}>
+        <caption className={feedback.srOnly}>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">장비</th>
+            <th scope="col">상태</th>
+            <th scope="col">신청 사유</th>
+            {isAdmin && <th scope="col">신청자</th>}
+            {isAdmin && <th scope="col">부서</th>}
+            {isAdmin && <th scope="col">지갑 주소</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td className={table.primary}>
+                <Link to="/requests/$id" params={{ id: item.id }} className={table.titleLink}>
+                  {item.equipment.name}
+                </Link>
+              </td>
+              <td className={table.shrink}>
+                <span className={table.tags}>
+                  <StatusTag status={item.status} />
+                  {item.status === "RETURNED" && (
+                    <span className={table.muted}>{returnedNote}</span>
+                  )}
+                  {item.pending && (
+                    <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+                  )}
+                </span>
+              </td>
+              <td className={`${table.truncate} ${table.wide}`}>
+                <span className={table.clip} title={item.reason}>
+                  {item.reason}
+                </span>
+              </td>
+              {isAdmin && (
+                <td>
+                  <span className={table.cellLabel}>신청자</span>
+                  {item.requester.name} ·{" "}
+                  <span className={table.nowrap}>{item.requester.contact}</span>
+                </td>
+              )}
+              {isAdmin && (
+                <td className={`${table.truncate} ${table.narrow} ${table.labeled}`}>
+                  <span className={table.cellLabel}>부서</span>
+                  <span className={table.clip} title={item.requester.department}>
+                    {item.requester.department}
+                  </span>
+                </td>
+              )}
+              {isAdmin && (
+                <td className={`${table.truncate} ${table.narrow}`}>
+                  <span
+                    className={`${table.clip} ${table.mono} ${table.muted}`}
+                    title={item.requester.address}
+                  >
+                    {item.requester.address}
+                  </span>
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

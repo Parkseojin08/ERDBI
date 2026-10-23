@@ -251,6 +251,17 @@
   .editCell {
     flex: 1 1 100%;
   }
+
+  /* 이름표가 붙는 말줄임 칸(부서). 이름표와 값을 한 줄에 두고 값만 자른다. */
+  .table td.labeled {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .labeled .clip {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+  }
 }
 
 /* 본문 여백 안에 놓인 표(상세의 이력, 통계)는 얇은 테두리로 감싼다. */
