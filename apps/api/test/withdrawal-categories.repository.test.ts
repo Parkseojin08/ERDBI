@@ -1,5 +1,6 @@
 // 회원 탈퇴·복구, 사용자 목록, 장비 분류, 장비 분류 지정 SQL을 실제 PostgreSQL에서 확인한다
 // (DB 테이블 목록 3.1·3.2·3.8, 마이그레이션 0004, 2026-10-22 사용자 결정).
+// 장비 목록의 분류 거름 SQL도 여기서 확인한다(노드 없이 돈다).
 // 실행 전 npm run db:migrate로 0006까지 적용한다(탈퇴·복구는 0006 user_session을 쓴다). 만든 행은 각 시험 뒤에 지운다.
 import { randomBytes } from "node:crypto";
 import type { LowercaseAddress } from "@erbdi/shared";
@@ -295,6 +296,80 @@ describe("탈퇴·사용자 목록·장비 분류 (PostgreSQL)", () => {
 
     test("없는 장비를 수정하면 null이다", async () => {
       expect(await equipment.update("999999999999", { categoryId: null })).toBeNull();
+    });
+  });
+
+  describe("장비 목록의 분류 거름 (2026-10-23 사용자 요청)", () => {
+    const PAGE = { limit: 50, offset: 0 };
+
+    /** 이 시험이 만든 장비만 보도록 검색어(marker)를 함께 건다 */
+    async function names(categoryId?: string | null, q = marker): Promise<string[]> {
+      const result = await equipment.search({
+        ...PAGE,
+        q,
+        ...(categoryId === undefined ? {} : { categoryId }),
+      });
+      expect(result.total).toBe(result.items.length);
+      return result.items.map((item) => item.name);
+    }
+
+    test("분류 식별자면 그 분류만, null이면 미분류만, 없으면 전체다", async () => {
+      const camera = await createCategory("camera");
+      const laptop = await createCategory("laptop");
+      await createEquipment("canon", camera.id);
+      await createEquipment("sony", camera.id);
+      await createEquipment("thinkpad", laptop.id);
+      await createEquipment("tripod");
+
+      expect(await names(camera.id)).toEqual([`${marker} sony`, `${marker} canon`]);
+      expect(await names(laptop.id)).toEqual([`${marker} thinkpad`]);
+      expect(await names(null)).toEqual([`${marker} tripod`]);
+      expect(await names()).toHaveLength(4);
+
+      const items = (await equipment.search({ ...PAGE, q: marker, categoryId: camera.id })).items;
+      expect(items.every((item) => item.categoryName === camera.name && item.available)).toBe(true);
+    });
+
+    test("없는 분류 식별자는 빈 목록이다", async () => {
+      await createEquipment("orphan");
+      const missing = await missingCategoryId();
+      expect(await equipment.search({ ...PAGE, categoryId: missing })).toEqual({
+        items: [],
+        total: 0,
+      });
+    });
+
+    test("검색어·페이지와 함께 쓰고 total은 거른 수다", async () => {
+      const camera = await createCategory("camera");
+      await createEquipment("canon a", camera.id);
+      await createEquipment("canon b", camera.id);
+      await createEquipment("canon c");
+
+      expect(await names(camera.id, `${marker} canon`)).toEqual([
+        `${marker} canon b`,
+        `${marker} canon a`,
+      ]);
+      expect(await names(null, `${marker} canon`)).toEqual([`${marker} canon c`]);
+      expect(await names(camera.id, `${marker} nothing`)).toEqual([]);
+
+      const second = await equipment.search({
+        q: marker,
+        categoryId: camera.id,
+        limit: 1,
+        offset: 1,
+      });
+      expect(second.total).toBe(2);
+      expect(second.items.map((item) => item.name)).toEqual([`${marker} canon a`]);
+    });
+
+    test("분류를 해제하면 미분류 거름에 들어온다", async () => {
+      const camera = await createCategory("camera");
+      const item = await createEquipment("moved", camera.id);
+      expect(await names(null)).toEqual([]);
+
+      await equipment.update(item.id, { categoryId: null });
+      expect(await names(null)).toEqual([`${marker} moved`]);
+      expect(await names(camera.id)).toEqual([]);
     });
   });
 });

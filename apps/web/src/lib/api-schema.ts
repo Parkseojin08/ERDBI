@@ -399,6 +399,12 @@ export const requestStatuses = [
 /** 장비명 최대 글자 수(명세의 EquipmentCreateForm maxLength). */
 export const equipmentNameMaxLength = 100;
 
+/**
+ * 장비 목록 분류 거름 쿼리(GET /api/equipment의 categoryId) 형식(명세의 parameter pattern).
+ * 분류 식별자 또는 none(미분류)이다.
+ */
+export const equipmentCategoryFilterPattern = "^(?:none|[1-9][0-9]{0,18})$";
+
 /** 가입 입력의 최대 글자 수(명세의 SignupRequest maxLength). */
 export const signupMaxLength = { name: 50, department: 100, contact: 100 } as const;
 

@@ -219,7 +219,7 @@
   }
 
   .lead + .primary {
-    flex-basis: calc(100% - var(--photo-thumb-size) - var(--space-3));
+    flex-basis: calc(100% - var(--thumb-size-list-sm) - var(--space-3));
   }
 
   /* 긴 글자 칸(사유, 주소)은 자기 줄을 쓰고 말줄임으로 자른다. */

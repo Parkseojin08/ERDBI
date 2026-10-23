@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import { CONTACT_PATTERN_SOURCE } from "@erbdi/shared";
 import { describe, expect, test } from "vitest";
-import { endpoints, errorCodes, isModel, schemas, signupMaxLength } from "./api-schema.ts";
+import {
+  endpoints,
+  equipmentCategoryFilterPattern,
+  errorCodes,
+  isModel,
+  schemas,
+  signupMaxLength,
+} from "./api-schema.ts";
 
 // 웹의 스키마 서술이 api-dev가 확정한 명세(apps/api/openapi.json)와 같은지 검사한다.
 
@@ -22,7 +29,14 @@ interface SpecSchema {
 interface SpecContent {
   content?: Record<string, { schema?: { $ref?: string; anyOf?: { $ref?: string }[] } }>;
 }
+interface SpecParameter {
+  name: string;
+  in: string;
+  required?: boolean;
+  schema?: { type?: string; pattern?: string };
+}
 interface SpecOperation {
+  parameters?: SpecParameter[];
   requestBody?: SpecContent;
   responses: Record<string, SpecContent>;
 }
@@ -126,6 +140,17 @@ describe("엔드포인트", () => {
       );
     },
   );
+
+  test("장비 목록의 분류 거름 쿼리(categoryId)가 명세와 같다", () => {
+    const parameter = spec.paths[endpoints.equipmentList.path]?.get?.parameters?.find(
+      (item) => item.name === "categoryId",
+    );
+    expect(parameter).toMatchObject({ in: "query", required: false });
+    expect(parameter?.schema).toMatchObject({
+      type: "string",
+      pattern: equipmentCategoryFilterPattern,
+    });
+  });
 
   test("명세의 모든 경로·메서드를 웹이 알고 있다", () => {
     const inSpec = Object.entries(spec.paths).flatMap(([path, methods]) =>

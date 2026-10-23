@@ -209,11 +209,13 @@ export class EquipmentService {
    * 사용 중지 장비는 모든 역할의 목록에 남고 대여 불가(available: false)다(저장소가 계산한다).
    * 사용 중지 여부(suspended)는 관리자 응답에만 넣는다. 그래서 요청마다 컨트랙트에서 관리자 여부를 읽고
    * isAdmin으로 돌려준다(응답 모양은 컨트롤러가 정한다).
+   * categoryId: 없으면 전체, null이면 미분류만, 식별자면 그 분류만. 역할과 관계없이 같다.
    */
   async search(
     user: User,
     q: string | undefined,
     page: PageRequest,
+    categoryId?: string | null,
   ): Promise<Page<EquipmentListItemWithPending> & { syncPending: boolean; isAdmin: boolean }> {
     const isAdmin = await this.chain.isAdmin(user.walletAddress);
     const overview = await this.pending.overview();
@@ -221,6 +223,7 @@ export class EquipmentService {
     const { items, total } = await this.equipment.search({
       ...toPageWindow(page),
       ...(keyword === undefined || keyword === "" ? {} : { q: keyword }),
+      ...(categoryId === undefined ? {} : { categoryId }),
     });
     return {
       items: items.map((item) => ({

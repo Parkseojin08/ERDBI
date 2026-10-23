@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/
 import { RootLayout } from "./components/root-layout.tsx";
 import { adminLegacyTarget } from "./features/admin/admin-redirect.ts";
 import { parseEquipmentSearch } from "./features/equipment/search.ts";
+import { parseSearch, stringifySearch } from "./features/equipment/search-serialization.ts";
 import { parseRequestSearch } from "./features/requests/status.ts";
 import { AdminCategoriesPage } from "./routes/admin-categories.tsx";
 import { EquipmentDetailPage } from "./routes/equipment-detail.tsx";
@@ -111,7 +112,8 @@ const routeTree = rootRoute.addChildren([
   statisticsRoute,
 ]);
 
-export const router = createRouter({ routeTree });
+// 주소 검색 값은 기본 방식(JSON)으로 읽고 쓰고, 장비 목록의 categoryId만 따옴표 없이 쓴다(?categoryId=3).
+export const router = createRouter({ routeTree, parseSearch, stringifySearch });
 
 declare module "@tanstack/react-router" {
   interface Register {
