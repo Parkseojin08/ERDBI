@@ -243,6 +243,23 @@ describe("신청 경로", () => {
       expect(noOrigin.body.code).toBe("origin-not-allowed");
     });
 
+    test("본문이 상한(100KB)을 넘으면 payload-too-large(413)이고 신청을 만들지 않는다", async () => {
+      const before = (await list("?size=100", admin.access).expect(200)).body.total;
+      for (const size of [200_000, 5 * 1024 * 1024]) {
+        const response = await post({ equipmentId: "1", reason: "a".repeat(size) }, alice.access)
+          .expect(413)
+          .expect("Content-Type", "application/problem+json; charset=utf-8");
+        expect(response.body).toEqual({
+          type: "urn:erbdi:problem:payload-too-large",
+          title: "요청 본문이 너무 크다",
+          status: 413,
+          instance: "/api/requests",
+          code: "payload-too-large",
+        });
+      }
+      expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before);
+    });
+
     test("사본이 대여 가능하면 컨트랙트를 읽지 않아 노드가 내려가 있어도 신청할 수 있다", async () => {
       ctx.chain.unavailable = true;
       const reads = vi.spyOn(ctx.chain, "activeBadgeIdByEquipment");
