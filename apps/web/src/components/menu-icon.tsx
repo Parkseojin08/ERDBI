@@ -5,6 +5,7 @@ import type { MenuIconName } from "./menu.ts";
 
 export type IconName =
   | MenuIconName
+  | "profile"
   | "menu"
   | "close"
   | "plus"
