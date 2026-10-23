@@ -108,8 +108,13 @@ export interface ApiClient {
   me(): Promise<MeResponse>;
   /** POST /api/me */
   signup(body: SignupRequest): Promise<MeResponse>;
-  /** GET /api/equipment (관리자면 행마다 suspended가 있는 EquipmentAdminPage) */
-  listEquipment(query?: PageQuery & { q?: string }): Promise<EquipmentPage | EquipmentAdminPage>;
+  /**
+   * GET /api/equipment (관리자면 행마다 suspended가 있는 EquipmentAdminPage).
+   * categoryId는 분류 식별자 또는 none(미분류)이고 undefined면 보내지 않는다(전체).
+   */
+  listEquipment(
+    query?: PageQuery & { q?: string; categoryId?: string },
+  ): Promise<EquipmentPage | EquipmentAdminPage>;
   /** GET /api/equipment/{id} */
   getEquipment(id: string): Promise<EquipmentDetail | EquipmentAdminDetail>;
   /** POST /api/equipment (multipart/form-data) */

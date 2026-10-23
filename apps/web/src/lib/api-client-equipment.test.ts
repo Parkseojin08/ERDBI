@@ -94,6 +94,16 @@ describe("장비", () => {
 
     await client(fetch).listEquipment({ q: undefined });
     expect(fetch.mock.calls[1]?.[0]).toBe("/api/equipment");
+
+    // 분류 거름: 식별자·none을 그대로 보내고, 없으면 보내지 않는다.
+    await client(fetch).listEquipment({ q: "노트", categoryId: "3", page: 1, size: 20 });
+    expect(fetch.mock.calls[2]?.[0]).toBe(
+      `/api/equipment?q=${encodeURIComponent("노트")}&categoryId=3&page=1&size=20`,
+    );
+    await client(fetch).listEquipment({ categoryId: "none" });
+    expect(fetch.mock.calls[3]?.[0]).toBe("/api/equipment?categoryId=none");
+    await client(fetch).listEquipment({ categoryId: undefined, page: 2 });
+    expect(fetch.mock.calls[4]?.[0]).toBe("/api/equipment?page=2");
   });
 
   test("상세는 경로의 {id}를 식별자로 바꾼다", async () => {

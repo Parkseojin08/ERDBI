@@ -4,7 +4,15 @@ import { type FormEvent, useState } from "react";
 import { EquipmentPhoto } from "../components/equipment-photo.tsx";
 import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
 import { MenuIcon } from "../components/menu-icon.tsx";
-import { Page, PageBody, PageFooter, PageHeader, PageNotes, Toolbar } from "../components/page.tsx";
+import {
+  Page,
+  PageBody,
+  PageFooter,
+  PageHeader,
+  PageNotes,
+  pageField,
+  Toolbar,
+} from "../components/page.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import controls from "../components/ui/controls.module.css";
@@ -12,7 +20,13 @@ import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
 import table from "../components/ui/table.module.css";
-import { categoryLabel } from "../features/categories/categories.ts";
+import { CATEGORIES_QUERY_KEY, categoryLabel } from "../features/categories/categories.ts";
+import {
+  ALL_CATEGORIES,
+  categoryFilterOptions,
+  emptyEquipmentMessage,
+  searchWithCategory,
+} from "../features/equipment/category-filter.ts";
 import { api } from "../lib/api-client.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
@@ -20,19 +34,20 @@ import equipmentList from "./equipment-list.module.css";
 
 const route = getRouteApi("/");
 
-/** 장비 목록(첫 화면). 장비명 검색과 대여 가능 여부를 보인다. 관리자에게는 사용 중지 장비에 "사용 중지"를 더 보인다. */
+/** 장비 목록(첫 화면). 장비명 검색·분류 거름과 대여 가능 여부를 보인다. 관리자에게는 사용 중지 장비에 "사용 중지"를 더 보인다. */
 export function EquipmentListPage() {
   return <RegisteredGate>{(me) => <EquipmentList isAdmin={me.isAdmin} />}</RegisteredGate>;
 }
 
 function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
-  const { q = "", page = 1 } = route.useSearch();
+  const { q = "", categoryId, page = 1 } = route.useSearch();
   const navigate = route.useNavigate();
   const [input, setInput] = useState(q);
 
   const list = useQuery({
-    queryKey: ["equipment", "list", { q, page }],
-    queryFn: () => api.listEquipment({ q: q === "" ? undefined : q, page, size: PAGE_SIZE }),
+    queryKey: ["equipment", "list", { q, categoryId: categoryId ?? null, page }],
+    queryFn: () =>
+      api.listEquipment({ q: q === "" ? undefined : q, categoryId, page, size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -40,7 +55,13 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
   function handleSearch(event: FormEvent) {
     event.preventDefault();
     const next = input.trim();
-    void navigate({ search: next === "" ? {} : { q: next } });
+    // 검색하면 1쪽으로 돌아가고 고른 분류는 그대로 둔다.
+    void navigate({
+      search: {
+        ...(next === "" ? {} : { q: next }),
+        ...(categoryId === undefined ? {} : { categoryId }),
+      },
+    });
   }
 
   const searchForm = (
@@ -66,7 +87,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
             className={controls.ghost}
             onClick={() => {
               setInput("");
-              void navigate({ search: {} });
+              void navigate({ search: categoryId === undefined ? {} : { categoryId } });
             }}
           >
             검색 해제
@@ -82,7 +103,18 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
         title="장비 목록"
         titleId="equipment-list-title"
         summary={list.data ? `전체 ${list.data.total}건` : undefined}
-        aside={searchForm}
+        aside={
+          <>
+            <CategoryFilter
+              value={categoryId}
+              onChange={(next) => {
+                // 분류를 바꾸면 1쪽으로 돌아가고 검색어는 그대로 둔다.
+                void navigate({ search: (prev) => searchWithCategory(prev, next) });
+              }}
+            />
+            {searchForm}
+          </>
+        }
       />
       {isAdmin && (
         <Toolbar>
@@ -117,13 +149,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
       {list.data &&
         (list.data.items.length === 0 ? (
           <PageBody>
-            <p className={records.empty}>
-              {q === ""
-                ? isAdmin
-                  ? "아직 등록된 장비가 없습니다. 장비 등록으로 첫 장비를 추가하세요."
-                  : "아직 등록된 장비가 없습니다. 관리자가 장비를 등록하면 여기에 나타납니다."
-                : `"${q}"에 맞는 장비가 없습니다. 다른 이름으로 검색하거나 검색 해제를 눌러 보세요.`}
-            </p>
+            <p className={records.empty}>{emptyEquipmentMessage({ q, categoryId, isAdmin })}</p>
           </PageBody>
         ) : (
           <PageBody flush>
@@ -217,5 +243,64 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
           </PageBody>
         ))}
     </Page>
+  );
+}
+
+/**
+ * 장비 목록의 분류 select. 옵션은 "전체", GET /api/equipment-categories의 분류(이름순), "미분류"다.
+ * 분류 목록을 받지 못해도 select는 감추지 않고 "전체"만 두고 안내한다.
+ */
+function CategoryFilter({
+  value,
+  onChange,
+}: {
+  value: string | undefined;
+  onChange: (next: string) => void;
+}) {
+  const categories = useQuery({
+    queryKey: CATEGORIES_QUERY_KEY,
+    queryFn: () => api.listCategories(),
+    retry: false,
+  });
+  const options = categoryFilterOptions(categories.data?.items, value);
+
+  return (
+    <div className={layout.filterGroup}>
+      <label className={pageField}>
+        분류
+        <select
+          name="categoryId"
+          value={value ?? ALL_CATEGORIES}
+          aria-describedby={categories.isError ? "category-filter-error" : undefined}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {categories.isError && (
+        <>
+          <span id="category-filter-error" className={feedback.fieldError} role="alert">
+            분류 목록을 불러오지 못했습니다. {describeError(categories.error)}
+          </span>
+          <button
+            type="button"
+            className={controls.ghost}
+            disabled={categories.isFetching}
+            aria-busy={categories.isFetching}
+            onClick={() => {
+              void categories.refetch();
+            }}
+          >
+            다시 불러오기
+          </button>
+        </>
+      )}
+    </div>
   );
 }
