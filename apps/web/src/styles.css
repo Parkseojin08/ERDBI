@@ -126,7 +126,9 @@
   --row-min-height: 40px;
   --control-compact-size: 32px;
   --icon-size-xs: 16px;
-  --photo-thumb-size: 32px;
+  /* 장비 목록 행의 사진 칸. 넓은 화면(768px 이상) 64px, 좁은 화면(카드형) 56px. */
+  --thumb-size-list: 64px;
+  --thumb-size-list-sm: 56px;
   --sidebar-width: 240px;
   --sidebar-indicator-width: 4px;
   --icon-size-sm: 18px;

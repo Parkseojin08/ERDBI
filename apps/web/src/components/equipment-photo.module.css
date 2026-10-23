@@ -1,4 +1,4 @@
-/* 장비 사진 칸. 사진이 없으면 같은 크기의 안쪽 칸에 "사진 없음"을 보인다. */
+/* 장비 사진 칸. 사진이 없으면 같은 크기의 안쪽 칸에 "사진 없음"을 보인다. 사진은 칸을 채우고(cover) 넘는 부분은 잘린다. */
 
 .photo {
   display: block;
@@ -8,17 +8,24 @@
   border-radius: var(--radius-md);
 }
 
+/* 목록 행 사진: 좁은 화면(카드형)이 기본이고 넓은 화면에서 키운다. 사진이 없어도 같은 크기라 행 높이가 일정하다. */
 .thumb {
   position: relative;
-  inline-size: var(--photo-thumb-size);
-  block-size: var(--photo-thumb-size);
+  inline-size: var(--thumb-size-list-sm);
+  block-size: var(--thumb-size-list-sm);
   flex: none;
-  border-radius: var(--radius-sm);
+}
+
+@media (min-width: 768px) {
+  .thumb {
+    inline-size: var(--thumb-size-list);
+    block-size: var(--thumb-size-list);
+  }
 }
 
 .emptyIcon {
-  inline-size: var(--icon-size-xs);
-  block-size: var(--icon-size-xs);
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
 }
 
 .small {
