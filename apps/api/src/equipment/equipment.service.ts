@@ -5,7 +5,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import { isBadgeCopyStale } from "../badges/badge-copy.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
-import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
+import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
@@ -289,7 +289,11 @@ export class EquipmentService {
       return base;
     }
     const borrower = await this.users.findByWalletAddress(view.renter);
-    const holderRequest = await this.requests.findById(view.requestId);
+    // 컨트랙트의 신청 식별자는 uint256이라 request.id(BIGINT) 범위를 넘을 수 있다(관리자가 컨트랙트를
+    // 직접 호출한 경우). 범위 밖이면 그런 신청은 있을 수 없으므로 조회하지 않고 신청 없음으로 둔다.
+    const holderRequestId = parseRowId(view.requestId);
+    const holderRequest =
+      holderRequestId === null ? null : await this.requests.findById(holderRequestId);
     const mismatchReasons = holderMismatchOf(view.equipmentId, view.renter, id, holderRequest);
     return {
       ...base,
