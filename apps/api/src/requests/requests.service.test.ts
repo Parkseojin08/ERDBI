@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { Test } from "@nestjs/testing";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
@@ -82,37 +82,126 @@ describe("RequestsService", () => {
       expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
     });
 
-    test("대여 불가 장비는 equipment-unavailable로 거부하고 신청을 만들지 않는다", async () => {
+    test("사본이 대여 불가여도 컨트랙트에 유효 대여권이 없으면 신청을 만든다(컨트랙트 기준)", async () => {
+      // 수집기가 늦어 사본은 대여 중인데 컨트랙트는 이미 반납한 구간이다.
       repository.unavailableEquipment.add("1");
+      chain.badges.set("7", {
+        requestId: "70",
+        equipmentId: "1",
+        renter: BOB.walletAddress,
+        status: 3, // Returned
+      });
+      const reads = vi.spyOn(chain, "activeBadgeIdByEquipment");
+
+      const created = await service.create(ALICE, { equipmentId: "1", reason: "촬영" });
+
+      expect(created).toMatchObject({ equipmentId: "1", reason: "촬영", badgeStatus: null });
+      expect(reads).toHaveBeenCalledExactlyOnceWith(1n);
+      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(1);
+    });
+
+    test.each([
+      ["발급(ISSUED)", 1],
+      ["대여 중(RENTED)", 2],
+    ])(
+      "사본이 대여 불가이고 컨트랙트에 유효 대여권(%s)이 있으면 equipment-unavailable이고 신청을 만들지 않는다",
+      async (_name, status) => {
+        repository.unavailableEquipment.add("1");
+        chain.badges.set("7", {
+          requestId: "70",
+          equipmentId: "1",
+          renter: BOB.walletAddress,
+          status,
+        });
+
+        await expect(
+          service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
+        ).rejects.toMatchObject({ code: "equipment-unavailable" });
+        expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
+        // 다른 장비는 신청할 수 있다.
+        expect(await service.create(ALICE, { equipmentId: "2", reason: "촬영" })).not.toBeNull();
+      },
+    );
+
+    test("사본이 대여 불가이고 노드를 읽지 못하면 chain-unavailable이고 신청을 만들지 않는다", async () => {
+      repository.unavailableEquipment.add("1");
+      chain.unavailable = true;
 
       await expect(
         service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
-      ).rejects.toMatchObject({ code: "equipment-unavailable" });
+      ).rejects.toMatchObject({ code: "chain-unavailable" });
+
+      chain.unavailable = false;
       expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
-      // 다른 장비는 신청할 수 있다.
-      expect(await service.create(ALICE, { equipmentId: "2", reason: "촬영" })).not.toBeNull();
     });
 
-    test("대여 가능해지면(반납 등) 다시 신청할 수 있다", async () => {
+    test("사본이 대여 가능하면 컨트랙트를 읽지 않고 만든다(노드가 내려가 있어도 된다)", async () => {
+      chain.unavailable = true;
+      const reads = vi.spyOn(chain, "activeBadgeIdByEquipment");
+
+      expect(await service.create(ALICE, { equipmentId: "1", reason: "노드 없이" })).not.toBeNull();
+      expect(reads).not.toHaveBeenCalled();
+    });
+
+    test("컨트랙트에서 반납되면 사본이 대여 불가로 남아 있어도 다시 신청할 수 있다", async () => {
       repository.unavailableEquipment.add("1");
+      chain.badges.set("7", {
+        requestId: "70",
+        equipmentId: "1",
+        renter: BOB.walletAddress,
+        status: 2,
+      });
       await expect(service.create(ALICE, { equipmentId: "1", reason: "a" })).rejects.toThrow();
 
-      repository.unavailableEquipment.delete("1");
+      chain.badges.set("7", {
+        requestId: "70",
+        equipmentId: "1",
+        renter: BOB.walletAddress,
+        status: 3,
+      });
       expect(await service.create(ALICE, { equipmentId: "1", reason: "a" })).not.toBeNull();
     });
 
     test("사용 중지 장비는 대여 불가와 같은 equipment-unavailable로 거부하고 신청을 만들지 않는다", async () => {
       repository.suspendedEquipment.add("1");
+      const reads = vi.spyOn(chain, "activeBadgeIdByEquipment");
 
       await expect(
         service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
       ).rejects.toMatchObject({ code: "equipment-unavailable" });
+      expect(reads).not.toHaveBeenCalled();
       expect((await service.search(ADMIN, {}, PAGE)).total).toBe(0);
+    });
+
+    test("사용 중지 판정은 컨트랙트를 읽지 않아 노드가 내려가 있어도 equipment-unavailable이다", async () => {
+      repository.suspendedEquipment.add("1");
+      repository.unavailableEquipment.add("1");
+      chain.unavailable = true;
+      const reads = vi.spyOn(chain, "activeBadgeIdByEquipment");
+
+      await expect(
+        service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
+      ).rejects.toMatchObject({ code: "equipment-unavailable" });
+      expect(reads).not.toHaveBeenCalled();
     });
 
     test("사용 중지와 대여 불가가 겹쳐도 equipment-unavailable 하나다", async () => {
       repository.suspendedEquipment.add("1");
       repository.unavailableEquipment.add("1");
+      chain.badges.set("7", {
+        requestId: "70",
+        equipmentId: "1",
+        renter: BOB.walletAddress,
+        status: 2,
+      });
+
+      await expect(
+        service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
+      ).rejects.toMatchObject({ code: "equipment-unavailable" });
+    });
+
+    test("사용 중지이면 컨트랙트에 유효 대여권이 없어도 equipment-unavailable이다", async () => {
+      repository.suspendedEquipment.add("1");
 
       await expect(
         service.create(ALICE, { equipmentId: "1", reason: "촬영" }),
