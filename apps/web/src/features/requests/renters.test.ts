@@ -8,7 +8,7 @@ import {
   requestListQuery,
   USER_PAGE_SIZE,
 } from "./renters.ts";
-import { parseRequestSearch } from "./status.ts";
+import { emptyRequestMessage, parseRequestSearch, requestFilterSearch } from "./status.ts";
 
 function user(index: number): UserSummary {
   const hex = index.toString(16).padStart(12, "0");
@@ -102,6 +102,77 @@ describe("신청 목록 쿼리", () => {
       renterId,
       page: 2,
     });
+  });
+
+  test("관리자가 부서를 고르면 department를 보내고 상태·대상자와 함께 쓴다", () => {
+    expect(
+      requestListQuery({
+        isAdmin: true,
+        status: "ISSUED",
+        renterId,
+        department: "개발팀",
+        page: 1,
+        size: 20,
+      }),
+    ).toEqual({ status: "ISSUED", renterId, department: "개발팀", page: 1, size: 20 });
+  });
+
+  test("대여자는 주소에 department가 있어도 보내지 않는다", () => {
+    expect(
+      requestListQuery({
+        isAdmin: false,
+        status: "RENTED",
+        department: "개발팀",
+        page: 1,
+        size: 20,
+      }),
+    ).toEqual({ status: "RENTED", page: 1, size: 20 });
+  });
+
+  test("주소의 department는 앞뒤 공백을 없애 받고 빈 값·너무 긴 값은 버린다", () => {
+    expect(parseRequestSearch({ department: "  개발팀 " })).toEqual({ department: "개발팀" });
+    expect(parseRequestSearch({ department: "   " })).toEqual({});
+    expect(parseRequestSearch({ department: "가".repeat(101) })).toEqual({});
+    expect(parseRequestSearch({ department: 123 })).toEqual({});
+    expect(
+      parseRequestSearch({ status: "RENTED", renterId, department: "123", page: "3" }),
+    ).toEqual({ status: "RENTED", renterId, department: "123", page: 3 });
+  });
+
+  test("거름을 바꾸면 쪽 번호를 지우고(1쪽) 값이 없는 거름은 뺀다", () => {
+    expect(requestFilterSearch({ status: "RENTED", renterId, department: "개발팀" })).toEqual({
+      status: "RENTED",
+      renterId,
+      department: "개발팀",
+    });
+    expect(requestFilterSearch({ department: " 개발팀 " })).toEqual({ department: "개발팀" });
+    expect(requestFilterSearch({ status: undefined, renterId: undefined, department: "" })).toEqual(
+      {},
+    );
+    // 쪽 번호가 있는 검색 값을 넘겨도 결과에 남지 않는다.
+    const withPage = { department: "개발팀", page: 3 };
+    expect(requestFilterSearch(withPage)).toEqual({ department: "개발팀" });
+  });
+
+  test("거른 결과가 비면 거름에 맞는 안내 문구를 쓴다", () => {
+    const base = { isAdmin: true, status: undefined, renterId: undefined, department: undefined };
+    expect(emptyRequestMessage({ ...base, department: "개발팀" })).toBe(
+      "이 부서의 신청이 없습니다. 부서나 상태를 바꿔 보세요.",
+    );
+    expect(emptyRequestMessage({ ...base, department: "개발팀", status: "RENTED" })).toBe(
+      "이 부서의 신청이 없습니다. 부서나 상태를 바꿔 보세요.",
+    );
+    expect(emptyRequestMessage({ ...base, renterId, department: "개발팀" })).toBe(
+      "이 대상자·부서의 신청이 없습니다. 대상자, 부서, 상태를 바꿔 보세요.",
+    );
+    expect(emptyRequestMessage({ ...base, renterId })).toBe(
+      "이 대상자의 신청이 없습니다. 대상자나 상태를 바꿔 보세요.",
+    );
+    expect(emptyRequestMessage({ ...base, status: "RENTED" })).toBe(
+      "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요.",
+    );
+    expect(emptyRequestMessage(base)).toBe("아직 접수된 신청이 없습니다.");
+    expect(emptyRequestMessage({ ...base, isAdmin: false })).toBe("아직 신청한 장비가 없습니다.");
   });
 
   test("고른 대상자가 옵션에 없으면 따로 옵션을 둔다", () => {

@@ -18,6 +18,11 @@ import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
 import table from "../components/ui/table.module.css";
 import {
+  ALL_DEPARTMENTS,
+  departmentFilterOptions,
+  parseDepartmentFilter,
+} from "../features/requests/departments.ts";
+import {
   ALL_RENTERS,
   listAllUsers,
   missingRenterOption,
@@ -26,13 +31,20 @@ import {
   requestListQuery,
 } from "../features/requests/renters.ts";
 import {
+  emptyRequestMessage,
   isRequestStatus,
   type RequestSearch,
+  requestFilterSearch,
   returnedNote,
   statusLabels,
 } from "../features/requests/status.ts";
 import { api } from "../lib/api-client.ts";
-import { type RentalRequest, requestStatuses } from "../lib/api-schema.ts";
+import {
+  type RentalRequest,
+  type RequestStatus,
+  requestStatuses,
+  type UserSummary,
+} from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 
@@ -40,36 +52,32 @@ const route = getRouteApi("/requests");
 
 /**
  * 신청 목록. 대여자는 본인 신청만, 관리자는 전체와 신청자를 본다. 상태별로 거른다.
- * 관리자는 대상자 select로 한 사용자의 신청만 볼 수 있다(기본 전체). 대여자에게는 select가 없다.
+ * 관리자는 대상자 select로 한 사용자의 신청만, 부서 select로 한 부서 신청자의 신청만 볼 수 있다
+ * (기본 전체). 대여자에게는 두 select가 없다.
  */
 export function RequestListPage() {
   return <RegisteredGate>{(me) => <RequestList isAdmin={me.isAdmin} />}</RegisteredGate>;
 }
 
 function RequestList({ isAdmin }: { isAdmin: boolean }) {
-  const { status, renterId, page = 1 } = route.useSearch();
+  const { status, renterId, department, page = 1 } = route.useSearch();
   const navigate = route.useNavigate();
-  const query = requestListQuery({ isAdmin, status, renterId, page, size: PAGE_SIZE });
+  const query = requestListQuery({ isAdmin, status, renterId, department, page, size: PAGE_SIZE });
 
   const list = useQuery({
     queryKey: [
       "requests",
-      { status: query.status ?? null, renterId: query.renterId ?? null, page: query.page },
+      {
+        status: query.status ?? null,
+        renterId: query.renterId ?? null,
+        department: query.department ?? null,
+        page: query.page,
+      },
     ],
     queryFn: () => api.listRequests(query),
     placeholderData: keepPreviousData,
     retry: false,
   });
-
-  // 필터를 바꾸면 1쪽으로 돌아간다.
-  function setFilter(next: Pick<RequestSearch, "status" | "renterId">) {
-    void navigate({
-      search: {
-        ...(next.status ? { status: next.status } : {}),
-        ...(next.renterId ? { renterId: next.renterId } : {}),
-      },
-    });
-  }
 
   const titleText = isAdmin ? "신청 목록" : "내 신청";
   return (
@@ -79,36 +87,16 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
         titleId="request-list-title"
         summary={list.data ? `전체 ${list.data.total}건` : undefined}
       />
-      <Toolbar>
-        <label className={pageField}>
-          상태
-          <select
-            value={status ?? ""}
-            onChange={(event) => {
-              const value = event.target.value;
-              setFilter({
-                status: isRequestStatus(value) ? value : undefined,
-                renterId: query.renterId,
-              });
-            }}
-          >
-            <option value="">전체</option>
-            {requestStatuses.map((value) => (
-              <option key={value} value={value}>
-                {statusLabels[value]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {isAdmin && (
-          <RenterSelect
-            value={query.renterId}
-            onChange={(next) => {
-              setFilter({ status, renterId: next });
-            }}
-          />
-        )}
-      </Toolbar>
+      <RequestFilterBar
+        isAdmin={isAdmin}
+        status={status}
+        renterId={query.renterId}
+        department={query.department}
+        onChange={(next) => {
+          // 거름을 바꾸면 1쪽으로 돌아간다.
+          void navigate({ search: requestFilterSearch(next) });
+        }}
+      />
 
       {list.isPending && (
         <PageBody>
@@ -135,13 +123,12 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
         (list.data.items.length === 0 ? (
           <PageBody>
             <p className={records.empty}>
-              {query.renterId
-                ? "이 대상자의 신청이 없습니다. 대상자나 상태를 바꿔 보세요."
-                : status
-                  ? "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요."
-                  : isAdmin
-                    ? "아직 접수된 신청이 없습니다."
-                    : "아직 신청한 장비가 없습니다."}{" "}
+              {emptyRequestMessage({
+                isAdmin,
+                status,
+                renterId: query.renterId,
+                department: query.department,
+              })}{" "}
               <Link to="/">장비 목록에서 신청하기</Link>
             </p>
           </PageBody>
@@ -257,51 +244,108 @@ export function RequestTable({
   );
 }
 
-/** 관리자 신청 목록의 대상자 select. 옵션은 GET /api/users의 가입 사용자 전체다. */
-function RenterSelect({
-  value,
+type RequestFilter = Pick<RequestSearch, "status" | "renterId" | "department">;
+
+/**
+ * 신청 목록의 도구 줄. 상태 select는 모두에게, 대상자·부서 select는 관리자에게만 둔다.
+ * 고른 값은 onChange로 넘기고, 쪽 번호는 부르는 쪽이 지운다(1쪽).
+ */
+export function RequestFilterBar({
+  isAdmin,
+  status,
+  renterId,
+  department,
   onChange,
 }: {
-  value: string | undefined;
-  onChange: (renterId: string | undefined) => void;
+  isAdmin: boolean;
+  status: RequestStatus | undefined;
+  renterId: string | undefined;
+  department: string | undefined;
+  onChange: (next: RequestFilter) => void;
+}) {
+  const current = { status, renterId, department };
+  return (
+    <Toolbar>
+      <label className={pageField}>
+        상태
+        <select
+          value={status ?? ""}
+          onChange={(event) => {
+            const value = event.target.value;
+            onChange({ ...current, status: isRequestStatus(value) ? value : undefined });
+          }}
+        >
+          <option value="">전체</option>
+          {requestStatuses.map((value) => (
+            <option key={value} value={value}>
+              {statusLabels[value]}
+            </option>
+          ))}
+        </select>
+      </label>
+      {isAdmin && (
+        <AdminRequestFilters
+          renterId={renterId}
+          department={department}
+          onRenter={(next) => {
+            onChange({ ...current, renterId: next });
+          }}
+          onDepartment={(next) => {
+            onChange({ ...current, department: next });
+          }}
+        />
+      )}
+    </Toolbar>
+  );
+}
+
+const USER_OPTIONS_ERROR_ID = "renter-options-error";
+
+/**
+ * 관리자 신청 목록의 대상자·부서 select. 두 옵션 모두 GET /api/users의 가입 사용자 전체로 만든다
+ * (한 번 불러와 함께 쓴다). 불러오는 중·실패 안내는 두 select 뒤에 한 번만 둔다.
+ */
+function AdminRequestFilters({
+  renterId,
+  department,
+  onRenter,
+  onDepartment,
+}: {
+  renterId: string | undefined;
+  department: string | undefined;
+  onRenter: (renterId: string | undefined) => void;
+  onDepartment: (department: string | undefined) => void;
 }) {
   const users = useQuery({
     queryKey: RENTER_OPTIONS_QUERY_KEY,
     queryFn: () => listAllUsers(api),
     retry: false,
   });
-  const missing = missingRenterOption(value, users.data);
+  const describedBy = users.isError ? USER_OPTIONS_ERROR_ID : undefined;
 
   return (
-    <div className={layout.filterGroup}>
-      <label className={pageField}>
-        대상자
-        <select
-          value={value ?? ALL_RENTERS}
-          aria-describedby={users.isError ? "renter-options-error" : undefined}
-          onChange={(event) => {
-            const next = event.target.value;
-            onChange(next === ALL_RENTERS ? undefined : next);
-          }}
-        >
-          <option value={ALL_RENTERS}>전체</option>
-          {missing && <option value={missing.value}>{missing.label}</option>}
-          {users.data?.map((user) => (
-            <option key={user.id} value={user.id}>
-              {renterOptionLabel(user)}
-            </option>
-          ))}
-        </select>
-      </label>
+    <div className={`${layout.filterGroup} ${layout.boundedFilters}`}>
+      <RenterSelect
+        value={renterId}
+        users={users.data}
+        describedBy={describedBy}
+        onChange={onRenter}
+      />
+      <DepartmentSelect
+        value={department}
+        users={users.data}
+        describedBy={describedBy}
+        onChange={onDepartment}
+      />
       {users.isPending && (
         <span className={`${feedback.muted} ${feedback.hint}`} role="status">
-          대상자 목록을 불러오는 중입니다.
+          대상자·부서 목록을 불러오는 중입니다.
         </span>
       )}
       {users.isError && (
         <>
-          <span id="renter-options-error" className={feedback.fieldError} role="alert">
-            대상자 목록을 불러오지 못했습니다. {describeError(users.error)}
+          <span id={USER_OPTIONS_ERROR_ID} className={feedback.fieldError} role="alert">
+            대상자·부서 목록을 불러오지 못했습니다. {describeError(users.error)}
           </span>
           <button
             type="button"
@@ -312,10 +356,80 @@ function RenterSelect({
               void users.refetch();
             }}
           >
-            {users.isFetching ? "불러오는 중" : "대상자 다시 불러오기"}
+            {users.isFetching ? "불러오는 중" : "목록 다시 불러오기"}
           </button>
         </>
       )}
     </div>
+  );
+}
+
+/** 대상자 select. 옵션은 가입 사용자 전체다. */
+function RenterSelect({
+  value,
+  users,
+  describedBy,
+  onChange,
+}: {
+  value: string | undefined;
+  users: readonly UserSummary[] | undefined;
+  describedBy: string | undefined;
+  onChange: (renterId: string | undefined) => void;
+}) {
+  const missing = missingRenterOption(value, users);
+  return (
+    <label className={pageField}>
+      대상자
+      <select
+        value={value ?? ALL_RENTERS}
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          const next = event.target.value;
+          onChange(next === ALL_RENTERS ? undefined : next);
+        }}
+      >
+        <option value={ALL_RENTERS}>전체</option>
+        {missing && <option value={missing.value}>{missing.label}</option>}
+        {users?.map((user) => (
+          <option key={user.id} value={user.id}>
+            {renterOptionLabel(user)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** 부서 select. 옵션은 가입 사용자의 부서 값(공백 정리·중복 제거·가나다순)이다. */
+function DepartmentSelect({
+  value,
+  users,
+  describedBy,
+  onChange,
+}: {
+  value: string | undefined;
+  users: readonly UserSummary[] | undefined;
+  describedBy: string | undefined;
+  onChange: (department: string | undefined) => void;
+}) {
+  const options = departmentFilterOptions(users, value);
+  return (
+    <label className={pageField}>
+      부서
+      <select
+        name="department"
+        value={value ?? ALL_DEPARTMENTS}
+        aria-describedby={describedBy}
+        onChange={(event) => {
+          onChange(parseDepartmentFilter(event.target.value));
+        }}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

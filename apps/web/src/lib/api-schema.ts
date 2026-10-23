@@ -409,6 +409,12 @@ export const equipmentCategoryFilterPattern = "^(?:none|[1-9][0-9]{0,18})$";
 export const signupMaxLength = { name: 50, department: 100, contact: 100 } as const;
 
 /**
+ * 신청 목록 부서 거름 쿼리(GET /api/requests의 department) 최대 글자 수(명세의 parameter maxLength).
+ * users.department 길이와 같다. 앞뒤 공백을 없앤 뒤 1자 이상이다.
+ */
+export const requestDepartmentMaxLength = 100;
+
+/**
  * 웹이 부르는 엔드포인트. request·response는 스키마 이름이고 null은 본문 없음이다.
  * 명세의 경로·메서드·성공 상태·스키마와 같은지 테스트가 검사한다.
  * responseAnyOf가 있으면 성공 응답이 그 스키마들 중 하나다(장비 목록·상세의 역할별 응답).

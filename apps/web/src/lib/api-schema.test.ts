@@ -6,6 +6,7 @@ import {
   equipmentCategoryFilterPattern,
   errorCodes,
   isModel,
+  requestDepartmentMaxLength,
   schemas,
   signupMaxLength,
 } from "./api-schema.ts";
@@ -33,7 +34,7 @@ interface SpecParameter {
   name: string;
   in: string;
   required?: boolean;
-  schema?: { type?: string; pattern?: string };
+  schema?: { type?: string; pattern?: string; minLength?: number; maxLength?: number };
 }
 interface SpecOperation {
   parameters?: SpecParameter[];
@@ -150,6 +151,20 @@ describe("엔드포인트", () => {
       type: "string",
       pattern: equipmentCategoryFilterPattern,
     });
+  });
+
+  test("신청 목록의 부서 거름 쿼리(department)가 명세와 같다", () => {
+    const parameter = spec.paths[endpoints.requestList.path]?.get?.parameters?.find(
+      (item) => item.name === "department",
+    );
+    expect(parameter).toMatchObject({ in: "query", required: false });
+    expect(parameter?.schema).toMatchObject({
+      type: "string",
+      minLength: 1,
+      maxLength: requestDepartmentMaxLength,
+    });
+    // users.department 길이(가입 입력의 부서 상한)와 같다.
+    expect(requestDepartmentMaxLength).toBe(signupMaxLength.department);
   });
 
   test("명세의 모든 경로·메서드를 웹이 알고 있다", () => {

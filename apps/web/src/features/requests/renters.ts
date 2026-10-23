@@ -1,6 +1,7 @@
 // 신청 목록의 대상자 select(관리자). 옵션은 GET /api/users의 가입 사용자 전체다.
 // 탈퇴 계정은 API가 빼고, 이름 오름차순으로 준다. 쪽 크기 최대(100)로 끝까지 받는다.
 // 대여자 화면에는 select를 두지 않고 renterId도 보내지 않는다(API도 대여자의 renterId는 무시한다).
+// 부서 select(departments.ts)도 같은 사용자 목록으로 옵션을 만든다.
 
 import type { ApiClient } from "../../lib/api-client.ts";
 import type { RequestStatus, UserSummary } from "../../lib/api-schema.ts";
@@ -37,20 +38,30 @@ export interface RequestListInput {
   isAdmin: boolean;
   status?: RequestStatus;
   renterId?: string;
+  department?: string;
   page: number;
   size: number;
 }
 
-/** GET /api/requests의 쿼리. renterId는 관리자일 때만 넣는다. */
-export function requestListQuery({ isAdmin, status, renterId, page, size }: RequestListInput): {
+/** GET /api/requests의 쿼리. renterId·department는 관리자일 때만 넣는다. */
+export function requestListQuery({
+  isAdmin,
+  status,
+  renterId,
+  department,
+  page,
+  size,
+}: RequestListInput): {
   status?: RequestStatus;
   renterId?: string;
+  department?: string;
   page: number;
   size: number;
 } {
   return {
     ...(status ? { status } : {}),
     ...(isAdmin && renterId ? { renterId } : {}),
+    ...(isAdmin && department ? { department } : {}),
     page,
     size,
   };

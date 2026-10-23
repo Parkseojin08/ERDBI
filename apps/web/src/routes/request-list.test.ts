@@ -1,8 +1,10 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import type { RentalRequest } from "../lib/api-schema.ts";
-import { RequestTable } from "./request-list.tsx";
+import { RENTER_OPTIONS_QUERY_KEY } from "../features/requests/renters.ts";
+import type { RentalRequest, UserSummary } from "../lib/api-schema.ts";
+import { RequestFilterBar, RequestTable } from "./request-list.tsx";
 
 // 신청 목록 표의 부서 열. 관리자 표에만 신청자 다음 열로 두고, 대여자 표에는 두지 않는다.
 
@@ -56,5 +58,92 @@ describe("신청 목록 부서 열", () => {
     expect(headers(html)).toEqual(["장비", "상태", "신청 사유"]);
     expect(html).not.toContain("부서");
     expect(html).not.toContain(department);
+  });
+});
+
+// 신청 목록 도구 줄의 부서 select(관리자만). 옵션은 대상자 select와 같은 GET /api/users 결과로 만든다.
+
+const users: UserSummary[] = [
+  { id: "0199d4f0-0000-7000-8000-000000000001", name: "가", department: "연구팀" },
+  { id: "0199d4f0-0000-7000-8000-000000000002", name: "나", department: " 개발팀 " },
+  { id: "0199d4f0-0000-7000-8000-000000000003", name: "다", department: "개발팀" },
+  { id: "0199d4f0-0000-7000-8000-000000000004", name: "라", department: "총무팀" },
+];
+
+function renderFilterBar(
+  props: { isAdmin: boolean; department?: string },
+  seed: UserSummary[] | null = users,
+): string {
+  const client = new QueryClient();
+  if (seed) client.setQueryData(RENTER_OPTIONS_QUERY_KEY, seed);
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(RequestFilterBar, {
+        isAdmin: props.isAdmin,
+        status: undefined,
+        renterId: undefined,
+        department: props.department,
+        onChange: () => {},
+      }),
+    ),
+  );
+}
+
+/** label 글자로 select를 찾아 option 글자를 차례로 돌려준다. */
+function selectOptions(html: string, label: string): string[] | null {
+  const match = html.match(new RegExp(`<label[^>]*>${label}<select([^>]*)>(.*?)</select></label>`));
+  if (!match) return null;
+  return [...(match[2] ?? "").matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1] ?? "");
+}
+
+describe("신청 목록 부서 select", () => {
+  test("관리자 도구 줄에는 상태·대상자 다음에 부서 select가 있고 label로 연결된다", () => {
+    const html = renderFilterBar({ isAdmin: true });
+    const labels = [...html.matchAll(/<label[^>]*>([^<]+)<select/g)].map((m) => m[1]);
+    expect(labels).toEqual(["상태", "대상자", "부서"]);
+    // select가 label 안에 있어 이름이 연결된다(접근 가능한 이름 = 부서).
+    expect(html).toMatch(/<label[^>]*>부서<select name="department"/);
+  });
+
+  test("옵션은 전체 다음에 공백 정리·중복 제거·가나다순 부서다", () => {
+    const html = renderFilterBar({ isAdmin: true });
+    expect(selectOptions(html, "부서")).toEqual(["전체", "개발팀", "연구팀", "총무팀"]);
+  });
+
+  test("기본값은 전체(값 없음)다", () => {
+    const html = renderFilterBar({ isAdmin: true });
+    expect(html).toMatch(/<option value="" selected="">전체<\/option><option value="개발팀">/);
+  });
+
+  test("주소로 고른 부서가 선택되고, 목록에 없는 부서면 옵션으로 더한다", () => {
+    expect(renderFilterBar({ isAdmin: true, department: "연구팀" })).toContain(
+      '<option value="연구팀" selected="">연구팀</option>',
+    );
+    const missing = renderFilterBar({ isAdmin: true, department: "없는 부서" });
+    expect(selectOptions(missing, "부서")).toEqual([
+      "전체",
+      "없는 부서",
+      "개발팀",
+      "연구팀",
+      "총무팀",
+    ]);
+    expect(missing).toContain('<option value="없는 부서" selected="">없는 부서</option>');
+  });
+
+  test("사용자 목록을 불러오는 중이면 전체만 두고 안내를 한 번만 보인다", () => {
+    const html = renderFilterBar({ isAdmin: true }, null);
+    expect(selectOptions(html, "부서")).toEqual(["전체"]);
+    expect(html.match(/목록을 불러오는 중입니다/g)).toHaveLength(1);
+  });
+
+  test("대여자 도구 줄에는 부서·대상자 select가 없다", () => {
+    const html = renderFilterBar({ isAdmin: false, department: "연구팀" });
+    expect(selectOptions(html, "상태")).not.toBeNull();
+    expect(selectOptions(html, "부서")).toBeNull();
+    expect(selectOptions(html, "대상자")).toBeNull();
+    expect(html).not.toContain("부서");
+    expect(html).not.toContain("연구팀");
   });
 });
