@@ -5,7 +5,7 @@
  * 바탕은 세 층(페이지 → 카드 → 안쪽 칸)으로 나눈다. 그림자는 한 단계뿐이고 대부분은 경계선으로 구분한다.
  * 경계선은 두 단계(장식용 subtle, 조작 요소용 control)다. 모든 조합은 본문 4.5:1, UI·포커스 3:1 이상이다.
  * 어두운 화면은 토큰 수준에서만 바꾼다. 기본은 밝은 화면이고 OS 설정과 무관하다.
- * 어두운 화면은 <html data-theme="dark">일 때만 적용된다(lib/theme.ts, 헤더의 전환 버튼).
+ * 어두운 화면은 <html data-theme="dark">일 때만 적용된다(lib/theme.ts, 상단 바의 전환 버튼).
  */
 
 :root {
@@ -50,6 +50,18 @@
   /* 확인 창 뒤를 덮는 막 */
   --color-scrim: rgb(22 29 40 / 0.45);
 
+  /* 사이드바: 강조색(#1a55b0) 단색 면. 글자·포커스 링은 흰색, 현재 항목은 밝은 바탕에 진한 글자.
+   * 대비: 글자 7.07, 흐린 글자 5.45, 마우스 올린 항목 글자 8.84, 현재 항목 글자·표시 막대 9.02, 포커스 링 7.07(바탕 대비). */
+  --color-sidebar-bg: #1a55b0;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-text-muted: #d6e3f8;
+  --color-sidebar-item-hover-bg: #15469a;
+  --color-sidebar-item-active-bg: #e6eefb;
+  --color-sidebar-item-active-text: #123c82;
+  --color-sidebar-item-active-indicator: #123c82;
+  --color-sidebar-focus-ring: #ffffff;
+  --color-sidebar-divider: #4f7cc4;
+
   /* 간격 (4px 단위) */
   --space-1: 4px;
   --space-2: 8px;
@@ -88,11 +100,16 @@
   --radius-pill: 999px;
   --border-width: 1px;
   --shadow-card: 0 1px 2px rgb(22 29 40 / 0.05);
+  --shadow-drawer: 0 0 24px rgb(22 29 40 / 0.3);
 
   /* 크기 */
   --control-min-size: 40px;
   --target-min-size: 24px;
   --content-max-width: 760px;
+  --sidebar-width: 240px;
+  --sidebar-indicator-width: 4px;
+  --icon-size-sm: 18px;
+  --icon-size-md: 20px;
   --photo-small-size: 64px;
   --photo-large-max: 420px;
   --photo-placeholder-size: 120px;
@@ -145,7 +162,20 @@
 
   --color-scrim: rgb(0 0 0 / 0.6);
 
+  /* 사이드바: 어두운 바탕에 맞춘 진한 강조색 면.
+   * 대비: 글자 11.16, 흐린 글자 8.06, 마우스 올린 항목 글자 8.71, 현재 항목 글자·표시 막대 10.26, 포커스 링 11.16(바탕 대비). */
+  --color-sidebar-bg: #143a73;
+  --color-sidebar-text: #ffffff;
+  --color-sidebar-text-muted: #cfdcf2;
+  --color-sidebar-item-hover-bg: #1d4a8c;
+  --color-sidebar-item-active-bg: #9cc2ff;
+  --color-sidebar-item-active-text: #0b1320;
+  --color-sidebar-item-active-indicator: #0b1320;
+  --color-sidebar-focus-ring: #ffffff;
+  --color-sidebar-divider: #335c9a;
+
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-drawer: 0 0 24px rgb(0 0 0 / 0.6);
 }
 
 *,
