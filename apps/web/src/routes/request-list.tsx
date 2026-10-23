@@ -1,5 +1,14 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import {
+  Page,
+  PageBody,
+  PageFooter,
+  PageHeader,
+  PageNotes,
+  pageField,
+  Toolbar,
+} from "../components/page.tsx";
 import { Pager } from "../components/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { StatusTag } from "../components/status-tag.tsx";
@@ -7,6 +16,7 @@ import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import table from "../components/ui/table.module.css";
 import {
   ALL_RENTERS,
   listAllUsers,
@@ -61,11 +71,16 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
     });
   }
 
+  const titleText = isAdmin ? "신청 목록" : "내 신청";
   return (
-    <section className={`${layout.card} ${layout.stack}`}>
-      <h1>{isAdmin ? "신청 목록" : "내 신청"}</h1>
-      <div className={layout.filters}>
-        <label className={layout.inlineField}>
+    <Page labelledBy="request-list-title">
+      <PageHeader
+        title={titleText}
+        titleId="request-list-title"
+        summary={list.data ? `전체 ${list.data.total}건` : undefined}
+      />
+      <Toolbar>
+        <label className={pageField}>
           상태
           <select
             value={status ?? ""}
@@ -93,91 +108,131 @@ function RequestList({ isAdmin }: { isAdmin: boolean }) {
             }}
           />
         )}
-      </div>
+      </Toolbar>
 
-      {list.isPending && <p>신청 목록을 불러오는 중입니다.</p>}
+      {list.isPending && (
+        <PageBody>
+          <p role="status">신청 목록을 불러오는 중입니다.</p>
+        </PageBody>
+      )}
       {list.isError && (
-        <div className={layout.stack}>
+        <PageBody>
           <p className={feedback.error} role="alert">
             신청 목록을 불러오지 못했습니다. {describeError(list.error)}
           </p>
           <button
             type="button"
+            className={layout.selfStart}
             onClick={() => {
               void list.refetch();
             }}
           >
             다시 불러오기
           </button>
-        </div>
+        </PageBody>
       )}
       {list.data &&
         (list.data.items.length === 0 ? (
-          <p className={records.empty}>
-            {query.renterId
-              ? "이 대상자의 신청이 없습니다. 대상자나 상태를 바꿔 보세요."
-              : status
-                ? "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요."
-                : isAdmin
-                  ? "아직 접수된 신청이 없습니다."
-                  : "아직 신청한 장비가 없습니다."}{" "}
-            <Link to="/">장비 목록에서 신청하기</Link>
-          </p>
+          <PageBody>
+            <p className={records.empty}>
+              {query.renterId
+                ? "이 대상자의 신청이 없습니다. 대상자나 상태를 바꿔 보세요."
+                : status
+                  ? "이 상태의 신청이 없습니다. 다른 상태를 골라 보세요."
+                  : isAdmin
+                    ? "아직 접수된 신청이 없습니다."
+                    : "아직 신청한 장비가 없습니다."}{" "}
+              <Link to="/">장비 목록에서 신청하기</Link>
+            </p>
+          </PageBody>
         ) : (
-          <>
+          <PageBody flush>
             {list.data.syncPending && (
-              <p className={feedback.notice} role="status">
-                전체 처리 중
-              </p>
+              <PageNotes>
+                <p className={feedback.notice} role="status">
+                  전체 처리 중
+                </p>
+              </PageNotes>
             )}
-            <ul className={records.rows}>
-              {list.data.items.map((item) => (
-                <li key={item.id} className={`${records.row} ${records.rowTop}`}>
-                  <div className={records.rowBody}>
-                    <div className={records.rowLine}>
-                      <Link
-                        to="/requests/$id"
-                        params={{ id: item.id }}
-                        className={records.rowTitle}
-                      >
-                        {item.equipment.name}
-                      </Link>
-                      <StatusTag status={item.status} />
-                      {item.status === "RETURNED" && (
-                        <span className={feedback.muted}>{returnedNote}</span>
-                      )}
-                      {item.pending && (
-                        <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
-                      )}
-                    </div>
-                    <p className={records.reason}>{item.reason}</p>
-                    {isAdmin && (
-                      <p className={`${feedback.muted} ${records.requester}`}>
-                        신청자 {item.requester.name} · {item.requester.department} ·{" "}
-                        {item.requester.contact}
-                        <br />
-                        <span className={records.address} title={item.requester.address}>
-                          {item.requester.address}
+            <div className={table.wrap}>
+              <table className={table.table}>
+                <caption className={feedback.srOnly}>{titleText}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">장비</th>
+                    <th scope="col">상태</th>
+                    <th scope="col">신청 사유</th>
+                    {isAdmin && <th scope="col">신청자</th>}
+                    {isAdmin && <th scope="col">지갑 주소</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((item) => (
+                    <tr key={item.id}>
+                      <td className={table.primary}>
+                        <Link
+                          to="/requests/$id"
+                          params={{ id: item.id }}
+                          className={table.titleLink}
+                        >
+                          {item.equipment.name}
+                        </Link>
+                      </td>
+                      <td className={table.shrink}>
+                        <span className={table.tags}>
+                          <StatusTag status={item.status} />
+                          {item.status === "RETURNED" && (
+                            <span className={table.muted}>{returnedNote}</span>
+                          )}
+                          {item.pending && (
+                            <span className={`${feedback.tag} ${feedback.tagPending}`}>
+                              처리 중
+                            </span>
+                          )}
                         </span>
-                      </p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <Pager
-              page={list.data.page}
-              size={list.data.size}
-              total={list.data.total}
-              onPage={(next) => {
-                void navigate({
-                  search: (prev) => ({ ...prev, page: next > 1 ? next : undefined }),
-                });
-              }}
-            />
-          </>
+                      </td>
+                      <td className={`${table.truncate} ${table.wide}`}>
+                        <span className={table.clip} title={item.reason}>
+                          {item.reason}
+                        </span>
+                      </td>
+                      {isAdmin && (
+                        <td>
+                          <span className={table.cellLabel}>신청자</span>
+                          {item.requester.name} · {item.requester.department} ·{" "}
+                          <span className={table.nowrap}>{item.requester.contact}</span>
+                        </td>
+                      )}
+                      {isAdmin && (
+                        <td className={`${table.truncate} ${table.narrow}`}>
+                          <span
+                            className={`${table.clip} ${table.mono} ${table.muted}`}
+                            title={item.requester.address}
+                          >
+                            {item.requester.address}
+                          </span>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <PageFooter>
+              <Pager
+                page={list.data.page}
+                size={list.data.size}
+                total={list.data.total}
+                onPage={(next) => {
+                  void navigate({
+                    search: (prev) => ({ ...prev, page: next > 1 ? next : undefined }),
+                  });
+                }}
+              />
+            </PageFooter>
+          </PageBody>
         ))}
-    </section>
+    </Page>
   );
 }
 
@@ -198,7 +253,7 @@ function RenterSelect({
 
   return (
     <div className={layout.filterGroup}>
-      <label className={layout.inlineField}>
+      <label className={pageField}>
         대상자
         <select
           value={value ?? ALL_RENTERS}
@@ -229,7 +284,7 @@ function RenterSelect({
           </span>
           <button
             type="button"
-            className={controls.secondary}
+            className={controls.ghost}
             disabled={users.isFetching}
             aria-busy={users.isFetching}
             onClick={() => {

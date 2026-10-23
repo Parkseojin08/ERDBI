@@ -1,6 +1,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
+import { Page, PageBody, PageHeader, PageMessage } from "../components/page.tsx";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
@@ -49,28 +50,30 @@ export function LoginPage() {
 
   if (me.isPending) {
     return (
-      <section className={layout.card}>
-        <p>로그인 상태를 확인하는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">로그인 상태를 확인하는 중입니다.</p>
+      </PageMessage>
     );
   }
 
   if (me.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
-        <h1>로그인</h1>
-        <p className={feedback.error} role="alert">
-          {describeError(me.error)}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            void me.refetch();
-          }}
-        >
-          다시 확인
-        </button>
-      </section>
+      <Page labelledBy="login-title">
+        <PageHeader title="로그인" titleId="login-title" />
+        <PageBody>
+          <p className={feedback.error} role="alert">
+            {describeError(me.error)}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              void me.refetch();
+            }}
+          >
+            다시 확인
+          </button>
+        </PageBody>
+      </Page>
     );
   }
 
@@ -80,13 +83,18 @@ export function LoginPage() {
 
   if (me.data) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
-        <h1>가입</h1>
-        <p>
-          로그인한 지갑 <span className={records.address}>{me.data.address}</span>
-        </p>
-        <SignupForm />
-      </section>
+      <Page labelledBy="signup-title">
+        <PageHeader title="가입" titleId="signup-title" />
+        <PageBody>
+          <dl className={records.info}>
+            <dt>로그인한 지갑</dt>
+            <dd>
+              <span className={records.address}>{me.data.address}</span>
+            </dd>
+          </dl>
+          <SignupForm />
+        </PageBody>
+      </Page>
     );
   }
 
@@ -95,81 +103,84 @@ export function LoginPage() {
   const step = !connected ? 1 : !chainReady ? 2 : 3;
 
   return (
-    <section className={`${layout.card} ${layout.stack}`}>
-      <h1>로그인</h1>
-      <ol className={layout.steps}>
-        {["지갑 연결", "로컬 네트워크 확인", "서명하여 로그인"].map((label, index) => (
-          <li
-            key={label}
-            className={
-              index + 1 === step ? layout.current : index + 1 < step ? layout.done : undefined
-            }
-          >
-            {label}
-          </li>
-        ))}
-      </ol>
-      {notice && (
-        <p className={feedback.notice} role="status">
-          {notice}
-        </p>
-      )}
-      {connected && (
-        <p>
-          연결된 지갑 <span className={records.address}>{connection.address}</span>
-        </p>
-      )}
-      {step === 1 &&
-        (connectors.length === 0 ? (
-          <p className={feedback.notice}>
-            브라우저에서 지갑을 찾지 못했습니다. MetaMask 확장을 설치하고 켠 뒤 이 화면을 새로
-            고치세요.
+    <Page labelledBy="login-title">
+      <PageHeader title="로그인" titleId="login-title" />
+      <PageBody>
+        <ol className={layout.steps}>
+          {["지갑 연결", "로컬 네트워크 확인", "서명하여 로그인"].map((label, index) => (
+            <li
+              key={label}
+              className={
+                index + 1 === step ? layout.current : index + 1 < step ? layout.done : undefined
+              }
+            >
+              {label}
+            </li>
+          ))}
+        </ol>
+        {notice && (
+          <p className={feedback.notice} role="status">
+            {notice}
           </p>
-        ) : (
-          <WalletConnectButtons
-            connectors={connectors}
-            action="연결"
-            busy={busy}
-            onConnect={(connector) => {
-              void handleConnect(connector);
-            }}
-          />
-        ))}
-      {step === 2 && (
-        <>
-          <p className={feedback.notice}>
-            지갑의 네트워크가 로컬 네트워크(체인 ID {REQUIRED_CHAIN_ID})가 아닙니다. 전환해야 서명할
-            수 있습니다. 지갑에 로컬 네트워크가 없으면 추가를 함께 요청합니다.
+        )}
+        {connected && (
+          <p>
+            연결된 지갑 <span className={records.address}>{connection.address}</span>
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={() => {
-              void handleSwitchChain();
-            }}
-          >
-            로컬 네트워크로 전환
-          </button>
-        </>
-      )}
-      {step === 3 && (
-        <>
-          <p className={feedback.muted}>
-            지갑에 로그인 메시지 서명을 요청합니다. 서명은 트랜잭션이 아니며 수수료가 들지 않습니다.
-          </p>
-          <button
-            type="button"
-            disabled={busy}
-            aria-busy={busy}
-            onClick={() => {
-              void handleSignIn();
-            }}
-          >
-            서명하여 로그인
-          </button>
-        </>
-      )}
-    </section>
+        )}
+        {step === 1 &&
+          (connectors.length === 0 ? (
+            <p className={feedback.notice}>
+              브라우저에서 지갑을 찾지 못했습니다. MetaMask 확장을 설치하고 켠 뒤 이 화면을 새로
+              고치세요.
+            </p>
+          ) : (
+            <WalletConnectButtons
+              connectors={connectors}
+              action="연결"
+              busy={busy}
+              onConnect={(connector) => {
+                void handleConnect(connector);
+              }}
+            />
+          ))}
+        {step === 2 && (
+          <>
+            <p className={feedback.notice}>
+              지갑의 네트워크가 로컬 네트워크(체인 ID {REQUIRED_CHAIN_ID})가 아닙니다. 전환해야
+              서명할 수 있습니다. 지갑에 로컬 네트워크가 없으면 추가를 함께 요청합니다.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => {
+                void handleSwitchChain();
+              }}
+            >
+              로컬 네트워크로 전환
+            </button>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            <p className={feedback.muted}>
+              지갑에 로그인 메시지 서명을 요청합니다. 서명은 트랜잭션이 아니며 수수료가 들지
+              않습니다.
+            </p>
+            <button
+              type="button"
+              disabled={busy}
+              aria-busy={busy}
+              onClick={() => {
+                void handleSignIn();
+              }}
+            >
+              서명하여 로그인
+            </button>
+          </>
+        )}
+      </PageBody>
+    </Page>
   );
 }

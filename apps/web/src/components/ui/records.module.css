@@ -1,4 +1,4 @@
-/* 목록 행, 정보 목록(항목 이름·값), 빈 상태, 통계 칸. 행 하나는 카드 안의 한 칸처럼 보인다. */
+/* 작은 행(신청 화면의 대상 장비, 처리 중 목록), 정보 목록(항목 이름·값), 빈 상태, 통계 칸. 본문 목록 표는 table.module.css가 맡는다. */
 
 .rows {
   display: flex;
@@ -19,10 +19,6 @@
   border-radius: var(--radius-md);
 }
 
-.rowTop {
-  align-items: flex-start;
-}
-
 .rowBody {
   display: flex;
   flex: 1;
@@ -31,28 +27,10 @@
   min-inline-size: 0;
 }
 
-.rowLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-/* 목록에서 가장 먼저 읽히는 이름. 굵기로 계층을 세우고 밑줄로 링크임을 함께 알린다. */
-.rowTitle {
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-link);
-}
-
-.reason,
-.requester {
+.reason {
   margin: 0;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.requester {
-  font-size: var(--font-size-sm);
 }
 
 /* 이메일·주소처럼 붙은 긴 글자는 칸 밖으로 나가지 않게 줄을 바꾼다. */
@@ -62,36 +40,55 @@
   overflow-wrap: anywhere;
 }
 
-/* 행 오른쪽의 숫자 칸. 숫자가 먼저 보이고 설명은 작게 붙는다. */
-.figure {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: flex-end;
-  margin: 0;
-}
-
-.figureValue {
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  font-variant-numeric: tabular-nums;
-}
-
+/* 정보 목록: 왼쪽 항목 이름 열과 오른쪽 값 열. 행마다 얇은 구분선을 둔다. 좁은 화면에서는 이름 아래에 값을 둔다. */
 .info {
   display: grid;
-  grid-template-columns: minmax(var(--size-label-min), max-content) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+  inline-size: 100%;
+  max-inline-size: var(--info-max-width);
   margin: 0;
+  font-size: var(--font-size-sm);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
 }
 
 .info dt {
-  color: var(--color-text-secondary);
+  padding: var(--space-2) var(--space-3) 0;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
 }
 
 .info dd {
+  min-inline-size: 0;
   margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+@media (min-width: 600px) {
+  .info {
+    grid-template-columns: var(--info-label-width) minmax(0, 1fr);
+  }
+
+  .info dt {
+    display: flex;
+    align-items: center;
+    min-block-size: var(--row-min-height);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-table-head);
+    border-block-end: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  /* 값 칸은 글자 흐름 그대로 둔다(플렉스로 바꾸면 글자와 span이 줄로 갈라진다). */
+  .info dd {
+    min-block-size: var(--row-min-height);
+    padding: var(--space-2) var(--space-3);
+    line-height: var(--line-height-body);
+  }
+}
+
+.info + .info {
+  border-block-start: 0;
 }
 
 /* 빈 상태: 안쪽 칸에 짧은 설명과 다음 행동을 담아 "아직 없음"을 완성된 상태로 보인다. */
@@ -123,9 +120,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4);
-  background: var(--color-surface-inset);
-  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-surface-card);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
 }
 
 .statCell dt {

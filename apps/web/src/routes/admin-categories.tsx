@@ -1,12 +1,16 @@
-// 장비 분류 관리(관리자 페이지의 첫 항목). 목록, 추가, 이름 수정, 삭제.
+// 장비 분류 관리(사이드바 관리자 메뉴, /admin/categories). 목록, 추가, 이름 수정, 삭제.
 // 같은 이름(category-name-taken)과 사용 중 삭제(category-in-use)는 API가 거부하고 이유를 안내한다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
+import { AdminGate } from "../components/admin-gate.tsx";
 import { ConfirmDialog } from "../components/confirm-dialog.tsx";
+import { MenuIcon } from "../components/menu-icon.tsx";
+import { Page, PageBody, PageHeader, PageNotes, pageField, Toolbar } from "../components/page.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
+import table from "../components/ui/table.module.css";
 import {
   addCategory,
   CATEGORIES_QUERY_KEY,
@@ -30,7 +34,20 @@ function useRefreshCategories() {
   };
 }
 
-export function CategoryManager() {
+/** 장비 분류 관리(관리자, 사이드바 "장비 분류 관리" 메뉴, /admin/categories). */
+export function AdminCategoriesPage() {
+  return (
+    <AdminGate>
+      {() => (
+        <Page labelledBy="categories-title">
+          <CategoryManager />
+        </Page>
+      )}
+    </AdminGate>
+  );
+}
+
+function CategoryManager() {
   const list = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,
     queryFn: () => api.listCategories(),
@@ -41,66 +58,89 @@ export function CategoryManager() {
   const [deleting, setDeleting] = useState<EquipmentCategory | null>(null);
 
   return (
-    <div className={layout.stack}>
-      <h2>장비 분류 관리</h2>
-      <p className={feedback.muted}>
-        장비 등록·수정에서 고를 분류입니다. 분류가 없는 장비는 미분류로 보입니다.
-      </p>
-      <AddCategoryForm inputRef={addInput} onDone={setNotice} />
-      {notice && (
-        <p className={feedback.notice} role="status">
-          {notice}
-        </p>
-      )}
-
-      {list.isPending && <p role="status">분류 목록을 불러오는 중입니다.</p>}
-      {list.isError && (
-        <div className={layout.stack}>
-          <p className={feedback.error} role="alert">
-            분류 목록을 불러오지 못했습니다. {describeError(list.error)}
+    <>
+      <PageHeader
+        title="장비 분류 관리"
+        titleId="categories-title"
+        summary={list.data ? `전체 ${list.data.items.length}개` : undefined}
+      />
+      <Toolbar>
+        <AddCategoryForm inputRef={addInput} onDone={setNotice} />
+      </Toolbar>
+      <PageBody flush>
+        <PageNotes>
+          <p className={`${feedback.muted} ${feedback.hint}`}>
+            장비 등록·수정에서 고를 분류입니다. 분류가 없는 장비는 미분류로 보입니다.
           </p>
-          <button
-            type="button"
-            className={styles.selfStart}
-            disabled={list.isFetching}
-            aria-busy={list.isFetching}
-            onClick={() => {
-              void list.refetch();
-            }}
-          >
-            {list.isFetching ? "불러오는 중" : "다시 불러오기"}
-          </button>
-        </div>
-      )}
-      {list.data &&
-        (list.data.items.length === 0 ? (
-          <div className={`${records.empty} ${layout.stack} ${styles.emptyBlock}`}>
-            <p>아직 분류가 없습니다. 첫 분류를 추가하면 장비 등록·수정에서 고를 수 있습니다.</p>
-            <button
-              type="button"
-              className={controls.secondary}
-              onClick={() => {
-                addInput.current?.focus();
-              }}
-            >
-              첫 분류 추가하기
-            </button>
-          </div>
-        ) : (
-          <ul className={records.rows} aria-label="분류 목록">
-            {list.data.items.map((category) => (
-              <CategoryRow
-                key={category.id}
-                category={category}
-                onDone={setNotice}
-                onDelete={() => {
-                  setNotice(null);
-                  setDeleting(category);
+          {notice && (
+            <p className={feedback.notice} role="status">
+              {notice}
+            </p>
+          )}
+          {list.isPending && <p role="status">분류 목록을 불러오는 중입니다.</p>}
+          {list.isError && (
+            <>
+              <p className={feedback.error} role="alert">
+                분류 목록을 불러오지 못했습니다. {describeError(list.error)}
+              </p>
+              <button
+                type="button"
+                className={styles.selfStart}
+                disabled={list.isFetching}
+                aria-busy={list.isFetching}
+                onClick={() => {
+                  void list.refetch();
                 }}
-              />
-            ))}
-          </ul>
-        ))}
+              >
+                {list.isFetching ? "불러오는 중" : "다시 불러오기"}
+              </button>
+            </>
+          )}
+        </PageNotes>
+        {list.data &&
+          (list.data.items.length === 0 ? (
+            <PageBody>
+              <div className={`${records.empty} ${layout.stack} ${styles.emptyBlock}`}>
+                <p>아직 분류가 없습니다. 첫 분류를 추가하면 장비 등록·수정에서 고를 수 있습니다.</p>
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  onClick={() => {
+                    addInput.current?.focus();
+                  }}
+                >
+                  첫 분류 추가하기
+                </button>
+              </div>
+            </PageBody>
+          ) : (
+            <div className={`${table.wrap} ${styles.tableGap}`}>
+              <table className={table.table} aria-label="분류 목록">
+                <thead>
+                  <tr>
+                    <th scope="col">분류 이름</th>
+                    <th scope="col" className={`${table.shrink} ${table.num}`}>
+                      동작
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {list.data.items.map((category) => (
+                    <CategoryRow
+                      key={category.id}
+                      category={category}
+                      onDone={setNotice}
+                      onDelete={() => {
+                        setNotice(null);
+                        setDeleting(category);
+                      }}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+      </PageBody>
 
       <DeleteCategoryDialog
         category={deleting}
@@ -112,7 +152,7 @@ export function CategoryManager() {
           setNotice(`"${name}" 분류를 삭제했습니다.`);
         }}
       />
-    </div>
+    </>
   );
 }
 
@@ -157,9 +197,9 @@ function AddCategoryForm({
   }
 
   return (
-    <form className={layout.stack} onSubmit={handleSubmit} noValidate>
+    <form className={styles.addForm} onSubmit={handleSubmit} noValidate>
       <div className={styles.addRow}>
-        <label className={styles.grow}>
+        <label className={`${pageField} ${styles.addField}`}>
           새 분류 이름
           <input
             ref={inputRef}
@@ -239,92 +279,97 @@ function CategoryRow({
 
   if (!editing) {
     return (
-      <li className={records.row}>
-        <div className={records.rowBody}>
-          <span className={styles.categoryName}>{category.name}</span>
-        </div>
-        <div className={styles.rowActions}>
-          <button
-            type="button"
-            className={controls.secondary}
-            aria-label={`${category.name} 이름 수정`}
-            onClick={() => {
-              setName(category.name);
-              setError(null);
-              setMessage(null);
-              setEditing(true);
-            }}
-          >
-            이름 수정
-          </button>
-          <button
-            type="button"
-            className={controls.danger}
-            aria-label={`${category.name} 삭제`}
-            onClick={onDelete}
-          >
-            삭제
-          </button>
-        </div>
-      </li>
+      <tr>
+        <td className={table.primary}>
+          <span className={table.titleText}>{category.name}</span>
+        </td>
+        <td className={`${table.shrink} ${table.end}`}>
+          <span className={table.rowActions}>
+            <button
+              type="button"
+              className={controls.ghost}
+              aria-label={`${category.name} 이름 수정`}
+              onClick={() => {
+                setName(category.name);
+                setError(null);
+                setMessage(null);
+                setEditing(true);
+              }}
+            >
+              <MenuIcon name="edit" className={controls.icon} />
+              이름 수정
+            </button>
+            <button
+              type="button"
+              className={controls.danger}
+              aria-label={`${category.name} 삭제`}
+              onClick={onDelete}
+            >
+              삭제
+            </button>
+          </span>
+        </td>
+      </tr>
     );
   }
 
   return (
-    <li className={records.row}>
-      <form
-        className={`${layout.stack} ${styles.grow}`}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <label htmlFor={inputId}>{`"${category.name}"의 새 이름`}</label>
-        <input
-          id={inputId}
-          value={name}
-          maxLength={categoryNameMaxLength * 2}
-          aria-invalid={error ? "true" : "false"}
-          aria-describedby={error ? errorId : undefined}
-          readOnly={busy}
-          // 편집을 연 사람이 바로 입력하도록 포커스를 옮긴다.
-          // biome-ignore lint/a11y/noAutofocus: 사용자가 누른 "이름 수정"의 결과로 나타난 입력란이다.
-          autoFocus
-          onChange={(event) => {
-            setName(event.target.value);
+    <tr>
+      <td colSpan={2} className={`${table.editCell} ${table.primary}`}>
+        <form
+          className={`${layout.stack} ${styles.editForm}`}
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
           }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && !busy) setEditing(false);
-          }}
-        />
-        {error && (
-          <span id={errorId} className={feedback.fieldError} role="alert">
-            {error}
-          </span>
-        )}
-        {message && (
-          <p className={feedback.error} role="alert">
-            {message}
-          </p>
-        )}
-        <div className={styles.rowActions}>
-          <button type="submit" disabled={busy} aria-busy={busy}>
-            {busy ? "저장하는 중" : "저장"}
-          </button>
-          <button
-            type="button"
-            className={controls.secondary}
-            disabled={busy}
-            onClick={() => {
-              setEditing(false);
+        >
+          <label htmlFor={inputId}>{`"${category.name}"의 새 이름`}</label>
+          <input
+            id={inputId}
+            value={name}
+            maxLength={categoryNameMaxLength * 2}
+            aria-invalid={error ? "true" : "false"}
+            aria-describedby={error ? errorId : undefined}
+            readOnly={busy}
+            // 편집을 연 사람이 바로 입력하도록 포커스를 옮긴다.
+            // biome-ignore lint/a11y/noAutofocus: 사용자가 누른 "이름 수정"의 결과로 나타난 입력란이다.
+            autoFocus
+            onChange={(event) => {
+              setName(event.target.value);
             }}
-          >
-            취소
-          </button>
-        </div>
-      </form>
-    </li>
+            onKeyDown={(event) => {
+              if (event.key === "Escape" && !busy) setEditing(false);
+            }}
+          />
+          {error && (
+            <span id={errorId} className={feedback.fieldError} role="alert">
+              {error}
+            </span>
+          )}
+          {message && (
+            <p className={feedback.error} role="alert">
+              {message}
+            </p>
+          )}
+          <div className={layout.actions}>
+            <button type="submit" disabled={busy} aria-busy={busy}>
+              {busy ? "저장하는 중" : "저장"}
+            </button>
+            <button
+              type="button"
+              className={controls.secondary}
+              disabled={busy}
+              onClick={() => {
+                setEditing(false);
+              }}
+            >
+              취소
+            </button>
+          </div>
+        </form>
+      </td>
+    </tr>
   );
 }
 

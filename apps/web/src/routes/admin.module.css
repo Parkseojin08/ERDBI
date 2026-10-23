@@ -1,48 +1,47 @@
-/* 관리자 페이지: 머리 줄(제목 + 표시 선택)과 선택한 내용. */
+/* 장비 분류 관리: 도구 줄의 추가 양식, 목록 표, 행 안의 이름 수정. */
 
-.head {
+/* 추가 양식은 도구 줄 한 줄을 쓴다. 오류 글자는 양식 아래 줄로 내려간다. */
+.addForm {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3) var(--space-4);
-}
-
-.head h1 {
-  margin: 0;
-}
-
-/* 표시 선택 상자. 라벨은 위에 두고 상자는 내용 길이만큼만 쓴다. */
-.sectionPicker {
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: var(--space-1);
   min-inline-size: 0;
 }
 
-.sectionPicker select {
-  inline-size: auto;
-  min-inline-size: var(--size-field-min);
-  max-inline-size: 100%;
-  padding-inline-end: var(--space-8);
-}
-
-/* 분류 추가 줄: 입력란과 버튼을 한 줄에 두고, 둘의 높이를 같게 맞춘다. */
+/* 입력란과 버튼을 한 줄에 두고, 둘의 높이를 같게 맞춘다(page.module.css의 도구 줄 규칙). */
 .addRow {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-3);
-}
-
-.grow {
-  flex: 1 1 var(--size-search-min);
+  align-items: center;
+  gap: var(--space-2);
   min-inline-size: 0;
 }
 
-.rowActions {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
+.addField {
+  flex: 0 1 var(--form-max-width);
+}
+
+.addField input {
+  flex: 1 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+/* 표 위 안내와 표 사이 간격. */
+.tableGap {
+  margin-block-start: var(--space-3);
+}
+
+/* 행 안의 이름 수정 양식은 알맞은 폭에서 멈춘다. */
+.editForm {
+  max-inline-size: var(--form-max-width);
+}
+
+.editForm input {
+  block-size: var(--control-compact-size);
+  min-block-size: var(--control-compact-size);
+  padding-block: 0;
 }
 
 .selfStart {
@@ -51,10 +50,4 @@
 
 .emptyBlock {
   align-items: center;
-}
-
-/* 분류 이름은 링크가 아니므로 본문색으로 보인다. */
-.categoryName {
-  font-weight: var(--font-weight-semibold);
-  overflow-wrap: anywhere;
 }

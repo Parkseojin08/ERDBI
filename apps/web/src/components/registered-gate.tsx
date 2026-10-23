@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useMe } from "../features/auth/me.ts";
 import type { MeResponse } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
+import { PageMessage } from "./page.tsx";
 import feedback from "./ui/feedback.module.css";
 import layout from "./ui/layout.module.css";
 
@@ -17,27 +18,28 @@ export function RegisteredGate({ children }: { children: (me: RegisteredMe) => R
 
   if (me.isPending) {
     return (
-      <section className={layout.card}>
-        <p>로그인 상태를 확인하는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">로그인 상태를 확인하는 중입니다.</p>
+      </PageMessage>
     );
   }
 
   if (me.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
+      <PageMessage>
         <p className={feedback.error} role="alert">
           {describeError(me.error)}
         </p>
         <button
           type="button"
+          className={layout.selfStart}
           onClick={() => {
             void me.refetch();
           }}
         >
           다시 확인
         </button>
-      </section>
+      </PageMessage>
     );
   }
 

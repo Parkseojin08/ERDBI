@@ -7,16 +7,25 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
+import { HistoryTable } from "../components/history-table.tsx";
+import { MenuIcon } from "../components/menu-icon.tsx";
+import {
+  Page,
+  PageBody,
+  PageHeader,
+  PageMessage,
+  PageSection,
+  Toolbar,
+} from "../components/page.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import { StatusTag } from "../components/status-tag.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
-import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
 import { issueBlockedBySuspension } from "../features/equipment/suspension.ts";
 import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
-import { historyTypeLabels, returnedNote, statusLabels } from "../features/requests/status.ts";
+import { returnedNote, statusLabels } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { RentalRequestDetail } from "../lib/api-schema.ts";
 import {
@@ -112,22 +121,22 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
 
   if (detail.isPending) {
     return (
-      <section className={layout.card}>
-        <p>신청을 불러오는 중입니다.</p>
-      </section>
+      <PageMessage busy>
+        <p role="status">신청을 불러오는 중입니다.</p>
+      </PageMessage>
     );
   }
 
   if (detail.isError) {
     return (
-      <section className={`${layout.card} ${layout.stack}`}>
+      <PageMessage>
         <p className={feedback.error} role="alert">
           {describeRequestDetailError(detail.error)}
         </p>
         <Link to="/requests" className={controls.textLink}>
           신청 목록으로
         </Link>
-      </section>
+      </PageMessage>
     );
   }
 
@@ -145,66 +154,16 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   const hasSignAction = canIssue || (canReceive && badgeId !== undefined);
 
   return (
-    <section className={`${layout.card} ${layout.stack}`}>
-      <h1>신청 상세</h1>
-      <dl className={records.info}>
-        <dt>장비</dt>
-        <dd>
-          <Link
-            to="/equipment/$id"
-            params={{ id: data.equipment.id }}
-            className={controls.textLink}
-          >
-            {data.equipment.name}
+    <Page labelledBy="request-detail-title">
+      <PageHeader title="신청 상세" titleId="request-detail-title" />
+      <Toolbar
+        end={
+          <Link to="/requests" className={`${controls.buttonLink} ${controls.ghost}`}>
+            <MenuIcon name="back" className={controls.icon} />
+            신청 목록으로
           </Link>
-        </dd>
-        <dt>사유</dt>
-        <dd className={records.reason}>{data.reason}</dd>
-        <dt>상태</dt>
-        <dd>
-          <StatusTag status={data.status} />{" "}
-          {data.status === "RETURNED" && <span className={feedback.muted}>{returnedNote}</span>}{" "}
-          {data.pending && (
-            <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
-          )}
-        </dd>
-        {isAdmin && (
-          <>
-            <dt>신청자</dt>
-            <dd>
-              {data.requester.name} · {data.requester.department} · {data.requester.contact}
-              <br />
-              <span className={records.address} title={data.requester.address}>
-                {data.requester.address}
-              </span>
-            </dd>
-          </>
-        )}
-      </dl>
-      {data.badge && <BadgeBlock badge={data.badge} />}
-      <HistoryBlock history={data.history} />
-      {message && (
-        <p className={feedback.error} role="alert">
-          {message}
-        </p>
-      )}
-      {issueBlocked && (
-        <div className={feedback.banner} role="status">
-          <p>{equipmentSuspendedMessage}</p>
-          <p>
-            <Link
-              to="/equipment/$id"
-              params={{ id: data.equipment.id }}
-              className={controls.textLink}
-            >
-              장비 상세로
-            </Link>
-          </p>
-        </div>
-      )}
-      {/* 끊김·체인 다름이면 발급·수령 확인 버튼 자리에 안내와 다시 연결(전환) 버튼을 보인다. */}
-      {hasSignAction && signState === "blocked" && <SignGuardNotice />}
-      <div className={layout.actions}>
+        }
+      >
         {signState === "ready" && canIssue && (
           <button type="button" disabled={busy} aria-busy={busy} onClick={handleIssue}>
             발급
@@ -220,17 +179,74 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
             수령 확인
           </button>
         )}
-        <Link to="/requests" className={controls.textLink}>
-          신청 목록으로
-        </Link>
-      </div>
-    </section>
+      </Toolbar>
+      <PageBody>
+        {message && (
+          <p className={feedback.error} role="alert">
+            {message}
+          </p>
+        )}
+        {issueBlocked && (
+          <div className={feedback.banner} role="status">
+            <p>{equipmentSuspendedMessage}</p>
+            <p>
+              <Link
+                to="/equipment/$id"
+                params={{ id: data.equipment.id }}
+                className={controls.textLink}
+              >
+                장비 상세로
+              </Link>
+            </p>
+          </div>
+        )}
+        {/* 끊김·체인 다름이면 발급·수령 확인 버튼 대신 안내와 다시 연결(전환) 버튼을 보인다. */}
+        {hasSignAction && signState === "blocked" && <SignGuardNotice />}
+        <dl className={records.info}>
+          <dt>장비</dt>
+          <dd>
+            <Link
+              to="/equipment/$id"
+              params={{ id: data.equipment.id }}
+              className={controls.textLink}
+            >
+              {data.equipment.name}
+            </Link>
+          </dd>
+          <dt>사유</dt>
+          <dd className={records.reason}>{data.reason}</dd>
+          <dt>상태</dt>
+          <dd>
+            <StatusTag status={data.status} />{" "}
+            {data.status === "RETURNED" && <span className={feedback.muted}>{returnedNote}</span>}{" "}
+            {data.pending && (
+              <span className={`${feedback.tag} ${feedback.tagPending}`}>처리 중</span>
+            )}
+          </dd>
+          {isAdmin && (
+            <>
+              <dt>신청자</dt>
+              <dd>
+                {data.requester.name} · {data.requester.department} · {data.requester.contact}
+                <br />
+                <span className={records.address} title={data.requester.address}>
+                  {data.requester.address}
+                </span>
+              </dd>
+            </>
+          )}
+          {data.badge && <BadgeRows badge={data.badge} />}
+        </dl>
+        <HistoryBlock history={data.history} />
+      </PageBody>
+    </Page>
   );
 }
 
-function BadgeBlock({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]> }) {
+/** 정보 목록 안의 대여권 행. */
+function BadgeRows({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]> }) {
   return (
-    <dl className={records.info}>
+    <>
       <dt>대여권</dt>
       <dd>
         {statusLabels[badge.status]} (배지 {badge.id})
@@ -244,33 +260,15 @@ function BadgeBlock({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]
           </p>
         )}
       </dd>
-    </dl>
+    </>
   );
 }
 
 function HistoryBlock({ history }: { history: RentalRequestDetail["history"] }) {
   if (history.length === 0) return null;
   return (
-    <div className={layout.stack}>
-      <h2>이력</h2>
-      <ul className={records.rows}>
-        {history.map((item) => (
-          <li key={`${item.txHash}-${item.type}`} className={`${records.row} ${records.rowTop}`}>
-            <div className={records.rowBody}>
-              <div className={records.rowLine}>
-                <span className={records.rowTitle}>{historyTypeLabels[item.type]}</span>
-                <span className={feedback.muted}>{new Date(item.blockTime).toLocaleString()}</span>
-              </div>
-              <span className={records.address} title={item.signer}>
-                서명자 {item.signer}
-              </span>
-              <span className={records.address} title={item.txHash}>
-                트랜잭션 {item.txHash}
-              </span>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <PageSection title="이력" titleId="request-history-title">
+      <HistoryTable items={history} caption="이력" />
+    </PageSection>
   );
 }

@@ -1,0 +1,14 @@
+/* 상세 화면: 사진과 정보 목록을 넓은 화면에서 나란히, 좁은 화면에서 위아래로 둔다. */
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 900px) {
+  .overview {
+    grid-template-columns: minmax(0, var(--photo-large-max)) minmax(0, 1fr);
+  }
+}

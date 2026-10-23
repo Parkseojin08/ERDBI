@@ -1,12 +1,57 @@
-/* 쪽 이동 줄. 이전·다음 버튼과 "현재 쪽 / 전체 쪽" 글자를 가운데 둔다. */
+/* 쪽 이동 줄. 목록 아래 가운데에 처음·이전·쪽 번호·다음·끝을 두고, 그 아래에 "현재 쪽 / 전체 쪽"을 작게 둔다. */
 
 .pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  margin-block-start: var(--space-3);
-  padding-block-start: var(--space-4);
-  border-block-start: var(--border-width) solid var(--color-border-subtle);
+  gap: var(--space-1);
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 쪽 이동 버튼은 모두 같은 작은 높이다(대상 크기 24px 이상). */
+.step,
+.number,
+.current {
+  block-size: var(--control-compact-size);
+  min-block-size: var(--control-compact-size);
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.number,
+.current {
+  min-inline-size: var(--control-compact-size);
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 현재 쪽: 강조색 바탕에 굵은 글자. 글자와 aria-current로 함께 알린다(색만으로 구분하지 않는다). */
+.current,
+.current:hover,
+.current:active {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-on-accent);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  cursor: default;
+}
+
+.status {
+  font-size: var(--font-size-xs);
 }

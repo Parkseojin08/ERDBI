@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ApiError } from "../../lib/api-client.ts";
 import type { MeResponse } from "../../lib/api-schema.ts";
 import { decideAdminAccess } from "./admin-access.ts";
-import { adminSectionLabels, adminSections, parseAdminSearch } from "./admin-search.ts";
+import { adminLegacyTarget } from "./admin-redirect.ts";
 
 const user = { name: "가", department: "나", contact: "010-1234-5678" };
 
@@ -63,18 +63,20 @@ describe("관리자 화면 접근 판정", () => {
   });
 });
 
-describe("관리자 페이지 표시 선택", () => {
-  test("첫 항목은 장비 분류 관리이고 기본값이라 주소에서 생략한다", () => {
-    expect(adminSections[0]).toBe("categories");
-    expect(adminSectionLabels.categories).toBe("장비 분류 관리");
-    expect(parseAdminSearch({})).toEqual({});
-    expect(parseAdminSearch({ section: "categories" })).toEqual({});
+describe("예전 관리자 페이지 주소(/admin) 옮기기", () => {
+  test("검색 조건이 없거나 기본값이면 장비 분류 관리로 보낸다", () => {
+    expect(adminLegacyTarget({})).toBe("/admin/categories");
+    expect(adminLegacyTarget({ section: "categories" })).toBe("/admin/categories");
   });
 
-  test("아는 항목만 받고 모르는 값은 기본 항목으로 본다", () => {
-    expect(parseAdminSearch({ section: "statistics" })).toEqual({ section: "statistics" });
-    expect(parseAdminSearch({ section: "equipment" })).toEqual({ section: "equipment" });
-    expect(parseAdminSearch({ section: "users" })).toEqual({});
-    expect(parseAdminSearch({ section: 3 })).toEqual({});
+  test("section이 장비 등록·통계면 각 화면으로 보낸다", () => {
+    expect(adminLegacyTarget({ section: "equipment" })).toBe("/equipment/new");
+    expect(adminLegacyTarget({ section: "statistics" })).toBe("/statistics");
+  });
+
+  test("모르는 값은 장비 분류 관리로 보낸다", () => {
+    expect(adminLegacyTarget({ section: "users" })).toBe("/admin/categories");
+    expect(adminLegacyTarget({ section: 3 })).toBe("/admin/categories");
+    expect(adminLegacyTarget({ section: "toString" })).toBe("/admin/categories");
   });
 });

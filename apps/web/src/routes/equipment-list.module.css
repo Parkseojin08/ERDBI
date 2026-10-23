@@ -1,12 +1,22 @@
-/* 장비 목록 전용: 검색 줄. 검색 칸이 남는 넓이를 채우고 버튼은 글자 길이만큼만 쓴다. */
+/* 장비 목록 전용: 페이지 머리 오른쪽의 검색 줄. 검색 칸이 남는 넓이를 채우고 버튼은 글자 길이만큼만 쓴다. */
 
 .searchRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-inline-size: 0;
 }
 
 .searchRow input {
   flex: 1 1 var(--size-search-min);
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+/* 검색 영역(search 요소)은 머리 오른쪽 영역 안에서 줄일 수 있게 둔다. */
+.search {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
