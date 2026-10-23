@@ -19,7 +19,7 @@ async function loginRegistered(
   wallet: TestWallet,
 ): Promise<{ access: string; refresh: string }> {
   await ctx.users.create(
-    { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+    { name: "이름", department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
     testSession(),
   );
   const { access, refresh } = await login(ctx, wallet);

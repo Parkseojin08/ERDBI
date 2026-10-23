@@ -61,7 +61,7 @@ describe("권한 확인 (로그인·가입·관리자)", () => {
 
   async function register(wallet: TestWallet, name = "홍길동"): Promise<void> {
     await ctx.users.create(
-      { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
+      { name, department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
       testSession(),
     );
   }

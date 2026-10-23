@@ -31,7 +31,7 @@ describe("신청 상세·발급 입력 경로", () => {
       {
         name,
         department: `${name} 부서`,
-        contact: `${name} 연락처`,
+        contact: "010-2222-3333",
         walletAddress: wallet.address,
       },
       testSession(),
@@ -207,7 +207,7 @@ describe("신청 상세·발급 입력 경로", () => {
         requester: {
           name: "신청자",
           department: "신청자 부서",
-          contact: "신청자 연락처",
+          contact: "010-2222-3333",
           address: owner.wallet.address,
         },
         status: "REQUESTED",

@@ -29,7 +29,7 @@ const equipmentDetail = { ...equipmentBase, available: true, pending: false };
 const requester = {
   name: "가",
   department: "나",
-  contact: "다",
+  contact: "010-1234-5678",
   address: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
 };
 const rental = {

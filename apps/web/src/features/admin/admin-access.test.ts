@@ -4,7 +4,7 @@ import type { MeResponse } from "../../lib/api-schema.ts";
 import { decideAdminAccess } from "./admin-access.ts";
 import { adminSectionLabels, adminSections, parseAdminSearch } from "./admin-search.ts";
 
-const user = { name: "가", department: "나", contact: "다" };
+const user = { name: "가", department: "나", contact: "010-1234-5678" };
 
 function me(overrides: Partial<MeResponse>): MeResponse {
   return {

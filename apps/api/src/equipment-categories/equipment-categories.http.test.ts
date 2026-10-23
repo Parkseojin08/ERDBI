@@ -16,7 +16,7 @@ describe("장비 분류 경로", () => {
   async function signIn(name: string, isAdmin: boolean): Promise<[TestWallet, string]> {
     const wallet = createTestWallet();
     await ctx.users.create(
-      { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
+      { name, department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
       testSession(),
     );
     if (isAdmin) {

@@ -74,7 +74,7 @@ describe("UsersRepository·UserSessionsRepository (PostgreSQL)", () => {
     const duplicate = newSession();
 
     const second = await repository.create(
-      { name: "다른 이름", department: "다른 부서", contact: "다른 연락처", walletAddress },
+      { name: "다른 이름", department: "다른 부서", contact: "02-123-4567", walletAddress },
       duplicate,
     );
     expect(second).toBeNull();

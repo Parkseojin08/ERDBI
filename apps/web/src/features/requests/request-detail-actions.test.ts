@@ -19,7 +19,7 @@ const detail: Pick<RentalRequestDetail, "badge" | "requester"> = {
   requester: {
     name: "가",
     department: "나",
-    contact: "다",
+    contact: "010-1234-5678",
     address: ADMIN,
   },
   badge: issuedBadge,

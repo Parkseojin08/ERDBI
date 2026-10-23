@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { ApiError } from "../../lib/api-client.ts";
 import type { ErrorCode, ProblemFieldError, SignupRequest } from "../../lib/api-schema.ts";
-import { signUp, validateSignup } from "./signup.ts";
+import { contactFormatMessage, signUp, signupInputProps, validateSignup } from "./signup.ts";
 
 const valid = { name: "홍길동", department: "장비관리팀", contact: "010-0000-0000" };
 
@@ -55,12 +55,12 @@ describe("가입 입력 검사", () => {
     });
   });
 
-  test("최대 글자 수(이름 50, 부서 100, 연락처 100)까지 받고 넘으면 거부한다", () => {
+  test("최대 글자 수(이름 50, 부서 100)까지 받고, 연락처 포함 넘으면 거부한다(길이 안내가 먼저다)", () => {
     expect(
       validateSignup({
         name: "가".repeat(50),
         department: "나".repeat(100),
-        contact: "1".repeat(100),
+        contact: "010-1234-5678",
       }).ok,
     ).toBe(true);
 
@@ -77,6 +77,40 @@ describe("가입 입력 검사", () => {
         contact: "연락처은(는) 100자까지 쓸 수 있습니다.",
       },
     });
+  });
+
+  test.each(["010-1234-5678", "011-123-4567", "02-123-4567", "031-1234-5678", " 010-0000-0000 "])(
+    "연락처 형식 허용: %s",
+    (contact) => {
+      expect(validateSignup({ ...valid, contact })).toEqual({
+        ok: true,
+        value: { ...valid, contact: contact.trim() },
+      });
+    },
+  );
+
+  test.each([
+    "010-1010101-10101",
+    "01012345678",
+    "010-12ab-5678",
+    "연락처",
+    "010 1234 5678",
+    "+82-10-1234-5678",
+  ])("연락처 형식 거부: %s (예시가 든 안내)", (contact) => {
+    expect(validateSignup({ ...valid, contact })).toEqual({
+      ok: false,
+      errors: { contact: contactFormatMessage },
+    });
+    expect(contactFormatMessage).toContain("010-1234-5678");
+  });
+
+  test("연락처 입력란은 전화번호 키패드와 예시를 보인다", () => {
+    expect(signupInputProps.contact).toEqual({
+      inputMode: "tel",
+      placeholder: "예: 010-1234-5678",
+      autoComplete: "tel",
+    });
+    expect(signupInputProps.name).toEqual({});
   });
 
   test("글자 수는 공백을 없앤 뒤에, 코드 포인트로 센다", () => {
@@ -118,6 +152,15 @@ describe("가입 요청", () => {
     await expect(signUp(api, valid)).resolves.toEqual({
       kind: "invalid",
       errors: { contact: "빈 값은 쓸 수 없다" },
+    });
+  });
+
+  test("API의 연락처 형식 오류(400)는 연락처 입력란 안내가 된다", async () => {
+    const message = "하이픈을 넣은 전화번호여야 한다(예: 010-1234-5678)";
+    const api = failingSignup(apiError(400, "validation-failed", [{ field: "contact", message }]));
+    await expect(signUp(api, valid)).resolves.toEqual({
+      kind: "invalid",
+      errors: { contact: message },
     });
   });
 

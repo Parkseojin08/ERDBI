@@ -105,6 +105,34 @@ describe("가입 정보 수정·회원 탈퇴", () => {
       expect(response.body.errors).toEqual([expect.objectContaining({ field: "name" })]);
     });
 
+    test.each(["010-1010101-10101", "01012345678", "010-12ab-5678", "연락처"])(
+      "연락처 형식이 틀리면(%s) validation-failed(400)이고 값은 그대로다",
+      async (contact) => {
+        const { wallet, access } = await registered();
+        const response = await patchMe(access, { ...VALID, contact }).expect(400);
+        expect(response.body).toMatchObject({ code: "validation-failed", instance: "/api/me" });
+        expect(response.body.errors).toEqual([
+          { field: "contact", message: "하이픈을 넣은 전화번호여야 한다(예: 010-1234-5678)" },
+        ]);
+        expect((await ctx.users.findByWalletAddress(wallet.address))?.contact).toBe(VALID.contact);
+      },
+    );
+
+    test("연락처가 공백만이면 기존 필수 규칙으로 거부한다", async () => {
+      const { access } = await registered();
+      const response = await patchMe(access, { ...VALID, contact: " 	 " }).expect(400);
+      expect(response.body.errors).toEqual([{ field: "contact", message: "빈 값은 쓸 수 없다" }]);
+    });
+
+    test.each(["02-123-4567", " 031-1234-5678 "])(
+      "연락처 형식에 맞으면(%s) 앞뒤 공백을 없애고 저장한다",
+      async (contact) => {
+        const { access } = await registered();
+        const response = await patchMe(access, { ...VALID, contact }).expect(200);
+        expect(response.body.contact).toBe(contact.trim());
+      },
+    );
+
     test("길이가 DB 정의(이름 50자)를 넘으면 validation-failed(400)", async () => {
       const { access } = await registered();
       const response = await patchMe(access, { ...VALID, name: "가".repeat(51) }).expect(400);

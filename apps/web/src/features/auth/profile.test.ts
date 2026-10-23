@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { ApiError } from "../../lib/api-client.ts";
 import type { ErrorCode } from "../../lib/api-schema.ts";
 import { saveProfile } from "./profile.ts";
+import { contactFormatMessage } from "./signup.ts";
 import { withdraw } from "./withdraw.ts";
 
 function apiError(code: ErrorCode, status: number, errors?: { field: string; message: string }[]) {
@@ -15,11 +16,11 @@ function apiError(code: ErrorCode, status: number, errors?: { field: string; mes
   });
 }
 
-const input = { name: " 가 ", department: "나", contact: "다" };
+const input = { name: " 가 ", department: "나", contact: "010-1234-5678" };
 
 describe("내 정보 수정", () => {
   test("공백을 없앤 값으로 저장한다", async () => {
-    const profile = { name: "가", department: "나", contact: "다" };
+    const profile = { name: "가", department: "나", contact: "010-1234-5678" };
     const api = { updateProfile: vi.fn(async () => profile) };
     expect(await saveProfile(api, input)).toEqual({ kind: "ok", profile });
     expect(api.updateProfile).toHaveBeenCalledWith(profile);
@@ -30,6 +31,31 @@ describe("내 정보 수정", () => {
     const result = await saveProfile(api, { ...input, contact: "  " });
     expect(result.kind).toBe("invalid");
     expect(api.updateProfile).not.toHaveBeenCalled();
+  });
+
+  test.each(["010-1010101-10101", "01012345678", "010-12ab-5678"])(
+    "연락처 형식이 틀리면(%s) 요청하지 않고 예시가 든 안내를 돌려준다",
+    async (contact) => {
+      const api = { updateProfile: vi.fn() };
+      expect(await saveProfile(api, { ...input, contact })).toEqual({
+        kind: "invalid",
+        errors: { contact: contactFormatMessage },
+      });
+      expect(api.updateProfile).not.toHaveBeenCalled();
+    },
+  );
+
+  test("API의 연락처 형식 오류(400)는 연락처 항목 오류가 된다", async () => {
+    const message = "하이픈을 넣은 전화번호여야 한다(예: 010-1234-5678)";
+    const api = {
+      updateProfile: vi.fn(async () => {
+        throw apiError("validation-failed", 400, [{ field: "contact", message }]);
+      }),
+    };
+    expect(await saveProfile(api, input)).toEqual({
+      kind: "invalid",
+      errors: { contact: message },
+    });
   });
 
   test("API 입력 검증 오류는 항목별 오류가 된다", async () => {

@@ -5,7 +5,7 @@ import { visibleMenu } from "./menu.ts";
 const user = {
   name: "가",
   department: "나",
-  contact: "다",
+  contact: "010-1234-5678",
 };
 
 function me(overrides: Partial<MeResponse>): MeResponse {

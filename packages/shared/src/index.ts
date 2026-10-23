@@ -12,6 +12,12 @@ export {
   type SyncStateRow,
 } from "./badge.ts";
 export {
+  CONTACT_EXAMPLE,
+  CONTACT_PATTERN,
+  CONTACT_PATTERN_SOURCE,
+  isValidContact,
+} from "./contact.ts";
+export {
   type BadgeLogInput,
   badgeEventTypeOf,
   type DecodedBadgeEvent,

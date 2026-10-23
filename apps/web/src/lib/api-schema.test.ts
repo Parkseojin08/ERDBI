@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { CONTACT_PATTERN_SOURCE } from "@erbdi/shared";
 import { describe, expect, test } from "vitest";
 import { endpoints, errorCodes, isModel, schemas, signupMaxLength } from "./api-schema.ts";
 
@@ -9,6 +10,7 @@ interface SpecProperty {
   nullable?: boolean;
   enum?: string[];
   maxLength?: number;
+  pattern?: string;
   $ref?: string;
   allOf?: { $ref: string }[];
   items?: { $ref?: string; type?: string; enum?: string[] };
@@ -91,6 +93,14 @@ describe("스키마 서술", () => {
       contact: properties.contact?.maxLength,
     });
   });
+
+  test.each(["SignupRequest", "ProfileRequest"])(
+    "%s의 연락처 pattern이 웹 사전 검사의 정규식(@erbdi/shared)과 같다",
+    (name) => {
+      const contact = spec.components.schemas[name]?.properties?.contact;
+      expect(contact?.pattern).toBe(CONTACT_PATTERN_SOURCE);
+    },
+  );
 });
 
 describe("엔드포인트", () => {
@@ -127,7 +137,7 @@ describe("엔드포인트", () => {
 });
 
 describe("isModel", () => {
-  const user = { id: "0199", name: "가", department: "나", contact: "다" };
+  const user = { id: "0199", name: "가", department: "나", contact: "010-1234-5678" };
   const me = { address: "0xabc", registered: true, isAdmin: false, user };
 
   test("서술과 맞는 값을 받아들인다(null 허용 참조, 선택 필드, 배열 포함)", () => {

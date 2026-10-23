@@ -1,7 +1,9 @@
 // 가입 입력 검사와 가입 요청(POST /api/me).
 // API와 같은 규칙이다: 앞뒤 공백을 없앤 뒤 1자 이상, 이름 50자·부서 100자·연락처 100자 이하.
+// 연락처는 하이픈을 넣은 국내 전화번호다(정규식은 @erbdi/shared, API·DB CHECK와 같다).
 // 최종 검사는 API가 하고, 여기서는 보내기 전에 미리 알려 준다.
 
+import { CONTACT_EXAMPLE, isValidContact } from "@erbdi/shared";
 import { type ApiClient, ApiError } from "../../lib/api-client.ts";
 import { type MeResponse, type SignupRequest, signupMaxLength } from "../../lib/api-schema.ts";
 import { describeError } from "../../lib/error-messages.ts";
@@ -16,6 +18,19 @@ export const signupLabels: Record<SignupField, string> = {
 };
 
 export type SignupErrors = Partial<Record<SignupField, string>>;
+
+/** 연락처 형식이 틀렸을 때의 안내. */
+export const contactFormatMessage = `연락처는 하이픈을 넣은 전화번호로 입력하세요. 예: ${CONTACT_EXAMPLE}, 02-123-4567`;
+
+/** 입력란별 추가 속성. 연락처는 전화번호 키패드와 예시를 보인다. */
+export const signupInputProps: Record<
+  SignupField,
+  { inputMode?: "tel"; placeholder?: string; autoComplete?: string }
+> = {
+  name: {},
+  department: {},
+  contact: { inputMode: "tel", placeholder: `예: ${CONTACT_EXAMPLE}`, autoComplete: "tel" },
+};
 
 export type SignupValidation =
   | { ok: true; value: SignupRequest }
@@ -42,6 +57,8 @@ export function validateSignup(input: Record<SignupField, string>): SignupValida
     } else if (lengthOf(trimmed) > signupMaxLength[field]) {
       errors[field] =
         `${signupLabels[field]}은(는) ${signupMaxLength[field]}자까지 쓸 수 있습니다.`;
+    } else if (field === "contact" && !isValidContact(trimmed)) {
+      errors[field] = contactFormatMessage;
     }
   }
   return Object.keys(errors).length === 0 ? { ok: true, value } : { ok: false, errors };

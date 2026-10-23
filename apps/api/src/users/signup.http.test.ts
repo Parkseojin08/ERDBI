@@ -109,11 +109,22 @@ describe("POST /api/me (가입)", () => {
     ["이름이 공백만", { ...VALID, name: "   " }, "name"],
     ["부서가 공백만", { ...VALID, department: " \t " }, "department"],
     ["연락처가 전각 공백만", { ...VALID, contact: "　" }, "contact"],
-    ["이름 없음", { department: "장비팀", contact: "010" }, "name"],
+    ["이름 없음", { department: "장비팀", contact: "010-1234-5678" }, "name"],
     ["이름이 null", { ...VALID, name: null }, "name"],
     ["이름 51자", { ...VALID, name: "가".repeat(51) }, "name"],
     ["부서 101자", { ...VALID, department: "가".repeat(101) }, "department"],
     ["연락처 101자", { ...VALID, contact: "1".repeat(101) }, "contact"],
+    ["연락처가 빈 값", { ...VALID, contact: "" }, "contact"],
+    [
+      "연락처 형식: 가운데·끝 자리가 너무 김",
+      { ...VALID, contact: "010-1010101-10101" },
+      "contact",
+    ],
+    ["연락처 형식: 하이픈 없음", { ...VALID, contact: "01012345678" }, "contact"],
+    ["연락처 형식: 문자 포함", { ...VALID, contact: "010-12ab-5678" }, "contact"],
+    ["연락처 형식: 한글", { ...VALID, contact: "연락처" }, "contact"],
+    ["연락처 형식: 0으로 시작하지 않음", { ...VALID, contact: "110-1234-5678" }, "contact"],
+    ["연락처 형식: 숫자가 아닌 값", { ...VALID, contact: 1012345678 }, "contact"],
   ])("%s: 거부하고 행을 만들지 않는다", async (_name, body, field) => {
     const wallet = createTestWallet();
     const { access } = await login(ctx, wallet);
@@ -124,13 +135,38 @@ describe("POST /api/me (가입)", () => {
     expect(await ctx.users.findByWalletAddress(wallet.address)).toBeNull();
   });
 
-  test("길이 상한까지는 받는다(이름 50자, 부서·연락처 100자)", async () => {
+  test("길이 상한까지는 받는다(이름 50자, 부서 100자)", async () => {
     const { access } = await login(ctx, createTestWallet());
     await signup(access, {
       name: "가".repeat(50),
       department: "나".repeat(100),
-      contact: "1".repeat(100),
+      contact: "010-1234-5678",
     }).expect(201);
+  });
+
+  test.each(["010-1234-5678", "011-123-4567", "02-123-4567", "031-1234-5678"])(
+    "연락처 형식 허용: %s",
+    async (contact) => {
+      const wallet = createTestWallet();
+      const { access } = await login(ctx, wallet);
+      await signup(access, { ...VALID, contact }).expect(201);
+      expect((await ctx.users.findByWalletAddress(wallet.address))?.contact).toBe(contact);
+    },
+  );
+
+  test("연락처 형식 오류 메시지에는 예시가 있고, 빈 값은 기존 필수 규칙 메시지다", async () => {
+    const wrong = await signup((await login(ctx, createTestWallet())).access, {
+      ...VALID,
+      contact: "010-1010101-10101",
+    }).expect(400);
+    expect(wrong.body.errors).toEqual([
+      { field: "contact", message: "하이픈을 넣은 전화번호여야 한다(예: 010-1234-5678)" },
+    ]);
+    const empty = await signup((await login(ctx, createTestWallet())).access, {
+      ...VALID,
+      contact: "   ",
+    }).expect(400);
+    expect(empty.body.errors).toEqual([{ field: "contact", message: "빈 값은 쓸 수 없다" }]);
   });
 
   test("본문의 지갑 주소·역할 같은 다른 필드는 받지 않는다", async () => {

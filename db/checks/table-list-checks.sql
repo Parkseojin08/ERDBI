@@ -1,5 +1,5 @@
 -- DB 테이블 목록(Notion) 5절 확인 항목 재실행 스크립트.
--- 마이그레이션(0001·0002·0004·0005·0006)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
+-- 마이그레이션(0001·0002·0004·0005·0006·0007)을 적용한 빈 DB에서 실행한다. 각 항목의 기대 결과(SQLSTATE 등)를 판정해
 -- PASS/FAIL을 NOTICE로 출력하고, FAIL이 하나라도 있으면 마지막에 예외를 낸다.
 -- 모든 작업은 한 트랜잭션 안에서 하고 끝에서 ROLLBACK하므로 데이터·임시 객체를 남기지 않는다.
 -- 실행: npm run db:check  또는  psql -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/checks/table-list-checks.sql
@@ -69,7 +69,7 @@ DECLARE
   v_id UUID;
 BEGIN
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인1', '부서', '연락처', '0x' || repeat('1', 40)) RETURNING id INTO v_id;
+  VALUES ('확인1', '부서', '010-1234-5678', '0x' || repeat('1', 40)) RETURNING id INTO v_id;
   PERFORM pg_temp.record('users 기본 식별자 UUID 버전', '7', uuid_extract_version(v_id)::TEXT);
 END;
 $$;
@@ -77,12 +77,12 @@ $$;
 -- 2. 같은 지갑 주소의 사용자 2명
 SELECT pg_temp.expect('같은 지갑 주소의 사용자 2명', '거부 (23505)', format(
   'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
-  '확인1-중복', '부서', '연락처', '0x' || repeat('1', 40)));
+  '확인1-중복', '부서', '010-1234-5678', '0x' || repeat('1', 40)));
 
 -- 3. 대문자 지갑 주소
 SELECT pg_temp.expect('대문자 지갑 주소', '거부 (23514)', format(
   'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
-  '확인2', '부서', '연락처', '0x' || repeat('A', 40)));
+  '확인2', '부서', '010-1234-5678', '0x' || repeat('A', 40)));
 
 -- 4. 대소문자 섞인 체크섬 주소의 배지
 SELECT pg_temp.expect('대소문자 섞인 체크섬 주소의 배지', '거부 (23514)', format(
@@ -147,7 +147,7 @@ DECLARE
   v_result    TEXT;
 BEGIN
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인5', '부서', '연락처', '0x' || repeat('5', 40)) RETURNING id INTO v_user;
+  VALUES ('확인5', '부서', '010-1234-5678', '0x' || repeat('5', 40)) RETURNING id INTO v_user;
   INSERT INTO equipment (name) VALUES ('확인 장비 상태') RETURNING id INTO v_equipment;
   INSERT INTO request (user_id, equipment_id, reason) VALUES (v_user, v_equipment, '사유1')
     RETURNING id INTO v_req_wait;
@@ -237,7 +237,7 @@ DECLARE
   v_absolute INTEGER;
 BEGIN
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인6', '부서', '연락처', '0x' || repeat('6', 40))
+  VALUES ('확인6', '부서', '010-1234-5678', '0x' || repeat('6', 40))
   RETURNING id INTO v_user;
   INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
   VALUES (v_user, v_old, now() + interval '7 days', now() + interval '30 days')
@@ -291,7 +291,7 @@ DECLARE
   v_user UUID;
 BEGIN
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인7', '부서', '연락처', '0x' || repeat('7', 40))
+  VALUES ('확인7', '부서', '010-1234-5678', '0x' || repeat('7', 40))
   RETURNING id INTO v_user;
   PERFORM pg_temp.expect('세션 refresh 해시 없음', '거부 (23502)', format(
     'INSERT INTO user_session (user_id, expires_at, absolute_expires_at) VALUES (%L, now(), now())',
@@ -328,7 +328,7 @@ $$;
 -- 23. 짧은 지갑 주소(41자)
 SELECT pg_temp.expect('짧은 지갑 주소(41자)', '거부 (23514)', format(
   'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
-  '확인9', '부서', '연락처', '0x' || repeat('9', 39)));
+  '확인9', '부서', '010-1234-5678', '0x' || repeat('9', 39)));
 
 -- 24. 뒤에 공백 1개 붙은 지갑 주소(43자): 저장되고 공백은 잘림
 DO $$
@@ -338,7 +338,7 @@ DECLARE
 BEGIN
   v_result := pg_temp.try_exec(format(
     'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
-    '확인10', '부서', '연락처', '0x' || repeat('0', 39) || 'f '));
+    '확인10', '부서', '010-1234-5678', '0x' || repeat('0', 39) || 'f '));
   SELECT wallet_address INTO v_stored FROM users WHERE name = '확인10';
   PERFORM pg_temp.record('뒤에 공백 1개 붙은 지갑 주소(43자)', '저장, 42자',
     v_result || CASE WHEN v_stored IS NULL THEN '' ELSE ', ' || length(v_stored) || '자' END);
@@ -436,12 +436,12 @@ BEGIN
   PERFORM pg_temp.record('0004 users.is_user 형식', 'boolean NOT NULL true', coalesce(v_is_user, '없음'));
 
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인11', '부서', '연락처', '0x' || repeat('b', 40));
+  VALUES ('확인11', '부서', '010-1234-5678', '0x' || repeat('b', 40));
   SELECT is_user::TEXT INTO v_user_flag FROM users WHERE wallet_address = '0x' || repeat('b', 40);
   PERFORM pg_temp.record('0004 is_user 생략한 사용자 (기본값)', 'true', coalesce(v_user_flag, '없음'));
   PERFORM pg_temp.expect('0004 is_user NULL', '거부 (23502)', format(
     'INSERT INTO users (name, department, contact, wallet_address, is_user) VALUES (%L, %L, %L, %L, NULL)',
-    '확인12', '부서', '연락처', '0x' || repeat('c', 40)));
+    '확인12', '부서', '010-1234-5678', '0x' || repeat('c', 40)));
 END;
 $$;
 
@@ -512,7 +512,7 @@ BEGIN
   PERFORM pg_temp.record('0006 user_session_user_id_idx', '1', v_index::TEXT);
 
   INSERT INTO users (name, department, contact, wallet_address)
-  VALUES ('확인13', '부서', '연락처', '0x' || repeat('d', 40))
+  VALUES ('확인13', '부서', '010-1234-5678', '0x' || repeat('d', 40))
   RETURNING id INTO v_user;
   INSERT INTO user_session (user_id, refresh_token_hash, expires_at, absolute_expires_at)
   VALUES (v_user, repeat('1', 64), now() + interval '7 days', now() + interval '30 days')
@@ -526,6 +526,42 @@ BEGIN
   DELETE FROM users WHERE id = v_user;
   SELECT count(*) INTO v_after FROM user_session WHERE user_id = v_user;
   PERFORM pg_temp.record('0006 사용자 행 삭제 뒤 세션 수', '0', v_after::TEXT);
+END;
+$$;
+
+-- 0007 연락처 형식 (사용자 요청 2026-10-23): 하이픈을 넣은 국내 전화번호만 저장한다
+DO $$
+DECLARE
+  v_check   INTEGER;
+  v_allowed TEXT[] := ARRAY['010-1234-5678', '011-123-4567', '02-123-4567', '031-1234-5678'];
+  v_denied  TEXT[] := ARRAY['010-1010101-10101', '01012345678', '010-12ab-5678', '연락처', '',
+                            ' 010-1234-5678', '110-1234-5678', '+82-10-1234-5678',
+                            '０１０-１２３４-５６７８'];
+  v_value   TEXT;
+  v_no      INTEGER := 0;
+BEGIN
+  SELECT count(*) INTO v_check FROM pg_constraint
+   WHERE conrelid = 'users'::regclass AND contype = 'c' AND conname = 'users_contact_format_check'
+     AND pg_get_constraintdef(oid) LIKE '%^0[0-9]{1,2}-[0-9]{3,4}-[0-9]{4}$%';
+  PERFORM pg_temp.record('0007 users_contact_format_check 정규식', '1', v_check::TEXT);
+
+  FOREACH v_value IN ARRAY v_allowed LOOP
+    v_no := v_no + 1;
+    PERFORM pg_temp.expect(format('0007 연락처 허용 %L', v_value), '저장', format(
+      'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+      '확인14', '부서', v_value, '0x' || lpad(v_no::TEXT, 40, 'e')));
+  END LOOP;
+
+  FOREACH v_value IN ARRAY v_denied LOOP
+    v_no := v_no + 1;
+    PERFORM pg_temp.expect(format('0007 연락처 거부 %L', v_value), '거부 (23514)', format(
+      'INSERT INTO users (name, department, contact, wallet_address) VALUES (%L, %L, %L, %L)',
+      '확인15', '부서', v_value, '0x' || lpad(v_no::TEXT, 40, 'e')));
+  END LOOP;
+
+  PERFORM pg_temp.expect('0007 정보 수정으로 형식이 틀린 연락처', '거부 (23514)', format(
+    'UPDATE users SET contact = %L WHERE wallet_address = %L',
+    '010-1010101-10101', '0x' || lpad('1', 40, 'e')));
 END;
 $$;
 

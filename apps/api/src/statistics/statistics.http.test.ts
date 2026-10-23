@@ -19,7 +19,7 @@ describe("통계 경로", () => {
     ] as const) {
       const wallet: TestWallet = createTestWallet();
       await ctx.users.create(
-        { name, department: "부서", contact: "연락처", walletAddress: wallet.address },
+        { name, department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
         testSession(),
       );
       if (isAdmin) {

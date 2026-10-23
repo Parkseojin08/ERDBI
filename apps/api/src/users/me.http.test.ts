@@ -117,7 +117,7 @@ describe("GET /api/me", () => {
   test("refresh token을 access 쿠키에 넣어도 통하지 않는다", async () => {
     const wallet = createTestWallet();
     await ctx.users.create(
-      { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
+      { name: "이름", department: "부서", contact: "010-1234-5678", walletAddress: wallet.address },
       testSession(),
     );
     const { refresh } = await login(ctx, wallet);
