@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { decodeJwt } from "jose";
+import { decodeJwt, SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testSession } from "../testing/fakes.ts";
@@ -47,6 +47,17 @@ async function expectLoggedOut(pending: request.Test): Promise<void> {
       samesite: "Strict",
     },
   });
+}
+
+/** 진짜 refresh 비밀값으로 서명했지만 sub(지갑 주소)와 sid(세션)의 주인이 다른 토큰 */
+function mixedRefresh(ctx: TestApp, subject: string, sessionId: string): Promise<string> {
+  return new SignJWT({ sid: sessionId })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(subject)
+    .setJti("00000000-0000-4000-8000-0000000000aa")
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(new TextEncoder().encode(ctx.config.jwtRefreshSecret));
 }
 
 /** refresh가 가리키는 세션 식별자 */
@@ -138,6 +149,23 @@ describe("POST /api/auth/logout", () => {
 
   test("쿠키가 없어도 204이고 쿠키를 지운다", async () => {
     await expectLoggedOut(postLogout(ctx, {}));
+  });
+
+  test("sub와 sid의 주인이 다른 refresh로 로그아웃해도 남의 세션은 남는다", async () => {
+    const owner = createTestWallet();
+    const ownerSession = await loginRegistered(ctx, owner);
+    const other = createTestWallet();
+    const otherSession = await loginRegistered(ctx, other);
+    const mixed = await mixedRefresh(ctx, other.address, sessionIdOf(ownerSession.refresh));
+
+    await expectLoggedOut(postLogout(ctx, { erbdi_refresh: mixed }));
+    expect(ctx.users.session(sessionIdOf(ownerSession.refresh))).toBeDefined();
+    // 토큰의 sub 쪽 사용자의 세션도 건드리지 않는다(sid가 그 사용자 것이 아니다).
+    expect(ctx.users.session(sessionIdOf(otherSession.refresh))).toBeDefined();
+
+    // 자기 세션은 지금처럼 지워진다.
+    await expectLoggedOut(postLogout(ctx, { erbdi_refresh: ownerSession.refresh }));
+    expect(ctx.users.session(sessionIdOf(ownerSession.refresh))).toBeUndefined();
   });
 
   test("위조한 쿠키로는 다른 사용자를 로그아웃시킬 수 없다", async () => {

@@ -80,7 +80,7 @@ export class AuthService {
       session.absoluteExpiresAt,
     );
     if (!(await this.sessions.rotate(presented.sessionId, presented.hash, next))) {
-      await this.sessions.delete(presented.sessionId);
+      await this.sessions.delete(presented.sessionId, presented.address);
       throw new ProblemException("refresh-token-invalid");
     }
     return { access: await this.tokens.issueAccessToken(presented.address), refresh: next };
@@ -99,7 +99,8 @@ export class AuthService {
     const presented =
       typeof refreshToken === "string" ? await this.tokens.verifyRefreshToken(refreshToken) : null;
     if (presented !== null) {
-      await this.sessions.delete(presented.sessionId);
+      // 세션 주인이 토큰의 지갑 주소와 다르면 지우지 않는다(남의 세션은 그 주인의 유휴 만료로 정리된다).
+      await this.sessions.delete(presented.sessionId, presented.address);
     }
   }
 }

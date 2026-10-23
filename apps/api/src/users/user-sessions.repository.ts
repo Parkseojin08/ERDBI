@@ -55,8 +55,15 @@ export class UserSessionsRepository {
     return rowCount === 1;
   }
 
-  /** 로그아웃·재사용 감지·만료: 그 세션 행만 지운다. 같은 사용자의 다른 세션은 그대로다. */
-  async delete(sessionId: string): Promise<void> {
-    await this.pool.query("DELETE FROM user_session WHERE id = $1", [sessionId]);
+  /**
+   * 로그아웃·로그인 때 이전 세션 정리·재사용 감지·만료: 그 세션 행만 지운다. 같은 사용자의 다른 세션은 그대로다.
+   * 세션 주인이 refresh의 지갑 주소(sub)와 같을 때만 지운다. 주인이 다르면 아무것도 지우지 않는다.
+   */
+  async delete(sessionId: string, walletAddress: LowercaseAddress): Promise<void> {
+    await this.pool.query(
+      `DELETE FROM user_session
+       WHERE id = $1 AND user_id = (SELECT id FROM users WHERE wallet_address = $2)`,
+      [sessionId, walletAddress],
+    );
   }
 }

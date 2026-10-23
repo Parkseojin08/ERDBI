@@ -216,8 +216,10 @@ export class InMemoryUserSessionsRepository
     return Promise.resolve(true);
   }
 
-  delete(sessionId: string): Promise<void> {
-    this.users.sessionRows.delete(sessionId);
+  delete(sessionId: string, walletAddress: LowercaseAddress): Promise<void> {
+    if (this.users.session(sessionId)?.walletAddress === walletAddress) {
+      this.users.sessionRows.delete(sessionId);
+    }
     return Promise.resolve();
   }
 }

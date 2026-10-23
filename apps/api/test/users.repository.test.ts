@@ -219,12 +219,16 @@ describe("UsersRepository·UserSessionsRepository (PostgreSQL)", () => {
       const browserB = newSession();
       await repository.startSession(walletAddress, browserB);
 
-      await sessions.delete(browserA.sessionId);
+      // 주인이 다른 지갑 주소로는 지워지지 않는다.
+      await sessions.delete(browserA.sessionId, randomAddress());
+      expect(await sessionRows(pool, walletAddress)).toEqual([rowOf(browserA), rowOf(browserB)]);
+
+      await sessions.delete(browserA.sessionId, walletAddress);
       expect(await sessionRows(pool, walletAddress)).toEqual([rowOf(browserB)]);
       expect(await sessions.rotate(browserA.sessionId, browserA.hash, newSession())).toBe(false);
       expect(await sessions.find(browserA.sessionId, walletAddress)).toBeNull();
       // 없는 세션을 지워도 오류가 아니다.
-      await sessions.delete(browserA.sessionId);
+      await sessions.delete(browserA.sessionId, walletAddress);
     });
   });
 });

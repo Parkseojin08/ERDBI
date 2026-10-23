@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { decodeJwt } from "jose";
+import { decodeJwt, SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { testSession } from "../testing/fakes.ts";
@@ -14,6 +14,17 @@ import {
 import { buildSiweMessage, createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
 import { hashRefreshToken } from "./token.service.ts";
+
+/** 진짜 refresh 비밀값으로 서명했지만 sub(지갑 주소)와 sid(세션)의 주인이 다른 토큰 */
+function mixedRefresh(ctx: TestApp, subject: string, sessionId: string): Promise<string> {
+  return new SignJWT({ sid: sessionId })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(subject)
+    .setJti("00000000-0000-4000-8000-0000000000aa")
+    .setIssuedAt()
+    .setExpirationTime("7d")
+    .sign(new TextEncoder().encode(ctx.config.jwtRefreshSecret));
+}
 
 /** 주소의 첫 영문자 대소문자를 뒤집어 EIP-55 체크섬을 틀리게 한다. */
 const flipFirstLetterCase = (address: string) =>
@@ -169,6 +180,44 @@ describe("POST /api/auth/login", () => {
       expect(ctx.users.session(String(decodeJwt(next).sid))).toBeDefined();
       // 다른 브라우저의 세션은 그대로다.
       expect(ctx.users.session(String(decodeJwt(other.refresh ?? "").sid))).toBeDefined();
+    });
+
+    test("다른 지갑의 진짜 refresh 쿠키가 남은 브라우저에서 로그인하면 그 세션(sub가 주인)을 끝낸다", async () => {
+      const previous = createTestWallet();
+      await register(previous);
+      const left = await login(ctx, previous);
+      const kept = await login(ctx, previous);
+      const wallet = createTestWallet();
+      await register(wallet);
+
+      const response = await postLogin(ctx, await prepareLogin(ctx, wallet))
+        .set("Cookie", cookieHeader({ erbdi_refresh: left.refresh ?? "" }))
+        .expect(200);
+      const next = parseSetCookies(response).erbdi_refresh?.value ?? "";
+
+      // 쿠키의 sub(앞 지갑)가 그 세션의 주인이므로 이 브라우저의 앞 세션은 지운다. 쿠키는 새 지갑 것으로 바뀐다.
+      expect(ctx.users.session(String(decodeJwt(left.refresh ?? "").sid))).toBeUndefined();
+      expect(decodeJwt(next).sub).toBe(wallet.address);
+      expect(ctx.users.session(String(decodeJwt(next).sid))?.walletAddress).toBe(wallet.address);
+      // 앞 지갑의 다른 브라우저 세션은 그대로다.
+      expect(ctx.users.session(String(decodeJwt(kept.refresh ?? "").sid))).toBeDefined();
+    });
+
+    test("sub와 sid의 주인이 다른 refresh를 실어 로그인해도 남의 세션은 남는다", async () => {
+      const owner = createTestWallet();
+      await register(owner);
+      const ownerSession = await login(ctx, owner);
+      const ownerSid = String(decodeJwt(ownerSession.refresh ?? "").sid);
+      const wallet = createTestWallet();
+      await register(wallet);
+
+      await postLogin(ctx, await prepareLogin(ctx, wallet))
+        .set(
+          "Cookie",
+          cookieHeader({ erbdi_refresh: await mixedRefresh(ctx, wallet.address, ownerSid) }),
+        )
+        .expect(200);
+      expect(ctx.users.session(ownerSid)?.walletAddress).toBe(owner.address);
     });
 
     test("로그인 서명이 틀리면 실린 refresh의 세션을 끝내지 않는다", async () => {
