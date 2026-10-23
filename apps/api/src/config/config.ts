@@ -26,7 +26,10 @@ export interface AppConfig {
   readonly jwtAccessSecret: string;
   readonly jwtRefreshSecret: string;
   readonly accessTokenTtlMs: number;
+  /** refresh 유휴 만료: 회전할 때마다 이만큼 늘어난다(절대 만료를 넘지 않는다) */
   readonly refreshTokenTtlMs: number;
+  /** refresh 절대 만료: 세션(로그인)을 만든 때부터. 지나면 다시 지갑 서명으로 로그인한다 */
+  readonly refreshAbsoluteTtlMs: number;
   readonly nonceTtlMs: number;
   readonly r2: R2Config;
   /** 장비 사진 크기 상한(바이트) */
@@ -47,6 +50,7 @@ const DEFAULTS = {
   WEB_ORIGIN: "http://localhost:5173",
   ACCESS_TOKEN_TTL: "15m",
   REFRESH_TOKEN_TTL: "7d",
+  REFRESH_ABSOLUTE_TTL: "30d",
   NONCE_TTL: "5m",
   // 5 MiB (2026-10-13 결정)
   PHOTO_MAX_BYTES: "5242880",
@@ -59,8 +63,8 @@ const DURATION_UNITS_MS: Readonly<Record<string, number>> = {
   d: 86_400_000,
 };
 
-/** JWT 비밀값 최소 길이(HS256 키 256비트 = 32바이트) */
-const MIN_SECRET_LENGTH = 32;
+/** JWT 비밀값 형식: 16진수 64자 이상(256비트 이상, HS256 키 길이). 생성법은 apps/api/.env.example */
+const SECRET_PATTERN = /^[0-9a-f]{64,}$/i;
 
 /** "15m", "7d", "30s" 같은 값을 밀리초로 바꾼다. */
 export function parseDuration(name: string, value: string): number {
@@ -102,8 +106,8 @@ function readInteger(
 
 function readSecret(env: Env, name: string): string {
   const value = readRequired(env, name);
-  if (value.length < MIN_SECRET_LENGTH) {
-    throw new ConfigError(`${name}: ${MIN_SECRET_LENGTH}자 이상이어야 한다`);
+  if (!SECRET_PATTERN.test(value)) {
+    throw new ConfigError(`${name}: 16진수 64자(256비트) 이상이어야 한다`);
   }
   return value;
 }
@@ -157,6 +161,7 @@ export function loadConfig(env: Env): AppConfig {
     jwtRefreshSecret,
     accessTokenTtlMs: parseDuration("ACCESS_TOKEN_TTL", read(env, "ACCESS_TOKEN_TTL")),
     refreshTokenTtlMs: parseDuration("REFRESH_TOKEN_TTL", read(env, "REFRESH_TOKEN_TTL")),
+    refreshAbsoluteTtlMs: parseDuration("REFRESH_ABSOLUTE_TTL", read(env, "REFRESH_ABSOLUTE_TTL")),
     nonceTtlMs: parseDuration("NONCE_TTL", read(env, "NONCE_TTL")),
     r2: readR2(env),
     photoMaxBytes: readInteger(env, "PHOTO_MAX_BYTES", Number.MAX_SAFE_INTEGER),

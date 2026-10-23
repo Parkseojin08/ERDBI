@@ -15,8 +15,8 @@ const OUTPUT = join(import.meta.dirname, "..", "openapi.json");
 const config = loadConfig({
   CONTRACT_ADDRESS: `0x${"0".repeat(40)}`,
   DATABASE_URL: "postgres://unused:unused@127.0.0.1:1/unused",
-  JWT_ACCESS_SECRET: "openapi-generate-access-placeholder!",
-  JWT_REFRESH_SECRET: "openapi-generate-refresh-placeholder",
+  JWT_ACCESS_SECRET: "a".repeat(64),
+  JWT_REFRESH_SECRET: "b".repeat(64),
   R2_ACCOUNT_ID: "0".repeat(32),
   R2_ACCESS_KEY_ID: "unused",
   R2_SECRET_ACCESS_KEY: "unused",

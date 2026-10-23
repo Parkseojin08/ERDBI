@@ -3,6 +3,7 @@ import type { LowercaseHash } from "@erbdi/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import type { BadgeLogEntry } from "../infra/chain/chain.service.ts";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -38,7 +39,7 @@ describe("트랜잭션 판정 경로", () => {
     const wallet = createTestWallet();
     await ctx.users.create(
       { name: "대여자", department: "부서", contact: "연락처", walletAddress: wallet.address },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      testSession(),
     );
     access = (await login(ctx, wallet)).access;
   });

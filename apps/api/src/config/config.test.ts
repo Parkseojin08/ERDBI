@@ -4,8 +4,8 @@ import { ConfigError, loadConfig, parseDuration } from "./config.ts";
 const REQUIRED = {
   CONTRACT_ADDRESS: "0x5fbdb2315678afecb367f032d93f642f64180aa3",
   DATABASE_URL: "postgres://user:pw@127.0.0.1:5432/erbdi",
-  JWT_ACCESS_SECRET: "a".repeat(32),
-  JWT_REFRESH_SECRET: "b".repeat(32),
+  JWT_ACCESS_SECRET: "a".repeat(64),
+  JWT_REFRESH_SECRET: "b".repeat(64),
   R2_ACCOUNT_ID: "0123456789abcdef0123456789abcdef",
   R2_ACCESS_KEY_ID: "access-key-id",
   R2_SECRET_ACCESS_KEY: "secret-access-key",
@@ -25,6 +25,7 @@ describe("loadConfig", () => {
       jwtRefreshSecret: REQUIRED.JWT_REFRESH_SECRET,
       accessTokenTtlMs: 15 * 60_000,
       refreshTokenTtlMs: 7 * 86_400_000,
+      refreshAbsoluteTtlMs: 30 * 86_400_000,
       nonceTtlMs: 5 * 60_000,
       r2: {
         accountId: REQUIRED.R2_ACCOUNT_ID,
@@ -42,6 +43,8 @@ describe("loadConfig", () => {
       API_PORT: "3100",
       WEB_ORIGIN: "http://127.0.0.1:5173",
       ACCESS_TOKEN_TTL: "30s",
+      REFRESH_TOKEN_TTL: "1d",
+      REFRESH_ABSOLUTE_TTL: "14d",
       NONCE_TTL: "2m",
       PHOTO_MAX_BYTES: "1048576",
     });
@@ -49,12 +52,17 @@ describe("loadConfig", () => {
     expect(config.apiPort).toBe(3100);
     expect(config.webOrigin).toBe("http://127.0.0.1:5173");
     expect(config.accessTokenTtlMs).toBe(30_000);
+    expect(config.refreshTokenTtlMs).toBe(86_400_000);
+    expect(config.refreshAbsoluteTtlMs).toBe(14 * 86_400_000);
     expect(config.nonceTtlMs).toBe(120_000);
   });
 
   test.each([
     ["JWT 비밀값 없음", { JWT_ACCESS_SECRET: undefined }],
     ["JWT 비밀값이 짧음", { JWT_REFRESH_SECRET: "short" }],
+    ["JWT 비밀값이 16진수 63자", { JWT_ACCESS_SECRET: "c".repeat(63) }],
+    ["JWT 비밀값이 64자지만 16진수가 아님", { JWT_REFRESH_SECRET: "g".repeat(64) }],
+    ["JWT 비밀값이 이전 기준 32자", { JWT_ACCESS_SECRET: "c".repeat(32) }],
     ["두 JWT 비밀값이 같음", { JWT_REFRESH_SECRET: REQUIRED.JWT_ACCESS_SECRET }],
     ["DATABASE_URL 없음", { DATABASE_URL: "" }],
     ["컨트랙트 주소 없음", { CONTRACT_ADDRESS: "" }],
@@ -65,6 +73,7 @@ describe("loadConfig", () => {
     ["웹 주소에 경로가 있음", { WEB_ORIGIN: "http://localhost:5173/" }],
     ["웹 주소가 URL이 아님", { WEB_ORIGIN: "localhost" }],
     ["기간 형식 오류", { ACCESS_TOKEN_TTL: "15" }],
+    ["절대 만료 기간 형식 오류", { REFRESH_ABSOLUTE_TTL: "30" }],
     ["R2 계정 ID 없음", { R2_ACCOUNT_ID: "" }],
     ["R2 계정 ID가 URL", { R2_ACCOUNT_ID: "https://example.r2.cloudflarestorage.com" }],
     ["R2 접근 키 없음", { R2_ACCESS_KEY_ID: undefined }],
@@ -74,6 +83,16 @@ describe("loadConfig", () => {
     ["사진 크기 상한이 숫자가 아님", { PHOTO_MAX_BYTES: "5MB" }],
   ])("%s: ConfigError", (_name, override) => {
     expect(() => loadConfig({ ...REQUIRED, ...override })).toThrow(ConfigError);
+  });
+
+  test("JWT 비밀값은 16진수 64자 이상이면 대소문자와 길이에 관계없이 받는다", () => {
+    const config = loadConfig({
+      ...REQUIRED,
+      JWT_ACCESS_SECRET: "0123456789ABCDEF".repeat(4),
+      JWT_REFRESH_SECRET: "0123456789abcdef".repeat(8),
+    });
+    expect(config.jwtAccessSecret).toHaveLength(64);
+    expect(config.jwtRefreshSecret).toHaveLength(128);
   });
 
   test("오류 메시지에 비밀값을 넣지 않는다", () => {

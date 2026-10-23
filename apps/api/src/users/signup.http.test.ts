@@ -62,7 +62,14 @@ describe("POST /api/me (가입)", () => {
     const stored = await ctx.users.findByWalletAddress(wallet.address);
     expect(stored).toMatchObject({ ...VALID, walletAddress: wallet.address });
     expect(wallet.address).toMatch(/^0x[0-9a-f]{40}$/);
-    expect(ctx.users.storedRefresh(wallet.address)?.hash).toBe(hashRefreshToken(refresh));
+    // 가입이 이 브라우저의 첫 세션이다.
+    const payload = decodeJwt(refresh);
+    expect(Object.keys(payload).toSorted()).toEqual(["exp", "iat", "jti", "sid", "sub"]);
+    const sessions = ctx.users.sessions(wallet.address);
+    expect(sessions.map((row) => row.id)).toEqual([payload.sid]);
+    expect(sessions[0]?.hash).toBe(hashRefreshToken(refresh));
+    expect(sessions[0]?.expiresAt.getTime()).toBe((payload.exp ?? 0) * 1000);
+    expect(sessions[0]?.absoluteExpiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
   });
 
   test("가입 뒤 GET /me는 가입 정보를 돌려준다", async () => {
@@ -141,13 +148,13 @@ describe("POST /api/me (가입)", () => {
     const wallet = createTestWallet();
     const { access } = await login(ctx, wallet);
     await signup(access, VALID).expect(201);
-    const storedRefresh = ctx.users.storedRefresh(wallet.address);
+    const sessionsBefore = ctx.users.sessions(wallet.address).map((row) => ({ ...row }));
 
     const response = await signup(access, { ...VALID, name: "다른 이름" }).expect(409);
     expect(response.body).toMatchObject({ status: 409, code: "already-registered" });
     expect(response.headers["set-cookie"]).toBeUndefined();
     expect((await ctx.users.findByWalletAddress(wallet.address))?.name).toBe("홍길동");
-    expect(ctx.users.storedRefresh(wallet.address)).toEqual(storedRefresh);
+    expect(ctx.users.sessions(wallet.address)).toEqual(sessionsBefore);
   });
 
   test("로그인하지 않으면 unauthenticated", async () => {

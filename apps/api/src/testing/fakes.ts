@@ -1,6 +1,6 @@
-// 단위 테스트용 대역: DB(users·equipment·request 테이블), 노드(관리자 확인 조회), R2를 메모리로 바꾼다.
+// 단위 테스트용 대역: DB(users·user_session·equipment·request 테이블), 노드(관리자 확인 조회), R2를 메모리로 바꾼다.
 // 실제 SQL과 컨트랙트 조회는 통합 테스트(test/)가 확인한다.
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomUUIDv7 } from "node:crypto";
 import type {
   BadgeEventRow,
   BadgeRow,
@@ -41,8 +41,13 @@ import type {
   RequestsRepository,
 } from "../requests/requests.repository.ts";
 import type {
+  RotatedRefresh,
+  UserSessionRef,
+  UserSessionsRepository,
+} from "../users/user-sessions.repository.ts";
+import type {
   NewUser,
-  StoredRefreshToken,
+  NewUserSession,
   User,
   UserProfileValues,
   UserSummary,
@@ -51,35 +56,70 @@ import type {
 
 interface StoredUser extends Omit<User, "isUser"> {
   isUser: boolean;
-  refresh: StoredRefreshToken | null;
 }
 
-/** UsersRepository와 같은 동작(회전 조건 포함)을 메모리에서 흉내 낸다. */
+/** 시험용으로 들여다보는 세션 행(user_session) */
+export interface StoredSession {
+  readonly id: string;
+  readonly walletAddress: LowercaseAddress;
+  hash: string;
+  expiresAt: Date;
+  /** 시험에서 절대 만료만 지난 상태를 만들 수 있게 바꿀 수 있다 */
+  absoluteExpiresAt: Date;
+}
+
+/** 시험 사용자 행을 바로 만들 때 쓰는 세션 값. 해시는 어느 토큰과도 맞지 않는다. */
+export function testSession(): NewUserSession {
+  return {
+    sessionId: randomUUIDv7(),
+    hash: "0".repeat(64),
+    expiresAt: new Date(Date.now() + 60_000),
+    absoluteExpiresAt: new Date(Date.now() + 60_000),
+  };
+}
+
+function isLive(session: StoredSession): boolean {
+  const now = Date.now();
+  return session.expiresAt.getTime() > now && session.absoluteExpiresAt.getTime() > now;
+}
+
+/**
+ * UsersRepository와 같은 동작을 메모리에서 흉내 낸다. 세션 행(user_session)도 여기에 두고,
+ * InMemoryUserSessionsRepository가 같은 표를 읽고 쓴다.
+ */
 export class InMemoryUsersRepository implements Pick<UsersRepository, keyof UsersRepository> {
   private readonly users = new Map<LowercaseAddress, StoredUser>();
+  /** 세션 식별자 → 세션 행 */
+  readonly sessionRows = new Map<string, StoredSession>();
 
   findByWalletAddress(walletAddress: LowercaseAddress): Promise<User | null> {
     const user = this.users.get(walletAddress);
     return Promise.resolve(user === undefined ? null : toUser(user));
   }
 
-  create(user: NewUser, refresh: StoredRefreshToken): Promise<User | null> {
+  create(user: NewUser, session: NewUserSession): Promise<User | null> {
     if (this.users.has(user.walletAddress)) {
       return Promise.resolve(null);
     }
-    const stored = { id: randomUUID(), ...user, isUser: true, refresh };
+    const stored = { id: randomUUID(), ...user, isUser: true };
     this.users.set(user.walletAddress, stored);
+    this.addSession(user.walletAddress, session);
     return Promise.resolve(toUser(stored));
   }
 
-  /** 로그인: 새 refresh를 저장하고, 탈퇴 계정이면 복구한다(is_user = TRUE). */
-  setRefreshToken(walletAddress: LowercaseAddress, refresh: StoredRefreshToken): Promise<boolean> {
+  /** 로그인: 새 세션을 더하고 만료된 세션을 지운다. 탈퇴 계정이면 복구한다(is_user = TRUE). */
+  startSession(walletAddress: LowercaseAddress, session: NewUserSession): Promise<boolean> {
     const user = this.users.get(walletAddress);
     if (user === undefined) {
       return Promise.resolve(false);
     }
-    user.refresh = refresh;
     user.isUser = true;
+    for (const row of this.sessions(walletAddress)) {
+      if (!isLive(row)) {
+        this.sessionRows.delete(row.id);
+      }
+    }
+    this.addSession(walletAddress, session);
     return Promise.resolve(true);
   }
 
@@ -92,36 +132,17 @@ export class InMemoryUsersRepository implements Pick<UsersRepository, keyof User
     return Promise.resolve(toUser(user));
   }
 
-  /** 탈퇴: 사용 중이던 계정만 비활성화하고 refresh를 비운다. */
+  /** 탈퇴: 사용 중이던 계정만 비활성화하고 그 사용자의 세션을 모두 지운다. */
   withdraw(walletAddress: LowercaseAddress): Promise<boolean> {
     const user = this.users.get(walletAddress);
     if (user === undefined || !user.isUser) {
       return Promise.resolve(false);
     }
     user.isUser = false;
-    user.refresh = null;
-    return Promise.resolve(true);
-  }
-
-  rotateRefreshToken(
-    walletAddress: LowercaseAddress,
-    currentHash: string,
-    next: StoredRefreshToken,
-  ): Promise<boolean> {
-    const user = this.users.get(walletAddress);
-    if (user?.refresh?.hash !== currentHash || user.refresh.expiresAt.getTime() <= Date.now()) {
-      return Promise.resolve(false);
+    for (const row of this.sessions(walletAddress)) {
+      this.sessionRows.delete(row.id);
     }
-    user.refresh = next;
     return Promise.resolve(true);
-  }
-
-  clearRefreshToken(walletAddress: LowercaseAddress): Promise<void> {
-    const user = this.users.get(walletAddress);
-    if (user !== undefined) {
-      user.refresh = null;
-    }
-    return Promise.resolve();
   }
 
   /** 가입 사용자 목록: 탈퇴 제외, 이름·id 오름차순, 페이지 자르기 */
@@ -136,19 +157,71 @@ export class InMemoryUsersRepository implements Pick<UsersRepository, keyof User
     });
   }
 
-  /** 시험용: 저장된 refresh token(해시·만료) */
-  storedRefresh(walletAddress: LowercaseAddress): StoredRefreshToken | null | undefined {
-    return this.users.get(walletAddress)?.refresh;
+  /** 시험용: 그 사용자의 세션 행(만든 순서) */
+  sessions(walletAddress: LowercaseAddress): StoredSession[] {
+    return [...this.sessionRows.values()].filter((row) => row.walletAddress === walletAddress);
+  }
+
+  /** 시험용: 세션 하나(없으면 undefined) */
+  session(sessionId: string): StoredSession | undefined {
+    return this.sessionRows.get(sessionId);
   }
 
   /** 시험용: 가입한 사용자 수 */
   get count(): number {
     return this.users.size;
   }
+
+  private addSession(walletAddress: LowercaseAddress, session: NewUserSession): void {
+    this.sessionRows.set(session.sessionId, {
+      id: session.sessionId,
+      walletAddress,
+      hash: session.hash,
+      expiresAt: session.expiresAt,
+      absoluteExpiresAt: session.absoluteExpiresAt,
+    });
+  }
 }
 
-function toUser({ refresh: _refresh, ...user }: StoredUser): User {
-  return user;
+function toUser(user: StoredUser): User {
+  return { ...user };
+}
+
+/** UserSessionsRepository와 같은 동작(회전 조건 포함)을 InMemoryUsersRepository의 세션 표로 흉내 낸다. */
+export class InMemoryUserSessionsRepository
+  implements Pick<UserSessionsRepository, keyof UserSessionsRepository>
+{
+  private readonly users: InMemoryUsersRepository;
+
+  constructor(users: InMemoryUsersRepository) {
+    this.users = users;
+  }
+
+  find(sessionId: string, walletAddress: LowercaseAddress): Promise<UserSessionRef | null> {
+    const row = this.users.session(sessionId);
+    return Promise.resolve(
+      row === undefined || row.walletAddress !== walletAddress
+        ? null
+        : { absoluteExpiresAt: row.absoluteExpiresAt },
+    );
+  }
+
+  rotate(sessionId: string, currentHash: string, next: RotatedRefresh): Promise<boolean> {
+    const row = this.users.session(sessionId);
+    if (row?.hash !== currentHash || !isLive(row)) {
+      return Promise.resolve(false);
+    }
+    row.hash = next.hash;
+    row.expiresAt = next.expiresAt;
+    return Promise.resolve(true);
+  }
+
+  delete(sessionId: string, walletAddress: LowercaseAddress): Promise<void> {
+    if (this.users.session(sessionId)?.walletAddress === walletAddress) {
+      this.users.sessionRows.delete(sessionId);
+    }
+    return Promise.resolve();
+  }
 }
 
 /**

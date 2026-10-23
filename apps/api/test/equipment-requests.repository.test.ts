@@ -7,7 +7,7 @@ import { EquipmentRepository } from "../src/equipment/equipment.repository.ts";
 import { newPhotoId } from "../src/equipment/photo.ts";
 import { type BadgeStatusCode, RequestsRepository } from "../src/requests/requests.repository.ts";
 import { UsersRepository } from "../src/users/users.repository.ts";
-import { deleteUsers, loadTestConfig, randomAddress } from "./support.ts";
+import { deleteUsers, loadTestConfig, newSession, randomAddress } from "./support.ts";
 
 const PAGE = { limit: 50, offset: 0 };
 
@@ -37,7 +37,7 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
     addresses.push(walletAddress);
     const user = await users.create(
       { name, department: "시험 부서", contact: "010-0000-0000", walletAddress },
-      { hash: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + 60_000) },
+      newSession(),
     );
     if (user === null) {
       throw new Error("시험 사용자를 만들지 못했다");

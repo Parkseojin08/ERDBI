@@ -5,6 +5,7 @@ import "reflect-metadata";
 import type { AddressInfo } from "node:net";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
+import { decodeJwt } from "jose";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { createAppModule } from "../src/app.module.ts";
@@ -12,9 +13,14 @@ import { configureApp } from "../src/app.setup.ts";
 import { hashRefreshToken } from "../src/auth/token.service.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import { ApiClient } from "./api-client.ts";
-import { deleteUsers, hardhatAccount, loadTestConfig } from "./support.ts";
+import { deleteUsers, hardhatAccount, loadTestConfig, sessionRows } from "./support.ts";
 
 const SIGNUP = { name: "시험 사용자", department: "시험 부서", contact: "010-0000-0000" };
+
+/** refresh 쿠키 값이 가리키는 세션 식별자(sid) */
+function sessionIdOf(refresh: string | undefined): string {
+  return String(decodeJwt(refresh ?? "").sid);
+}
 
 describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () => {
   const config: AppConfig = loadTestConfig();
@@ -28,13 +34,9 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
 
   const client = () => new ApiClient(baseUrl, config);
 
-  async function storedRefresh(address: string) {
-    const { rows } = await pool.query<{ hash: string | null; expires: Date | null }>(
-      `SELECT refresh_token_hash AS hash, refresh_expires_at AS expires
-       FROM users WHERE wallet_address = $1`,
-      [address],
-    );
-    return rows[0];
+  /** 세션 행 하나(없으면 undefined) */
+  async function storedSession(address: string, refresh: string | undefined) {
+    return (await sessionRows(pool, address)).find((row) => row.id === sessionIdOf(refresh));
   }
 
   beforeAll(async () => {
@@ -78,7 +80,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(loggedIn.body).toEqual({ address: renter.address, registered: false });
     expect(api.cookies.erbdi_access).toBeDefined();
     expect(api.cookies.erbdi_refresh).toBeUndefined();
-    expect(await storedRefresh(renter.address)).toBeUndefined();
+    expect(await sessionRows(pool, renter.address)).toEqual([]);
 
     const signedUp = await api.post("/api/me", SIGNUP);
     expect(signedUp.status).toBe(201);
@@ -98,14 +100,17 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
       [renter.address],
     );
     expect(rows).toEqual([{ ...SIGNUP, wallet_address: renter.address }]);
-    const stored = await storedRefresh(renter.address);
-    expect(stored?.hash).toBe(hashRefreshToken(api.cookies.erbdi_refresh ?? ""));
-    expect(stored?.expires?.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    const sessions = await sessionRows(pool, renter.address);
+    expect(sessions.map((row) => row.id)).toEqual([sessionIdOf(api.cookies.erbdi_refresh)]);
+    expect(sessions[0]?.hash).toBe(hashRefreshToken(api.cookies.erbdi_refresh ?? ""));
+    expect(sessions[0]?.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
+    expect(sessions[0]?.absoluteExpiresAt.getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
 
-    // 다시 로그인하면 가입한 사용자로 refresh까지 받는다.
+    // 다른 브라우저에서 다시 로그인하면 가입한 사용자로 refresh까지 받고 세션이 하나 더 생긴다.
     const again = client();
     expect((await again.login(renter)).body).toEqual({ address: renter.address, registered: true });
     expect(again.cookies.erbdi_refresh).toBeDefined();
+    expect(await sessionRows(pool, renter.address)).toHaveLength(2);
   });
 
   test("주소를 소문자로 적은 로그인 메시지도 통과하고 users에는 소문자 주소로 가입된다", async () => {
@@ -156,7 +161,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(renterMe.body).toMatchObject({ address: renter.address, isAdmin: false });
   });
 
-  test("갱신은 refresh를 회전하고, 이전 refresh 재사용은 해시를 비운다(다시 로그인)", async () => {
+  test("갱신은 refresh를 회전하고, 이전 refresh 재사용은 그 세션을 지운다(다시 로그인)", async () => {
     const api = client();
     await api.login(renter);
     await api.post("/api/me", SIGNUP);
@@ -166,7 +171,8 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(refreshed.status).toBe(204);
     const second = api.cookies.erbdi_refresh ?? "";
     expect(second).not.toBe(first);
-    expect((await storedRefresh(renter.address))?.hash).toBe(hashRefreshToken(second));
+    expect(sessionIdOf(second)).toBe(sessionIdOf(first));
+    expect((await storedSession(renter.address, second))?.hash).toBe(hashRefreshToken(second));
     expect((await api.get("/api/me")).status).toBe(200);
 
     // 이전 refresh를 다시 쓴다(탈취된 토큰의 재사용).
@@ -175,7 +181,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     const reused = await attacker.post("/api/auth/refresh");
     expect(reused.status).toBe(401);
     expect(reused.body).toMatchObject({ code: "refresh-token-invalid" });
-    expect(await storedRefresh(renter.address)).toEqual({ hash: null, expires: null });
+    expect(await sessionRows(pool, renter.address)).toEqual([]);
 
     // 정상 사용자의 새 refresh도 더는 쓸 수 없고 쿠키가 지워진다.
     const afterReuse = await api.post("/api/auth/refresh");
@@ -202,7 +208,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(results.map((result) => result.status).toSorted((a, b) => a - b)).toEqual([204, 401]);
   });
 
-  test("로그아웃은 해시를 비우고 쿠키를 지운다", async () => {
+  test("로그아웃은 그 세션을 지우고 쿠키를 지운다", async () => {
     const api = client();
     await api.login(renter);
     await api.post("/api/me", SIGNUP);
@@ -211,7 +217,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     const loggedOut = await api.post("/api/auth/logout");
     expect(loggedOut.status).toBe(204);
     expect(api.cookies).toEqual({});
-    expect(await storedRefresh(renter.address)).toEqual({ hash: null, expires: null });
+    expect(await sessionRows(pool, renter.address)).toEqual([]);
     expect((await api.get("/api/me")).status).toBe(401);
 
     const stale = client();
@@ -245,7 +251,7 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
     expect(rejected.status).toBe(403);
     expect(rejected.contentType).toContain("application/problem+json");
     expect(rejected.body).toMatchObject({ code: "origin-not-allowed" });
-    expect(await storedRefresh(renter.address)).toBeUndefined();
+    expect(await sessionRows(pool, renter.address)).toEqual([]);
   });
 
   test("가입 값의 빈 값·공백만 값은 거부한다", async () => {
@@ -259,7 +265,80 @@ describe("로그인·가입·토큰 흐름 (PostgreSQL + Hardhat 노드)", () =>
         errors: [{ field: "name" }],
       });
     }
-    expect(await storedRefresh(renter.address)).toBeUndefined();
+    expect(await sessionRows(pool, renter.address)).toEqual([]);
+  });
+
+  /** 가입한 뒤 브라우저 2개(A: 가입한 브라우저, B: 새로 로그인한 브라우저)를 돌려준다. */
+  async function twoBrowsers() {
+    const browserA = client();
+    await browserA.login(renter);
+    expect((await browserA.post("/api/me", SIGNUP)).status).toBe(201);
+    const browserB = client();
+    await browserB.login(renter);
+    expect(sessionIdOf(browserA.cookies.erbdi_refresh)).not.toBe(
+      sessionIdOf(browserB.cookies.erbdi_refresh),
+    );
+    return { browserA, browserB };
+  }
+
+  describe("여러 브라우저·기기 동시 로그인 (2026-10-23 결정, user_session)", () => {
+    test("두 브라우저가 각자 갱신에 성공한다", async () => {
+      const { browserA, browserB } = await twoBrowsers();
+      for (let round = 0; round < 2; round += 1) {
+        expect((await browserA.post("/api/auth/refresh")).status).toBe(204);
+        expect((await browserB.post("/api/auth/refresh")).status).toBe(204);
+      }
+      const rows = await sessionRows(pool, renter.address);
+      expect(rows.map((row) => row.hash).toSorted()).toEqual(
+        [
+          hashRefreshToken(browserA.cookies.erbdi_refresh ?? ""),
+          hashRefreshToken(browserB.cookies.erbdi_refresh ?? ""),
+        ].toSorted(),
+      );
+      expect((await browserA.get("/api/me")).status).toBe(200);
+      expect((await browserB.get("/api/me")).status).toBe(200);
+    });
+
+    test("한쪽의 재사용 감지는 그쪽 세션만 끊는다", async () => {
+      const { browserA, browserB } = await twoBrowsers();
+      const stolen = browserA.cookies.erbdi_refresh ?? "";
+      expect((await browserA.post("/api/auth/refresh")).status).toBe(204);
+
+      const attacker = client();
+      attacker.cookies.erbdi_refresh = stolen;
+      expect((await attacker.post("/api/auth/refresh")).status).toBe(401);
+      expect((await browserA.post("/api/auth/refresh")).status).toBe(401);
+
+      expect((await browserB.post("/api/auth/refresh")).status).toBe(204);
+      expect((await sessionRows(pool, renter.address)).map((row) => row.id)).toEqual([
+        sessionIdOf(browserB.cookies.erbdi_refresh),
+      ]);
+    });
+
+    test("한쪽 로그아웃은 다른 쪽 세션을 유지한다", async () => {
+      const { browserA, browserB } = await twoBrowsers();
+      expect((await browserA.post("/api/auth/logout")).status).toBe(204);
+      expect(await storedSession(renter.address, browserB.cookies.erbdi_refresh)).toBeDefined();
+      expect((await browserB.post("/api/auth/refresh")).status).toBe(204);
+      expect((await browserB.get("/api/me")).status).toBe(200);
+    });
+
+    test("탈퇴하면 모든 세션을 지우고, 같은 지갑으로 다시 로그인하면 복구와 함께 새 세션을 만든다", async () => {
+      const { browserA, browserB } = await twoBrowsers();
+      expect((await browserA.post("/api/me/withdraw")).status).toBe(204);
+      expect(await sessionRows(pool, renter.address)).toEqual([]);
+      expect((await browserB.post("/api/auth/refresh")).status).toBe(401);
+
+      const restored = client();
+      expect((await restored.login(renter)).body).toEqual({
+        address: renter.address,
+        registered: true,
+      });
+      expect((await sessionRows(pool, renter.address)).map((row) => row.id)).toEqual([
+        sessionIdOf(restored.cookies.erbdi_refresh),
+      ]);
+      expect((await restored.post("/api/auth/refresh")).status).toBe(204);
+    });
   });
 
   test("같은 지갑으로 두 번 가입할 수 없다(DB 고유 제약)", async () => {

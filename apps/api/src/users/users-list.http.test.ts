@@ -1,6 +1,7 @@
 // 사용자 목록 경로(GET /api/users, 관리자 전용). 2026-10-22 사용자 결정.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
@@ -19,7 +20,7 @@ describe("GET /api/users (사용자 목록, 관리자)", () => {
     const wallet = createTestWallet();
     const user = await ctx.users.create(
       { name, department: "부서", contact: CONTACT, walletAddress: wallet.address },
-      { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+      testSession(),
     );
     if (user === null) {
       throw new Error("테스트 사용자 생성 실패");

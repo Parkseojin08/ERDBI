@@ -13,6 +13,7 @@ import { EquipmentCategoryRepository } from "../equipment-categories/equipment-c
 import { ChainService } from "../infra/chain/chain.service.ts";
 import { PhotoStorage } from "../infra/r2/photo.storage.ts";
 import { RequestsRepository } from "../requests/requests.repository.ts";
+import { UserSessionsRepository } from "../users/user-sessions.repository.ts";
 import { UsersRepository } from "../users/users.repository.ts";
 import {
   FakeChainService,
@@ -21,6 +22,7 @@ import {
   InMemoryEquipmentCategoryRepository,
   InMemoryEquipmentRepository,
   InMemoryRequestsRepository,
+  InMemoryUserSessionsRepository,
   InMemoryUsersRepository,
 } from "./fakes.ts";
 
@@ -31,10 +33,11 @@ export const TEST_CONFIG: AppConfig = {
   databaseUrl: "postgres://unused:unused@127.0.0.1:1/unused",
   apiPort: 0,
   webOrigin: "http://localhost:5173",
-  jwtAccessSecret: "test-access-secret-0123456789abcdef",
-  jwtRefreshSecret: "test-refresh-secret-0123456789abcdef",
+  jwtAccessSecret: "a1".repeat(32),
+  jwtRefreshSecret: "b2".repeat(32),
   accessTokenTtlMs: 15 * 60_000,
   refreshTokenTtlMs: 7 * 86_400_000,
+  refreshAbsoluteTtlMs: 30 * 86_400_000,
   nonceTtlMs: 5 * 60_000,
   r2: {
     accountId: "0".repeat(32),
@@ -56,6 +59,7 @@ export interface TestApp {
   readonly app: NestExpressApplication;
   readonly server: Server;
   readonly config: AppConfig;
+  /** 사용자와 세션 행. 세션은 users.sessions(주소)로 본다 */
   readonly users: InMemoryUsersRepository;
   readonly chain: FakeChainService;
   readonly equipment: InMemoryEquipmentRepository;
@@ -68,6 +72,7 @@ export interface TestApp {
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const config = { ...TEST_CONFIG, ...options.config };
   const users = new InMemoryUsersRepository();
+  const sessions = new InMemoryUserSessionsRepository(users);
   const chain = new FakeChainService();
   const equipment = new InMemoryEquipmentRepository();
   const categories = new InMemoryEquipmentCategoryRepository(equipment);
@@ -79,6 +84,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   })
     .overrideProvider(UsersRepository)
     .useValue(users)
+    .overrideProvider(UserSessionsRepository)
+    .useValue(sessions)
     .overrideProvider(ChainService)
     .useValue(chain)
     .overrideProvider(EquipmentRepository)

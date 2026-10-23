@@ -8,6 +8,7 @@ import { createSiweMessage } from "viem/siwe";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { PROBLEMS } from "./common/problem.ts";
 import { buildOpenApiDocument } from "./openapi.ts";
+import { testSession } from "./testing/fakes.ts";
 import { cookieHeader, login, postLogin, prepareLogin } from "./testing/http.ts";
 import { createTestWallet } from "./testing/siwe.ts";
 import { createTestApp, type TestApp } from "./testing/test-app.ts";
@@ -315,7 +316,7 @@ describe("OpenAPI 명세", () => {
       const wallet = createTestWallet();
       const user = await ctx.users.create(
         { name: "이름", department: "부서", contact: "연락처", walletAddress: wallet.address },
-        { hash: "0".repeat(64), expiresAt: new Date(Date.now() + 60_000) },
+        testSession(),
       );
       if (user === null) {
         throw new Error("시험 사용자를 만들지 못했다");
