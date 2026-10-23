@@ -37,14 +37,14 @@ test("로그인 전과 가입 전에는 메뉴가 없다", () => {
 
 test("대여자에게는 관리자 메뉴가 보이지 않는다", () => {
   expect(labels(me({ isAdmin: false }))).toEqual({
-    common: ["장비 목록", "신청 목록", "내 정보"],
+    common: ["장비 목록", "신청 목록"],
     admin: [],
   });
 });
 
 test("관리자에게는 관리자 메뉴 세 개가 보이고 관리자 페이지 항목은 없다", () => {
   expect(labels(me({ isAdmin: true }))).toEqual({
-    common: ["장비 목록", "신청 목록", "내 정보"],
+    common: ["장비 목록", "신청 목록"],
     admin: ["장비 분류 관리", "장비 등록", "통계"],
   });
   expect(labels(me({ isAdmin: true })).admin).not.toContain("관리자 페이지");
@@ -67,12 +67,20 @@ test("메뉴 항목마다 아이콘이 있고 경로가 겹치지 않는다", ()
   expect(items.map((item) => item.icon)).toEqual([
     "equipment",
     "requests",
-    "profile",
     "categories",
     "equipment-new",
     "statistics",
   ]);
   expect(new Set(items.map((item) => item.to)).size).toBe(items.length);
+});
+
+test("사이드바 메뉴에는 내 정보가 없다(상단 바 지갑 주소로 연다)", () => {
+  for (const isAdmin of [false, true]) {
+    const menu = visibleMenu(me({ isAdmin }));
+    const items = [...menu.common, ...menu.admin];
+    expect(items.map((item) => item.label)).not.toContain("내 정보");
+    expect(items.map((item) => item.to)).not.toContain("/profile");
+  }
 });
 
 test("메뉴가 없으면 메뉴 버튼을 그리지 않는다", () => {
@@ -85,13 +93,13 @@ test("현재 경로와 같은 항목만 aria-current page다", () => {
   expect(menuItemCurrent("/", "/")).toBe("page");
   expect(menuItemCurrent("/requests", "/requests")).toBe("page");
   expect(menuItemCurrent("/requests/", "/requests")).toBe("page");
-  expect(menuItemCurrent("/profile", "/profile")).toBe("page");
   expect(menuItemCurrent("/admin/categories", "/admin/categories")).toBe("page");
   expect(menuItemCurrent("/equipment/new", "/equipment/new")).toBe("page");
   expect(menuItemCurrent("/statistics", "/statistics")).toBe("page");
   expect(menuItemCurrent("/statistics", "/admin/categories")).toBeNull();
   expect(menuItemCurrent("/requests", "/")).toBeNull();
   expect(menuItemCurrent("/profile", "/requests")).toBeNull();
+  expect(menuItemCurrent("/profile", "/")).toBeNull();
   expect(menuItemCurrent("/login", "/")).toBeNull();
 });
 

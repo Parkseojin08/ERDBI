@@ -9,6 +9,7 @@ import {
   useSessionNotice,
 } from "../features/auth/session.ts";
 import { signBlockMessages, signBlockReason } from "../wallet/sign-guard.ts";
+import { AccountLink } from "./account-link.tsx";
 import { type DrawerEvent, nextDrawer, WIDE_MEDIA_QUERY } from "./drawer.ts";
 import { hasMenu, type MenuItem, menuItemCurrent, visibleMenu } from "./menu.ts";
 import { MenuIcon } from "./menu-icon.tsx";
@@ -17,7 +18,6 @@ import root from "./root-layout.module.css";
 import { ThemeToggle } from "./theme-toggle.tsx";
 import controls from "./ui/controls.module.css";
 import feedback from "./ui/feedback.module.css";
-import records from "./ui/records.module.css";
 
 const SERVICE_NAME = "ERBDI 장비 대여권";
 const SIDEBAR_ID = "app-sidebar";
@@ -65,6 +65,7 @@ function MenuEntry({
 
 /**
  * 모든 화면의 바깥 틀. 왼쪽 사이드바에 서비스 이름과 메뉴를, 본문 위쪽 바에 테마 전환·로그인한 지갑·로그아웃을 둔다.
+ * 로그인한 지갑 주소는 가입한 사용자에게 내 정보로 가는 링크다(account-link.tsx). 좁은 화면에서도 상단 바에 늘 보인다.
  * 768px 미만에서는 사이드바를 숨기고 상단 바의 메뉴 버튼으로 서랍처럼 연다(drawer.ts).
  */
 export function RootLayout() {
@@ -235,18 +236,17 @@ export function RootLayout() {
             <ThemeToggle />
             {me.data && (
               <div className={root.user}>
-                <span className={root.account}>
-                  <MenuIcon name="profile" className={root.accountIcon} />
-                  <span className={records.address} title={me.data.address}>
-                    {me.data.address.slice(0, 6)}…{me.data.address.slice(-4)}
-                  </span>
-                </span>
+                <AccountLink
+                  address={me.data.address}
+                  registered={me.data.registered}
+                  pathname={pathname}
+                />
                 {me.data.registered && (
                   <span className={root.badge}>{me.data.isAdmin ? "관리자" : "대여자"}</span>
                 )}
                 <button
                   type="button"
-                  className={controls.secondary}
+                  className={`${controls.secondary} ${root.logout}`}
                   disabled={busy}
                   aria-busy={busy}
                   onClick={() => {

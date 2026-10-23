@@ -2,25 +2,14 @@
 // 관리자 기능은 사이드바 "관리자 메뉴" 묶음의 세 항목(장비 분류 관리, 장비 등록, 통계)으로 나눈다(2026-10-23 사용자 결정).
 // 메뉴는 표시일 뿐이고 권한 검사는 API가 요청마다 한다.
 // 메뉴는 화면 왼쪽 사이드바(좁은 화면에서는 서랍)에 그린다(root-layout.tsx).
+// 내 정보는 사이드바 메뉴에 두지 않고 상단 바의 지갑 주소 링크로 연다(account-link.tsx, 2026-10-23 사용자 결정).
 
 import type { MeResponse } from "../lib/api-schema.ts";
 
 /** 메뉴 항목 앞에 그리는 아이콘 이름. 모양은 menu-icon.tsx가 정한다. */
-export type MenuIconName =
-  | "equipment"
-  | "requests"
-  | "profile"
-  | "categories"
-  | "equipment-new"
-  | "statistics";
+export type MenuIconName = "equipment" | "requests" | "categories" | "equipment-new" | "statistics";
 
-export type MenuPath =
-  | "/"
-  | "/requests"
-  | "/profile"
-  | "/admin/categories"
-  | "/equipment/new"
-  | "/statistics";
+export type MenuPath = "/" | "/requests" | "/admin/categories" | "/equipment/new" | "/statistics";
 
 export interface MenuItem {
   label: string;
@@ -33,7 +22,6 @@ export interface MenuItem {
 const commonItems: MenuItem[] = [
   { label: "장비 목록", to: "/", icon: "equipment" },
   { label: "신청 목록", to: "/requests", icon: "requests" },
-  { label: "내 정보", to: "/profile", icon: "profile" },
 ];
 
 /** 관리자에게만 보이는 메뉴. */

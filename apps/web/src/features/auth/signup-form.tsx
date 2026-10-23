@@ -53,8 +53,8 @@ export function SignupForm() {
   return (
     <form className={`${layout.stack} ${pageForm}`} onSubmit={handleSubmit} noValidate>
       <p className={feedback.muted}>
-        처음 로그인한 지갑입니다. 이름·부서·연락처를 입력해 가입하세요. 가입한 뒤에는 내 정보에서
-        고칠 수 있습니다.
+        처음 로그인한 지갑입니다. 이름·부서·연락처를 입력해 가입하세요. 가입한 뒤에는 오른쪽 위 지갑
+        주소를 눌러 내 정보에서 고칠 수 있습니다.
       </p>
       {signupFields.map((field) => {
         const errorId = `signup-${field}-error`;

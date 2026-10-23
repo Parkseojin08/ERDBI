@@ -239,11 +239,51 @@ a.navItem[data-current]:hover {
   min-inline-size: 0;
 }
 
+/* 가입한 사용자의 계정 표시: 내 정보로 가는 링크. 평소 모양은 표시와 거의 같고,
+ * 같은 줄의 테마·로그아웃 버튼과 높이를 맞춘다. 마우스·포커스에서는 바탕과 주소 밑줄로 링크임을 보인다.
+ * 내 정보 화면에서는 강조 바탕·강조색 글자·아래 막대를 함께 써 현재 위치를 알린다(색만으로 구분하지 않는다). */
+.accountLink {
+  block-size: var(--control-min-size);
+  padding: 0 var(--space-2);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.accountLink:hover,
+.accountLink:focus-visible {
+  color: var(--color-text-primary);
+  background: var(--color-surface-inset);
+}
+
+.accountLink:hover > span,
+.accountLink:focus-visible > span {
+  text-decoration: underline;
+}
+
+.accountLink[data-current] {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+  background: var(--color-surface-accent-soft);
+  box-shadow: inset 0 calc(-1 * var(--sidebar-indicator-width)) 0 var(--color-accent);
+}
+
 .accountIcon {
   flex: none;
   inline-size: var(--icon-size-sm);
   block-size: var(--icon-size-sm);
   color: var(--color-text-secondary);
+}
+
+.accountLink[data-current] .accountIcon {
+  color: var(--color-accent);
+}
+
+/* 로그아웃 버튼은 같은 줄의 테마 버튼·계정 링크와 높이를 맞춘다(기본 버튼의 위아래 여백 때문에 44px이 되던 것을 40px로). */
+.logout {
+  block-size: var(--control-min-size);
+  padding-block: 0;
 }
 
 .badge {
