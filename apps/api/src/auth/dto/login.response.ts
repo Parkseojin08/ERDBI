@@ -1,9 +1,10 @@
 import { ApiProperty } from "@nestjs/swagger";
+import { ADDRESS_PATTERN } from "../../common/patterns.ts";
 
 export class LoginResponse {
   @ApiProperty({
     description: "로그인한 지갑 주소(소문자).",
-    pattern: "^0x[0-9a-f]{40}$",
+    pattern: ADDRESS_PATTERN,
     example: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
   })
   address!: string;

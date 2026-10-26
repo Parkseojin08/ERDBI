@@ -1,12 +1,12 @@
 // equipment·request 테이블 SQL을 실제 PostgreSQL에서 확인한다(DB 테이블 목록 3.2·3.3, DB 설계 3절).
 // badge 행은 수집기가 쓰는 사본이다. 여기서는 상태 계산을 확인하려고 시험 데이터로만 넣고 지운다.
 import { randomBytes, randomUUID } from "node:crypto";
+import type { BadgeStatusCode } from "@erbdi/shared";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { EquipmentRepository } from "../src/equipment/equipment.repository.ts";
 import { newPhotoId } from "../src/equipment/photo.ts";
 import {
-  type BadgeStatusCode,
   type RentalRequestSearch,
   RequestsRepository,
 } from "../src/requests/requests.repository.ts";

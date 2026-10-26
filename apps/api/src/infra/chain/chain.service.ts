@@ -3,6 +3,7 @@
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import {
   decodeBadgeLog,
+  isLowercaseAddress,
   type LowercaseAddress,
   type LowercaseHash,
   normalizeHash,
@@ -146,7 +147,7 @@ export class ChainService {
       throw new ProblemException("chain-unavailable");
     }
     const renter = view.renter.toLowerCase();
-    if (!isAddressString(renter)) {
+    if (!isLowercaseAddress(renter)) {
       this.logger.error("getBadge가 주소 형식이 아닌 대여자를 돌려줬다");
       throw new ProblemException("chain-unavailable");
     }
@@ -320,10 +321,6 @@ function isNotFound(error: unknown): boolean {
     );
   }
   return false;
-}
-
-function isAddressString(value: string): value is LowercaseAddress {
-  return /^0x[0-9a-f]{40}$/.test(value);
 }
 
 /** 노드가 준 해시를 소문자로 바꾼다. 형식이 아니면 노드가 깨진 것이므로 chain-unavailable이다. */

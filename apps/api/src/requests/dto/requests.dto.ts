@@ -1,13 +1,14 @@
 // 신청 요청·응답 형식(2026-10-13 확정). 신청 사유는 request.reason(TEXT)이라 길이 상한이 없다.
 // 신청 목록의 부서 거름(department)은 2026-10-23 사용자 결정: 입력된 부서 값으로 바로 거른다(부서 목록 테이블 없음).
+import { badgeStatusCodes } from "@erbdi/shared";
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
 import { IsIn, IsOptional, IsString, IsUUID, Matches } from "class-validator";
-import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
+import { PAGE_FIELDS, PageQuery } from "../../common/page.query.ts";
+import { ADDRESS_PATTERN, ROW_ID_PATTERN } from "../../common/patterns.ts";
 import { RequiredText } from "../../common/validation.ts";
-import { BADGE_STATUS_CODES } from "../requests.repository.ts";
 
 /** 신청 상태: 배지가 없으면 REQUESTED(신청), 있으면 배지 상태(수령 전 승인 / 대여 중 / 반납) */
-export const REQUEST_STATUSES = ["REQUESTED", ...BADGE_STATUS_CODES] as const;
+export const REQUEST_STATUSES = ["REQUESTED", ...badgeStatusCodes] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 /** users.department 길이(VARCHAR(100), DB 테이블 목록 3.1). 가입 입력의 부서 상한과 같다. */
@@ -83,7 +84,7 @@ export class RentalRequestRequester {
   @ApiProperty({ description: "연락처" })
   contact!: string;
 
-  @ApiProperty({ description: "지갑 주소(소문자).", pattern: "^0x[0-9a-f]{40}$" })
+  @ApiProperty({ description: "지갑 주소(소문자).", pattern: ADDRESS_PATTERN })
   address!: string;
 }
 

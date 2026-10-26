@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import type { BadgeStatusCode } from "@erbdi/shared";
 import { Test } from "@nestjs/testing";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { BadgesRepository } from "../badges/badges.repository.ts";
@@ -11,7 +12,7 @@ import {
 } from "../testing/fakes.ts";
 import { TEST_CONFIG } from "../testing/test-app.ts";
 import type { User } from "../users/users.repository.ts";
-import { type BadgeStatusCode, RequestsRepository } from "./requests.repository.ts";
+import { RequestsRepository } from "./requests.repository.ts";
 import { RequestsService } from "./requests.service.ts";
 
 function user(id: string, addressDigit: string): User {

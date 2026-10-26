@@ -29,8 +29,8 @@ import {
 import type { Response } from "express";
 import { CurrentUser } from "../auth/guards/registered.guard.ts";
 import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
-import { ROW_ID_PATTERN } from "../common/page.query.ts";
 import { parseRowId } from "../common/pagination.ts";
+import { ROW_ID_PATTERN } from "../common/patterns.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
@@ -77,6 +77,17 @@ function toResponse(equipment: Equipment): EquipmentResponse {
   };
 }
 
+/** 분류 식별자(categoryId)를 BIGINT 범위의 식별자로 바꾼다. 아니면 validation-failed(categoryId)다. */
+function categoryRowId(value: string, message: string): string {
+  const rowId = parseRowId(value);
+  if (rowId === null) {
+    throw new ProblemException("validation-failed", {
+      errors: [{ field: "categoryId", message }],
+    });
+  }
+  return rowId;
+}
+
 /**
  * 분류 식별자 필드를 바꾼다. 필드가 없으면 undefined(그대로 둠), 빈 값이면 null(미분류),
  * 식별자면 그 값이다. 형식이 맞지 않으면 validation-failed다.
@@ -85,13 +96,7 @@ function parseCategoryField(value: string | undefined): string | null | undefine
   if (value === undefined || value === "") {
     return value === undefined ? undefined : null;
   }
-  const rowId = parseRowId(value);
-  if (rowId === null) {
-    throw new ProblemException("validation-failed", {
-      errors: [{ field: "categoryId", message: "분류 식별자 형식이 아니다" }],
-    });
-  }
-  return rowId;
+  return categoryRowId(value, "분류 식별자 형식이 아니다");
 }
 
 /**
@@ -105,13 +110,7 @@ function parseCategoryFilter(value: string | undefined): string | null | undefin
   if (value === UNCATEGORIZED) {
     return null;
   }
-  const rowId = parseRowId(value);
-  if (rowId === null) {
-    throw new ProblemException("validation-failed", {
-      errors: [{ field: "categoryId", message: `분류 식별자 또는 ${UNCATEGORIZED}여야 한다` }],
-    });
-  }
-  return rowId;
+  return categoryRowId(value, `분류 식별자 또는 ${UNCATEGORIZED}여야 한다`);
 }
 
 function toDetailResponse(

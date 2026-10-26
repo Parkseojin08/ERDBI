@@ -6,11 +6,10 @@ import { createHash, randomUUID, randomUUIDv7 } from "node:crypto";
 import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { errors, type JWTPayload, jwtVerify, SignJWT } from "jose";
+import { UUID_REGEX } from "../common/patterns.ts";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
 
 const ALGORITHM = "HS256";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export interface IssuedAccessToken {
   readonly token: string;
@@ -51,7 +50,7 @@ function addressOf(payload: JWTPayload | undefined): LowercaseAddress | null {
 
 function sessionIdOf(payload: JWTPayload | undefined): string | null {
   const sid = payload?.sid;
-  return typeof sid === "string" && UUID_PATTERN.test(sid) ? sid : null;
+  return typeof sid === "string" && UUID_REGEX.test(sid) ? sid : null;
 }
 
 /** JWT의 시각은 초 단위다. DB 만료 시각과 쿠키 수명이 같은 값이 되도록 초로 맞춘다. */

@@ -2,12 +2,11 @@ import { isLowercaseHash } from "@erbdi/shared";
 import { Controller, Get, Header, Param } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { RequireRegistered } from "../auth/guards/require.ts";
+import { HASH_PATTERN } from "../common/patterns.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import { TransactionStatusResponse } from "./dto/transactions.dto.ts";
 import { TransactionsService } from "./transactions.service.ts";
-
-const HASH_PATTERN = "^0x[0-9a-f]{64}$";
 
 @ApiTags("transactions")
 @Controller("transactions")

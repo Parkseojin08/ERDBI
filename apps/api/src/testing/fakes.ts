@@ -4,9 +4,9 @@ import { randomUUID, randomUUIDv7 } from "node:crypto";
 import type {
   BadgeEventRow,
   BadgeRow,
+  BadgeStatusCode,
   LowercaseAddress,
   LowercaseHash,
-  BadgeStatusCode as SharedBadgeStatusCode,
   SyncStateRow,
 } from "@erbdi/shared";
 import type {
@@ -34,7 +34,6 @@ import type { BadgeLogEntry, ChainService } from "../infra/chain/chain.service.t
 import { PhotoStorageError } from "../infra/r2/photo.key.ts";
 import type { PhotoStorage, StoredPhoto } from "../infra/r2/photo.storage.ts";
 import type {
-  BadgeStatusCode,
   NewRentalRequest,
   RentalRequest,
   RentalRequestSearch,
@@ -708,7 +707,7 @@ export class InMemoryBadgesRepository implements Pick<BadgesRepository, keyof Ba
       const matched = [...this.badges.values()]
         .filter((row) => row.requestId === requestId)
         .toSorted((a, b) => Number(BigInt(b.id) - BigInt(a.id)));
-      const status: SharedBadgeStatusCode | null = matched[0]?.status ?? null;
+      const status: BadgeStatusCode | null = matched[0]?.status ?? null;
       if (status === null) {
         counts.REQUESTED += 1;
       } else {

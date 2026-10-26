@@ -48,6 +48,3 @@ export const PAGE_FIELDS = {
   page: { description: "페이지 번호(1부터)" },
   size: { description: "한 페이지의 행 수" },
 } as const;
-
-/** 식별자(equipment.id·request.id, BIGINT)의 표기: 10진수 문자열 */
-export const ROW_ID_PATTERN = "^[1-9][0-9]{0,18}$";

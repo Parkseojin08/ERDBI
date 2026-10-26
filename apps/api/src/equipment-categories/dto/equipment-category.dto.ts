@@ -1,6 +1,6 @@
 // 장비 분류 요청·응답 형식(2026-10-22 결정). 이름 길이는 equipment_category 정의와 같다(DB 테이블 목록 3.8, 길이는 제안 50).
 import { ApiProperty, ApiSchema } from "@nestjs/swagger";
-import { ROW_ID_PATTERN } from "../../common/page.query.ts";
+import { ROW_ID_PATTERN } from "../../common/patterns.ts";
 import { RequiredText } from "../../common/validation.ts";
 
 export const CATEGORY_NAME_MAX = 50;
