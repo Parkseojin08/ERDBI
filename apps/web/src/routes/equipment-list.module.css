@@ -20,3 +20,10 @@
   min-inline-size: 0;
   max-inline-size: 100%;
 }
+
+/* 목록 행의 사진 링크. 사진 크기만큼만 차지하고(줄 높이 틈 없음), 사진 모서리를 따른다. 커서는 링크 기본값을 쓴다. */
+.photoLink {
+  display: block;
+  inline-size: fit-content;
+  border-radius: var(--radius-md);
+}
