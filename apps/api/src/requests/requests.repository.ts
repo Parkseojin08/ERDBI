@@ -39,6 +39,8 @@ export interface NewRentalRequest {
 export interface RentalRequestSearch extends PageWindow {
   /** 이 사용자의 신청만. 없으면 전체(관리자) */
   readonly userId?: string;
+  /** 신청자 부서(users.department)가 이 값과 정확히 같은 신청만. 없으면 전체 */
+  readonly department?: string;
   /** 배지 상태로 거름. null은 배지 없음(신청 상태), 넣지 않으면 전체 */
   readonly badgeStatus?: BadgeStatusCode | null;
 }
@@ -74,10 +76,12 @@ const SELECT = `
          u.wallet_address AS "walletAddress", b.status AS "badgeStatus"
   ${FROM}`;
 
-// $1 사용자(없으면 전체), $2 거름 방식: ALL / NONE(배지 없음) / 배지 상태 코드
+// $1 사용자(없으면 전체), $2 거름 방식: ALL / NONE(배지 없음) / 배지 상태 코드,
+// $3 신청자 부서(없으면 전체). 부서는 매개변수로 넘겨 글자 그대로 같은지만 본다(LIKE 아님).
 const WHERE = `
   WHERE ($1::uuid IS NULL OR r.user_id = $1)
-    AND ($2 = 'ALL' OR ($2 = 'NONE' AND b.status IS NULL) OR b.status::text = $2)`;
+    AND ($2 = 'ALL' OR ($2 = 'NONE' AND b.status IS NULL) OR b.status::text = $2)
+    AND ($3::text IS NULL OR u.department = $3)`;
 
 function toRentalRequest(row: RentalRequestRow): RentalRequest {
   return {
@@ -152,14 +156,16 @@ export class RequestsRepository {
   async search(search: RentalRequestSearch): Promise<{ items: RentalRequest[]; total: number }> {
     const userId = search.userId ?? null;
     const filter = search.badgeStatus === undefined ? "ALL" : (search.badgeStatus ?? "NONE");
+    const department = search.department ?? null;
     const [items, count] = await Promise.all([
       this.pool.query<RentalRequestRow>(
-        `${SELECT} ${WHERE} ORDER BY r.id DESC LIMIT $3 OFFSET $4`,
-        [userId, filter, search.limit, search.offset],
+        `${SELECT} ${WHERE} ORDER BY r.id DESC LIMIT $4 OFFSET $5`,
+        [userId, filter, department, search.limit, search.offset],
       ),
       this.pool.query<{ total: number }>(`SELECT count(*)::int AS total ${FROM} ${WHERE}`, [
         userId,
         filter,
+        department,
       ]),
     ]);
     return { items: items.rows.map(toRentalRequest), total: count.rows[0]?.total ?? 0 };

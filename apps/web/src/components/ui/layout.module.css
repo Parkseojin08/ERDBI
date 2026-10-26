@@ -43,11 +43,19 @@
   align-self: flex-start;
 }
 
-/* 도구 줄 안의 대상자 선택 묶음(상자, 불러오는 중·오류 글자, 다시 불러오기). 좁은 화면에서는 줄을 바꾼다. */
+/* 도구 줄 안의 거름 묶음(대상자·부서 상자, 불러오는 중·오류 글자, 다시 불러오기). 좁은 화면에서는 줄을 바꾼다. */
 .filterGroup {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   min-inline-size: 0;
+}
+
+/* 신청 목록의 대상자·부서 상자. 이름·부서가 길어도(부서 최대 100자) 상자가 한 줄을 다 차지하지 않게
+   폭 상한을 둔다. 백분율이 섞이면 줄 배치 계산(내용 폭)에 상한이 들어가지 않으므로 길이 값만 쓴다.
+   더 좁은 화면에서는 라벨(최대 100%) 안에서 상자가 줄어든다(최소 --size-field-min).
+   도구 줄의 상자 규칙(.toolbar select)보다 선택자를 높인다. */
+.boundedFilters label > select {
+  max-inline-size: var(--size-filter-max);
 }

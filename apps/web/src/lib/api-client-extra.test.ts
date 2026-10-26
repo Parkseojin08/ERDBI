@@ -113,6 +113,19 @@ describe("사용자 목록·신청 대상자 거름", () => {
       "/api/requests?status=RENTED&renterId=0199d4f0-0000-7000-8000-000000000001&page=1&size=20",
     );
   });
+
+  test("신청 목록은 department를 쿼리로 보내고 글자를 인코딩한다", async () => {
+    const fetch = vi.fn<FetchLike>(async () =>
+      json(200, { items: [], total: 0, page: 1, size: 20, syncPending: false }),
+    );
+    const api = createApiClient({ fetch, lock: createInTabLock() });
+    await api.listRequests({ department: "R&D 1팀", page: 1, size: 20 });
+    const path = call(fetch).path ?? "";
+    expect(new URL(path, "http://localhost").searchParams.get("department")).toBe("R&D 1팀");
+    expect(path).toBe(
+      `/api/requests?${new URLSearchParams({ department: "R&D 1팀", page: "1", size: "20" })}`,
+    );
+  });
 });
 
 describe("장비 분류", () => {

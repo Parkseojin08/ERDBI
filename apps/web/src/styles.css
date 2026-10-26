@@ -141,6 +141,8 @@
   --lightbox-photo-max-block: 90vh;
   --size-field-min: 10em;
   --size-search-min: 12em;
+  /* 도구 줄 거름 상자(대상자·부서)의 폭 상한. 긴 이름은 닫힌 상자에서 잘리고 펼친 목록에는 다 보인다. */
+  --size-filter-max: 16em;
 
   /* 동작 */
   --duration-fast: 150ms;

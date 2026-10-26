@@ -127,9 +127,9 @@ export interface ApiClient {
   resumeEquipment(id: string): Promise<Equipment>;
   /** POST /api/requests */
   createRequest(body: RentalRequestCreate): Promise<RentalRequest>;
-  /** GET /api/requests (renterId는 관리자가 대상자별로 거를 때만 의미가 있다) */
+  /** GET /api/requests (renterId·department는 관리자가 대상자·부서별로 거를 때만 의미가 있다) */
   listRequests(
-    query?: PageQuery & { status?: RequestStatus; renterId?: string },
+    query?: PageQuery & { status?: RequestStatus; renterId?: string; department?: string },
   ): Promise<RentalRequestPage>;
   /** GET /api/requests/{id} */
   getRequest(id: string): Promise<RentalRequestDetail>;
