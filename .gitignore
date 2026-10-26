@@ -40,3 +40,4 @@ test-results/
 
 # 작업 지시·검사 문서 (Notion이 기준, 로컬 사본은 커밋하지 않는다)
 docs/
+project_data/

@@ -179,7 +179,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                 <tbody>
                   {list.data.items.map((item) => (
                     <tr key={item.id}>
-                      <td className={`${table.shrink} ${table.lead}`}>
+                      <td className={`${table.shrink} ${table.lead}`} style={{cursor: 'pointer'}} onClick={() => navigate({ to: "/equipment/$id", params: { id: item.id } })}>
                         <EquipmentPhoto
                           id={item.id}
                           name={item.name}
