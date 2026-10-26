@@ -101,6 +101,12 @@
   white-space: nowrap;
 }
 
+/* 자르지 않고 칸 폭에서 아무 곳에서나 줄을 바꾸는 긴 값(트랜잭션 해시, 지갑 주소). */
+.wrapAll {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
 /* 행의 제목(장비명 등). 굵기와 링크 색으로 먼저 읽히게 하고, 마우스·포커스 때 밑줄을 그린다. */
 .titleLink {
   display: inline-flex;

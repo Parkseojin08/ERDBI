@@ -25,7 +25,7 @@ import feedback from "../components/ui/feedback.module.css";
 import records from "../components/ui/records.module.css";
 import { issueBlockedBySuspension } from "../features/equipment/suspension.ts";
 import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
-import { returnedNote, statusLabels } from "../features/requests/status.ts";
+import { returnedNote } from "../features/requests/status.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { RentalRequestDetail } from "../lib/api-schema.ts";
 import {
@@ -202,7 +202,7 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
         )}
         {/* 끊김·체인 다름이면 발급·수령 확인 버튼 대신 안내와 다시 연결(전환) 버튼을 보인다. */}
         {hasSignAction && signState === "blocked" && <SignGuardNotice />}
-        <dl className={records.info}>
+        <dl className={`${records.info} ${records.infoFull}`}>
           <dt>장비</dt>
           <dd>
             <Link
@@ -243,13 +243,13 @@ function RequestDetail({ isAdmin, address }: { isAdmin: boolean; address: string
   );
 }
 
-/** 정보 목록 안의 대여권 행. */
-function BadgeRows({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]> }) {
+/** 정보 목록 안의 대여권 행. 상태는 위 상태 행이 보이므로 여기서는 배지 번호만 보인다(같은 상태 이름을 두 번 쓰지 않는다). */
+export function BadgeRows({ badge }: { badge: NonNullable<RentalRequestDetail["badge"]> }) {
   return (
     <>
       <dt>대여권</dt>
       <dd>
-        {statusLabels[badge.status]} (배지 {badge.id})
+        배지 {badge.id}
         {badge.mismatch && (
           <p className={feedback.error} role="alert">
             기록이 신청과 다릅니다(사유:{" "}

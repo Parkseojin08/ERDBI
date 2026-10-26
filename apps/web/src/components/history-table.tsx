@@ -1,5 +1,5 @@
 // 배지 이력 표(장비 상세·신청 상세). 종류, 일시, 서명자, 트랜잭션을 한 행에 둔다.
-// 주소·해시는 칸 폭에서 말줄임으로 자르고, 글자 전체는 문서와 title에 남긴다.
+// 주소·해시는 자르지 않고 칸 폭에서 줄을 바꿔 전체 값을 보인다.
 import { historyTypeLabels } from "../features/requests/status.ts";
 import type { BadgeHistoryItem } from "../lib/api-schema.ts";
 import feedback from "./ui/feedback.module.css";
@@ -32,13 +32,13 @@ export function HistoryTable({ items, caption }: { items: BadgeHistoryItem[]; ca
                 {new Date(item.blockTime).toLocaleString()}
               </td>
               <td className={table.truncate}>
-                <span className={`${table.clip} ${table.mono}`} title={item.signer}>
+                <span className={`${table.wrapAll} ${table.mono}`}>
                   <span className={table.cellLabel}>서명자</span>
                   {item.signer}
                 </span>
               </td>
               <td className={table.truncate}>
-                <span className={`${table.clip} ${table.mono}`} title={item.txHash}>
+                <span className={`${table.wrapAll} ${table.mono}`}>
                   <span className={table.cellLabel}>트랜잭션</span>
                   {item.txHash}
                 </span>
