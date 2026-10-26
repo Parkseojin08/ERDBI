@@ -8,7 +8,10 @@ import { fillBadgeGaps, overwriteBadgeFromChain } from "../db/badge.ts";
 import { listBadgeEventsForBadge } from "../db/badge-event.ts";
 import { assertRunToken } from "../db/sync-state.ts";
 
-/** 컨트랙트 조회. 없는 배지는 null이다. */
+/**
+ * 컨트랙트 조회. 없는 배지(BadgeNotFound 되돌림)만 null이다.
+ * 시간 초과·연결 실패는 던지고 DB를 쓰지 않는다(호출 경로가 재연결한다).
+ */
 export interface RestoreChainReader {
   readBadge(badgeId: bigint): Promise<{
     readonly requestId: bigint;

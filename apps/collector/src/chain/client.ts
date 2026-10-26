@@ -8,8 +8,9 @@ import {
   normalizeHash,
 } from "@erbdi/shared";
 import {
+  BaseError,
   BlockNotFoundError,
-  ContractFunctionExecutionError,
+  ContractFunctionRevertedError,
   createPublicClient,
   type Hex,
   http,
@@ -230,8 +231,25 @@ export interface ChainBadgeView {
 }
 
 /**
- * 배지의 현재 상태 조회. 없는 배지(BadgeNotFound 되돌림)는 null이다.
- * 블록 번호를 지정하면 그 시점 값을 돌려준다. 연결 실패는 그대로 던진다.
+ * getBadge의 BadgeNotFound 되돌림인지(수집기 문서 4.9: 되돌림을 "배지 없음"으로 처리).
+ * viem readContract는 시간 초과·연결 오류도 ContractFunctionExecutionError로 감싸므로
+ * 원인을 따라가 되돌림 오류를 찾고, 그 오류 이름까지 본다.
+ */
+function isBadgeNotFound(error: unknown): boolean {
+  if (!(error instanceof BaseError)) {
+    return false;
+  }
+  const reverted = error.walk((cause) => cause instanceof ContractFunctionRevertedError);
+  return (
+    reverted instanceof ContractFunctionRevertedError &&
+    reverted.data?.errorName === "BadgeNotFound"
+  );
+}
+
+/**
+ * 배지의 현재 상태 조회. 없는 배지(BadgeNotFound 되돌림)만 null이다.
+ * 블록 번호를 지정하면 그 시점 값을 돌려준다. 시간 초과·연결 실패·다른 되돌림은 그대로 던진다.
+ * 호출자는 노드 요청 실패로 보고 재연결한다(4.7).
  */
 export async function readBadgeView(
   client: PublicClient,
@@ -254,7 +272,7 @@ export async function readBadgeView(
       status: view.status,
     };
   } catch (error) {
-    if (error instanceof ContractFunctionExecutionError) {
+    if (isBadgeNotFound(error)) {
       return null;
     }
     throw error;

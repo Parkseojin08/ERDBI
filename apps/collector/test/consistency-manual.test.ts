@@ -1,7 +1,7 @@
 // 정합성 확인·상태 복구·이력 재수집을 실제 DB·노드에서 확인한다.
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { restoreBadgeFromChain } from "../src/apply/restore-state.ts";
-import { readBadgeView } from "../src/chain/client.ts";
+import { createHttpChainClient, readBadgeView } from "../src/chain/client.ts";
 import { getBadge } from "../src/db/badge.ts";
 import { PendingQueue } from "../src/pipeline/queue.ts";
 import { runConsistencyCheck } from "../src/sync/consistency.ts";
@@ -9,6 +9,7 @@ import { recoverToConfirmed } from "../src/sync/recovery.ts";
 import { rescanHistory } from "../src/sync/rescan-history.ts";
 import {
   type CollectorTestBed,
+  closedLocalUrl,
   revertChain,
   sendIssue,
   sendReceive,
@@ -138,6 +139,54 @@ describe("정합성 확인·복구 (PostgreSQL + Hardhat 노드)", () => {
     const checkClient = await bed.pool.connect();
     try {
       expect((await getBadge(checkClient, issued.badgeId))?.status).toBe("ISSUED");
+    } finally {
+      checkClient.release();
+    }
+  });
+
+  test("체인에 없는 배지(BadgeNotFound 되돌림)는 복구하지 않고 사유를 남긴다", async () => {
+    const result = await restoreBadgeFromChain(
+      bed.pool,
+      {
+        readBadge: (badgeId) => readBadgeView(bed.ctx.http, bed.config.contractAddress, badgeId),
+      },
+      987_654_321n,
+      bed.runToken,
+    );
+    expect(result).toEqual({ restored: false, reason: "체인에 배지가 없다" });
+  });
+
+  test("노드 요청이 실패하면 상태 복구는 배지 없음으로 넘기지 않고 던지며 badge를 바꾸지 않는다", async () => {
+    const { requestId, equipmentId } = uniqueIds();
+    const issued = await sendIssue(bed, { requestId, equipmentId });
+    await recoverToConfirmed(bed.ctx);
+
+    const poolClient = await bed.pool.connect();
+    try {
+      await poolClient.query("UPDATE badge SET status = 'RENTED' WHERE id = $1", [
+        issued.badgeId.toString(),
+      ]);
+    } finally {
+      poolClient.release();
+    }
+
+    // 아무도 듣지 않는 주소(연결 거부)로 조회한다.
+    const downHttp = createHttpChainClient(await closedLocalUrl(), 1_000);
+
+    await expect(
+      restoreBadgeFromChain(
+        bed.pool,
+        {
+          readBadge: (badgeId) => readBadgeView(downHttp, bed.config.contractAddress, badgeId),
+        },
+        issued.badgeId,
+        bed.runToken,
+      ),
+    ).rejects.toThrow();
+
+    const checkClient = await bed.pool.connect();
+    try {
+      expect((await getBadge(checkClient, issued.badgeId))?.status).toBe("RENTED");
     } finally {
       checkClient.release();
     }

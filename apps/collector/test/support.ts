@@ -4,6 +4,7 @@
 // 시험이 만든 행은 끝에 지운다. users·equipment·request는 건드리지 않는다.
 // 체인은 evm_snapshot으로 저장하고 끝에 evm_revert로 되돌린다(직접 JSON-RPC 호출).
 import { randomInt } from "node:crypto";
+import { createServer } from "node:http";
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { type LowercaseAddress, normalizeAddress } from "@erbdi/shared";
 import { Client, type Pool } from "pg";
@@ -97,6 +98,18 @@ export async function revertChain(snapshotId: string): Promise<void> {
   if (result !== true) {
     throw new Error("스냅샷으로 되돌리지 못했다");
   }
+}
+
+/** 방금 닫아 아무도 듣지 않는 로컬 HTTP 주소(노드 연결 실패 재현용). */
+export async function closedLocalUrl(): Promise<string> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  if (address === null || typeof address === "string") {
+    throw new Error("시험 서버의 포트를 알 수 없다");
+  }
+  return `http://127.0.0.1:${address.port}`;
 }
 
 /** 다른 식별자와 겹치지 않는 시험용 신청·장비 식별자. */
