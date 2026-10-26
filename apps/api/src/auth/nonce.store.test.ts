@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TEST_CONFIG } from "../testing/test-app.ts";
-import { NonceStore } from "./nonce.store.ts";
+import { generateNonce, NonceStore } from "./nonce.store.ts";
 
 describe("NonceStore", () => {
   let store: NonceStore;
@@ -23,6 +23,26 @@ describe("NonceStore", () => {
   test("발급할 때마다 다른 값이다", () => {
     const nonces = new Set(Array.from({ length: 100 }, () => store.issue().nonce));
     expect(nonces.size).toBe(100);
+  });
+
+  test("16진수 32자이고, 연속한 nonce끼리 겹치지 않아 앞 것으로 다음 것을 짐작할 수 없다", () => {
+    const nonces = Array.from({ length: 200 }, () => store.issue().nonce);
+    for (const nonce of nonces) {
+      expect(nonce).toMatch(/^[0-9a-f]{32}$/);
+    }
+    // viem generateSiweNonce는 다음 nonce가 앞 nonce를 한 글자 민 값으로 시작했다(95/96자 겹침).
+    for (let index = 1; index < nonces.length; index += 1) {
+      const previous = nonces[index - 1] ?? "";
+      const next = nonces[index] ?? "";
+      expect(next.startsWith(previous.slice(1, 9))).toBe(false);
+    }
+  });
+
+  test("generateNonce는 같은 형식의 독립된 값을 만든다", () => {
+    const first = generateNonce();
+    const second = generateNonce();
+    expect(first).toMatch(/^[0-9a-f]{32}$/);
+    expect(second).not.toBe(first);
   });
 
   test("한 번만 쓸 수 있다", () => {
