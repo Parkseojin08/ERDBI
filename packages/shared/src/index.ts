@@ -17,6 +17,7 @@ export {
   CONTACT_PATTERN_SOURCE,
   isValidContact,
 } from "./contact.ts";
+export { DURATION_EXAMPLE, parseDurationMs } from "./duration.ts";
 export {
   type BadgeLogInput,
   badgeEventTypeOf,
