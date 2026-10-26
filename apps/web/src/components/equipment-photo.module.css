@@ -57,3 +57,12 @@
   max-inline-size: var(--photo-large-max);
   font-size: var(--font-size-sm);
 }
+
+/* 장비 등록·수정에서 고른 사진의 미리보기. 사진은 .photo .large를 그대로 쓰고, 아래에 안내 한 줄을 둔다. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}

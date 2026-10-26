@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { AdminGate } from "../components/admin-gate.tsx";
-import { EquipmentPhoto } from "../components/equipment-photo.tsx";
+import { EquipmentPhoto, SelectedPhotoPreview } from "../components/equipment-photo.tsx";
 import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
@@ -15,6 +15,7 @@ import {
   PHOTO_ACCEPT,
   updateEquipment,
 } from "../features/equipment/equipment-form.ts";
+import { previewFile, usePhotoPreviewUrl } from "../features/equipment/photo-preview.ts";
 import { bumpPhotoVersion } from "../features/equipment/photo-version.ts";
 import { api } from "../lib/api-client.ts";
 import { equipmentNameMaxLength } from "../lib/api-schema.ts";
@@ -24,6 +25,7 @@ const editRoute = getRouteApi("/equipment/$id/edit");
 
 /**
  * 장비 수정(관리자). 장비명·분류를 고치거나 사진을 고르면 교체한다. 사진 삭제는 없다.
+ * 등록·수정 모두 사진을 고르면 장비명 위에 미리보기를 보이고, 수정은 아래에 현재 사진을 그대로 둔다.
  */
 export function EquipmentEditPage() {
   return <AdminGate>{() => <EquipmentEdit />}</AdminGate>;
@@ -75,6 +77,14 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
   const [busy, setBusy] = useState(false);
   // 같은 파일을 다시 고를 수 있도록 선택 창을 비울 때 바꾸는 값.
   const [fileKey, setFileKey] = useState(0);
+  // 고른 사진의 미리보기(브라우저 안 주소). API가 그 사진을 거부했으면 보이지 않는다.
+  const previewUrl = usePhotoPreviewUrl(previewFile(photo, errors.photo));
+
+  /** 사진 선택을 바꾼다. 거부 안내는 앞서 고른 파일의 것이므로 함께 지운다. */
+  function changePhoto(next: File | null) {
+    setPhoto(next);
+    setErrors((prev) => (prev.photo ? { ...prev, photo: undefined } : prev));
+  }
 
   const categories = useQuery({
     queryKey: CATEGORIES_QUERY_KEY,
@@ -129,6 +139,16 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
           noValidate
           aria-labelledby="equipment-form-title"
         >
+          {previewUrl && (
+            <SelectedPhotoPreview
+              src={previewUrl}
+              caption={
+                current
+                  ? "아직 올리지 않았습니다. 수정 저장을 누르면 현재 사진을 이 사진으로 바꿉니다."
+                  : "아직 올리지 않았습니다. 등록을 누르면 이 사진을 함께 올립니다."
+              }
+            />
+          )}
           <label>
             장비명
             <input
@@ -216,7 +236,7 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
               disabled={busy}
               aria-invalid={errors.photo ? "true" : "false"}
               onChange={(event) => {
-                setPhoto(event.target.files?.[0] ?? null);
+                changePhoto(event.target.files?.[0] ?? null);
               }}
             />
             <span className={`${feedback.muted} ${feedback.hint}`}>
@@ -234,7 +254,7 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
               className={`${controls.secondary} ${layout.selfStart}`}
               disabled={busy}
               onClick={() => {
-                setPhoto(null);
+                changePhoto(null);
                 setFileKey(fileKey + 1);
               }}
             >
