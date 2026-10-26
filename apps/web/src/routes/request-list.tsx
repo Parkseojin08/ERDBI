@@ -206,7 +206,8 @@ export function RequestTable({
                   )}
                 </span>
               </td>
-              <td className={`${table.truncate} ${table.wide}`}>
+              {/* 대여자 표는 열이 셋이라 사유 칸을 넓게 둔다. 잘리면 title로 전체를 본다. */}
+              <td className={`${table.truncate} ${isAdmin ? table.wide : table.reasonWide}`}>
                 <span className={table.clip} title={item.reason}>
                   {item.reason}
                 </span>
@@ -214,8 +215,11 @@ export function RequestTable({
               {isAdmin && (
                 <td>
                   <span className={table.cellLabel}>신청자</span>
-                  {item.requester.name} ·{" "}
-                  <span className={table.nowrap}>{item.requester.contact}</span>
+                  {/* 이름과 연락처를 두 줄로 둔다(가운뎃점이 줄 끝에 남지 않게). 좁은 화면 카드형에서는 한 줄로 잇는다. */}
+                  <span className={table.person}>
+                    <span>{item.requester.name}</span>
+                    <span className={table.nowrap}>{item.requester.contact}</span>
+                  </span>
                 </td>
               )}
               {isAdmin && (

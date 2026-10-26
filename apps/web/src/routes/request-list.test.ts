@@ -147,3 +147,22 @@ describe("신청 목록 부서 select", () => {
     expect(html).not.toContain("연구팀");
   });
 });
+
+describe("신청 목록 신청자 칸과 사유 칸", () => {
+  test("관리자 표의 신청자 칸은 이름과 연락처를 가운뎃점 없이 따로 둔다", () => {
+    const html = render(true);
+    expect(html).toContain("<span>홍길동</span>");
+    expect(html).toMatch(/<span class="[^"]*nowrap[^"]*">010-0000-0000<\/span>/);
+    expect(html).not.toContain("홍길동 ·");
+  });
+
+  test("대여자 표의 사유 칸은 넓은 사유 칸이고 전체 사유를 title로 둔다", () => {
+    const html = render(false);
+    expect(html).toMatch(/<td class="[^"]*reasonWide[^"]*">/);
+    expect(html).toContain(`title="${item.reason}"`);
+  });
+
+  test("관리자 표의 사유 칸은 열이 많아 기본 넓이를 쓴다", () => {
+    expect(render(true)).not.toContain("reasonWide");
+  });
+});

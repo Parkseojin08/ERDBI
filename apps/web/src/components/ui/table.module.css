@@ -89,6 +89,18 @@
   inline-size: 14%;
 }
 
+/* 열이 적은 표(대여자 신청 목록)의 사유 칸. 제목 칸보다 넓게 쓴다. */
+.reasonWide {
+  inline-size: 55%;
+}
+
+/* 사람 칸(이름, 연락처): 넓은 화면에서는 두 줄, 좁은 화면 카드형에서는 한 줄로 잇는다. */
+.person {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1) var(--space-2);
+}
+
 /* 전화번호처럼 하이픈에서 끊기면 읽기 어려운 값. */
 .nowrap {
   white-space: nowrap;
@@ -256,6 +268,11 @@
 
   .editCell {
     flex: 1 1 100%;
+  }
+
+  .person {
+    flex-direction: row;
+    flex-wrap: wrap;
   }
 
   /* 이름표가 붙는 말줄임 칸(부서). 이름표와 값을 한 줄에 두고 값만 자른다. */
