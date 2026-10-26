@@ -22,6 +22,7 @@ import { clearAccessCookie, clearRefreshCookie, setRefreshCookie } from "../auth
 import { WalletAddress } from "../auth/guards/login.guard.ts";
 import { CurrentUser } from "../auth/guards/registered.guard.ts";
 import { RequireLogin, RequireRegistered } from "../auth/guards/require.ts";
+import { JsonBody } from "../common/json-body.interceptor.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { MeResponse, UserProfile } from "./dto/me.response.ts";
 import { ProfileRequest } from "./dto/profile.request.ts";
@@ -54,6 +55,7 @@ export class MeController {
 
   @Post()
   @RequireLogin()
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
     summary: "가입 (이름·부서·연락처)",
@@ -88,6 +90,7 @@ export class MeController {
 
   @Patch()
   @RequireRegistered()
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
     summary: "내 정보 수정 (이름·부서·연락처)",

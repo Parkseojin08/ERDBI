@@ -21,6 +21,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
+import { JsonBody } from "../common/json-body.interceptor.ts";
 import { ROW_ID_PATTERN } from "../common/page.query.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ApiProblems } from "../common/problem.response.ts";
@@ -76,6 +77,7 @@ export class EquipmentCategoriesController {
 
   @Post()
   @RequireAdmin()
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "장비 분류 생성 (관리자)" })
   @ApiBody({ type: EquipmentCategoryRequest })
@@ -95,6 +97,7 @@ export class EquipmentCategoriesController {
 
   @Patch(":id")
   @RequireAdmin()
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "장비 분류 이름 수정 (관리자)" })
   @ApiParam(ID_PARAM)

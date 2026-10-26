@@ -8,6 +8,7 @@ import {
 } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/guards/registered.guard.ts";
 import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
+import { JsonBody } from "../common/json-body.interceptor.ts";
 import { ROW_ID_PATTERN } from "../common/page.query.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ApiProblems } from "../common/problem.response.ts";
@@ -80,6 +81,7 @@ export class RequestsController {
 
   @Post()
   @RequireRegistered()
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
     summary: "신청 (대상 장비 + 사유)",
