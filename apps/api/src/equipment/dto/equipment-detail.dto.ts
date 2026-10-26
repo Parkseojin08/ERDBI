@@ -17,7 +17,10 @@ export class EquipmentDetailResponse extends EquipmentFields {
   })
   available!: boolean;
 
-  @ApiProperty({ description: "컨트랙트 값과 DB 사본이 다르면 true." })
+  @ApiProperty({
+    description:
+      "처리 중. 컨트랙트 값과 DB 사본이 다르면(사본만 남은 경우 포함) true다. 대여자 응답은 그 배지가 본인 배지(컨트랙트 또는 사본의 대여자 주소가 로그인 주소)일 때만 true이고, 다른 사람 배지면 false다. 관리자 응답은 배지와 관계없이 true다.",
+  })
   pending!: boolean;
 }
 

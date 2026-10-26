@@ -1,4 +1,5 @@
 // 장비 상세·배지 이력 경로(7.4·7.5·7.7절). 대여자에게는 대여 가능·불가만 보인다.
+import type { LowercaseAddress } from "@erbdi/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { testSession } from "../testing/fakes.ts";
@@ -15,6 +16,7 @@ describe("장비 상세·배지 이력 경로", () => {
   let ctx: TestApp;
   let admin: Member;
   let renter: Member;
+  let other: Member;
   let equipmentId: string;
 
   async function signIn(name: string): Promise<Member> {
@@ -38,10 +40,28 @@ describe("장비 상세·배지 이력 경로", () => {
       : pending.set("Cookie", cookieHeader({ erbdi_access: access }));
   };
 
+  /** 장비에 반영 대기 발급 로그 1건을 건다 */
+  const issuedTo = (renterAddress: LowercaseAddress) => {
+    ctx.chain.latestBlock = 9n;
+    ctx.chain.presetLogs = [
+      {
+        txHash: "0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a8",
+        logIndex: 2,
+        blockNumber: 9,
+        kind: "issued",
+        badgeId: "51",
+        requestId: "5",
+        equipmentId,
+        renter: renterAddress,
+      },
+    ];
+  };
+
   beforeAll(async () => {
     ctx = await createTestApp();
     admin = await signIn("관리자");
     renter = await signIn("대여자");
+    other = await signIn("다른 대여자");
     ctx.chain.admins.add(admin.wallet.address);
     equipmentId = (await ctx.equipment.create({ name: "노트북", photoId: null })).id;
   });
@@ -196,6 +216,42 @@ describe("장비 상세·배지 이력 경로", () => {
       } finally {
         lookups.mockRestore();
       }
+    });
+
+    test("상세의 컨트랙트·사본 불일치는 본인 배지일 때만 대여자에게 처리 중이다", async () => {
+      // 사본이 없어 불일치다(관리자에게는 처리 중).
+      ctx.chain.badges.set("35", {
+        requestId: "8",
+        equipmentId,
+        renter: other.wallet.address,
+        status: 1,
+      });
+      const hidden = await get(`/api/equipment/${equipmentId}`, renter.access).expect(200);
+      expect(hidden.body).toMatchObject({ available: false, pending: false });
+      const owner = await get(`/api/equipment/${equipmentId}`, other.access).expect(200);
+      expect(owner.body).toMatchObject({ available: false, pending: true });
+      const shown = await get(`/api/equipment/${equipmentId}`, admin.access).expect(200);
+      expect(shown.body).toMatchObject({ available: false, pending: true });
+    });
+
+    test("컨트랙트에 유효 대여권이 없고 사본만 남으면 본인 사본일 때만 대여자에게 처리 중이다", async () => {
+      ctx.badges.badges.set("36", {
+        id: "36",
+        requestId: "8",
+        equipmentId,
+        borrowerAddress: other.wallet.address,
+        status: "RENTED",
+        issuedAt: null,
+        receivedAt: null,
+        returnedAt: null,
+        issuerAddress: null,
+      });
+      const hidden = await get(`/api/equipment/${equipmentId}`, renter.access).expect(200);
+      expect(hidden.body).toMatchObject({ available: true, pending: false });
+      const owner = await get(`/api/equipment/${equipmentId}`, other.access).expect(200);
+      expect(owner.body).toMatchObject({ available: true, pending: true });
+      const shown = await get(`/api/equipment/${equipmentId}`, admin.access).expect(200);
+      expect(shown.body).toMatchObject({ available: true, pending: true });
     });
 
     test("사본과 일치하면 처리 중이 아니다", async () => {
@@ -357,22 +413,53 @@ describe("장비 상세·배지 이력 경로", () => {
       }
     });
 
-    test("반영 대기 이벤트가 걸린 행만 처리 중이다", async () => {
+    test("대여자는 본인 배지에 걸린 반영 대기만 처리 중으로 본다", async () => {
+      issuedTo(renter.wallet.address);
+      const own = await get("/api/equipment", renter.access).expect(200);
+      expect(own.body.syncPending).toBe(false);
+      expect(own.body.items).toMatchObject([{ id: equipmentId, pending: true }]);
+    });
+
+    test("남의 배지에 걸린 반영 대기는 대여자에게 처리 중이 아니고 관리자에게는 처리 중이다", async () => {
+      issuedTo(other.wallet.address);
+      const hidden = await get("/api/equipment", renter.access).expect(200);
+      expect(hidden.body.syncPending).toBe(false);
+      expect(hidden.body.items).toMatchObject([{ id: equipmentId, pending: false }]);
+      const owner = await get("/api/equipment", other.access).expect(200);
+      expect(owner.body.items).toMatchObject([{ id: equipmentId, pending: true }]);
+      const shown = await get("/api/equipment", admin.access).expect(200);
+      expect(shown.body.items).toMatchObject([{ id: equipmentId, pending: true }]);
+    });
+
+    test("수령 로그는 사본의 대여자로 본인 여부를 판단한다", async () => {
       ctx.chain.latestBlock = 9n;
+      ctx.badges.badges.set("52", {
+        id: "52",
+        requestId: "6",
+        equipmentId,
+        borrowerAddress: other.wallet.address,
+        status: "ISSUED",
+        issuedAt: null,
+        receivedAt: null,
+        returnedAt: null,
+        issuerAddress: null,
+      });
       ctx.chain.presetLogs = [
         {
           txHash: "0x9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a8",
-          logIndex: 2,
+          logIndex: 3,
           blockNumber: 9,
-          kind: "issued",
-          badgeId: "51",
-          requestId: "5",
-          equipmentId,
+          kind: "received",
+          badgeId: "52",
+          requestId: null,
+          equipmentId: null,
+          renter: null,
         },
       ];
-      const response = await get("/api/equipment", renter.access).expect(200);
-      expect(response.body.syncPending).toBe(false);
-      expect(response.body.items).toMatchObject([{ pending: true }]);
+      const hidden = await get("/api/equipment", renter.access).expect(200);
+      expect(hidden.body.items).toMatchObject([{ pending: false }]);
+      const owner = await get("/api/equipment", other.access).expect(200);
+      expect(owner.body.items).toMatchObject([{ pending: true }]);
     });
   });
 });

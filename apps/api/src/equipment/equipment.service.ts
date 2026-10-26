@@ -4,7 +4,7 @@ import { badgeStatusCodeFromContract, type LowercaseAddress } from "@erbdi/share
 import { Injectable, Logger } from "@nestjs/common";
 import { isBadgeCopyStale } from "../badges/badge-copy.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
-import { BadgesService } from "../badges/badges.service.ts";
+import { BadgesService, isPendingForRenter } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
 import { ProblemException } from "../common/problem.ts";
 import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
@@ -228,7 +228,10 @@ export class EquipmentService {
     return {
       items: items.map((item) => ({
         ...item,
-        pending: overview.reset || overview.equipmentIds.has(item.id),
+        // 대여자에게는 본인 배지에 걸린 반영 대기만 처리 중으로 보인다(사용자 결정 2026-10-26).
+        pending: isAdmin
+          ? overview.reset || overview.equipmentIds.has(item.id)
+          : isPendingForRenter(overview, user.walletAddress, item.id),
       })),
       total,
       page: page.page,
@@ -261,7 +264,8 @@ export class EquipmentService {
         categoryId: equipment.categoryId,
         categoryName: equipment.categoryName,
         available: !equipment.suspended,
-        pending: copy !== null,
+        // 대여자에게는 본인 배지의 사본일 때만 처리 중으로 보인다(사용자 결정 2026-10-26).
+        pending: copy !== null && (isAdmin || copy.borrowerAddress === user.walletAddress),
       };
       return isAdmin ? { ...base, suspended: equipment.suspended, holder: null } : base;
     }
@@ -275,7 +279,12 @@ export class EquipmentService {
       throw new ProblemException("internal-error");
     }
     const copy = await this.badges.findBadgeById(activeId.toString());
-    const pending = isBadgeCopyStale(copy, view, status);
+    // 대여자에게는 본인 배지(컨트랙트 또는 사본의 대여자)일 때만 처리 중으로 보인다(사용자 결정 2026-10-26).
+    const pending =
+      isBadgeCopyStale(copy, view, status) &&
+      (isAdmin ||
+        view.renter === user.walletAddress ||
+        copy?.borrowerAddress === user.walletAddress);
     const base = {
       id: equipment.id,
       name: equipment.name,

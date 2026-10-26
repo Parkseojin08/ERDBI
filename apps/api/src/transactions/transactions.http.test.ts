@@ -20,6 +20,7 @@ function issuedLog(txHash: LowercaseHash): BadgeLogEntry {
     badgeId: "7",
     requestId: "3",
     equipmentId: "1",
+    renter: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
   };
 }
 

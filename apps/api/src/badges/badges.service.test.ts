@@ -37,6 +37,7 @@ describe("BadgesService.overview", () => {
       reset: false,
       equipmentIds: new Set(),
       requestIds: new Set(),
+      equipmentIdsByRenter: new Map(),
     });
   });
 
@@ -52,6 +53,7 @@ describe("BadgesService.overview", () => {
         badgeId: "5",
         requestId: "3",
         equipmentId: "1",
+        renter: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
       },
     ];
     ctx.badges.events.push({
@@ -67,6 +69,7 @@ describe("BadgesService.overview", () => {
       reset: false,
       equipmentIds: new Set(),
       requestIds: new Set(),
+      equipmentIdsByRenter: new Map(),
     });
   });
 
@@ -82,6 +85,7 @@ describe("BadgesService.overview", () => {
         badgeId: "6",
         requestId: "3",
         equipmentId: "1",
+        renter: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
       },
       {
         txHash: HASH_A,
@@ -91,13 +95,14 @@ describe("BadgesService.overview", () => {
         badgeId: null,
         requestId: null,
         equipmentId: null,
+        renter: null,
       },
     ];
     ctx.badges.badges.set("7", {
       id: "7",
       requestId: "4",
       equipmentId: "2",
-      borrowerAddress: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+      borrowerAddress: "0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc",
       status: "ISSUED",
       issuedAt: null,
       receivedAt: null,
@@ -112,11 +117,19 @@ describe("BadgesService.overview", () => {
       badgeId: "7",
       requestId: null,
       equipmentId: null,
+      renter: null,
     });
     const overview = await service.overview();
     expect(overview.reset).toBe(false);
     expect(overview.requestIds).toEqual(new Set(["3", "4"]));
     expect(overview.equipmentIds).toEqual(new Set(["1", "2"]));
+    // 발급 로그는 로그의 대여자, 수령 로그는 사본의 대여자로 묶는다.
+    expect(overview.equipmentIdsByRenter).toEqual(
+      new Map([
+        ["0x70997970c51812dc3a010c7d01b50e0d17dc79c8", new Set(["1"])],
+        ["0x3c44cdddb6a900fa2b585dd299e03d12fa4293bc", new Set(["2"])],
+      ]),
+    );
   });
 
   test("사본에 없는 배지의 수령 로그는 컨트랙트에서 찾는다", async () => {
@@ -137,11 +150,15 @@ describe("BadgesService.overview", () => {
         badgeId: "8",
         requestId: null,
         equipmentId: null,
+        renter: null,
       },
     ];
     const overview = await service.overview();
     expect(overview.requestIds).toEqual(new Set(["9"]));
     expect(overview.equipmentIds).toEqual(new Set(["3"]));
+    expect(overview.equipmentIdsByRenter).toEqual(
+      new Map([["0x70997970c51812dc3a010c7d01b50e0d17dc79c8", new Set(["3"])]]),
+    );
   });
 
   test("저장 블록 해시가 노드와 다르면 초기화 미반영이다", async () => {
@@ -181,6 +198,7 @@ describe("BadgesService.overview", () => {
       reset: false,
       equipmentIds: new Set(),
       requestIds: new Set(),
+      equipmentIdsByRenter: new Map(),
     });
   });
 });
