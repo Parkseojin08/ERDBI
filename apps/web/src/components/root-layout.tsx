@@ -180,9 +180,23 @@ export function RootLayout() {
         aria-label="주 메뉴"
         data-open={drawerOpen ? "true" : undefined}
       >
-        <Link to="/" className={root.brand} onClick={selectMenu}>
-          {SERVICE_NAME}
-        </Link>
+        <div className={root.drawerHead}>
+          <Link to="/" className={root.brand} onClick={selectMenu}>
+            {SERVICE_NAME}
+          </Link>
+          {/* 열린 서랍은 상단 바의 메뉴 버튼을 덮으므로 서랍 안에 닫기 버튼을 둔다(좁은 화면에서만 보인다). */}
+          {drawerOpen && (
+            <button
+              type="button"
+              className={root.drawerClose}
+              aria-label="메뉴 닫기"
+              aria-controls={SIDEBAR_ID}
+              onClick={() => drawerEvent("close")}
+            >
+              <MenuIcon name="close" className={root.navIcon} />
+            </button>
+          )}
+        </div>
         {menu.common.length > 0 && (
           <ul className={root.navList}>
             {menu.common.map((item) => (
@@ -226,7 +240,8 @@ export function RootLayout() {
               onClick={() => drawerEvent("toggle")}
             >
               <MenuIcon name={drawerOpen ? "close" : "menu"} className={root.navIcon} />
-              <span>메뉴</span>
+              {/* 아주 좁은 화면에서는 글자를 숨기고 아이콘만 보인다(이름은 보조 기술에 남는다). */}
+              <span className={root.compactLabel}>메뉴</span>
             </button>
           )}
           <Link to="/" className={root.topbarBrand}>
@@ -253,7 +268,8 @@ export function RootLayout() {
                     void handleLogout();
                   }}
                 >
-                  로그아웃
+                  <MenuIcon name="logout" className={root.logoutIcon} />
+                  <span className={root.compactLabel}>로그아웃</span>
                 </button>
               </div>
             )}
