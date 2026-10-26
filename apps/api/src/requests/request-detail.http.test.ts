@@ -256,11 +256,15 @@ describe("신청 상세·발급 입력 경로", () => {
       }
     });
 
-    test("사본과 다르면 컨트랙트 값을 보이며 처리 중이다", async () => {
+    test("상태는 사본 기준이고, 컨트랙트와 다르면 처리 중이며 컨트랙트 값은 badge에 있다", async () => {
       issueBadge(ctx, requestId, owner.wallet.address);
-      // 사본이 없으면 처리 중이다.
+      // 사본이 없으면 목록과 같이 신청 상태이고 처리 중이다.
       const missing = await get(`/api/requests/${requestId}`, owner.access).expect(200);
-      expect(missing.body).toMatchObject({ status: "ISSUED", pending: true });
+      expect(missing.body).toMatchObject({
+        status: "REQUESTED",
+        pending: true,
+        badge: { status: "ISSUED" },
+      });
 
       // 컨트랙트에 배지가 없는데 사본이 있어도 처리 중이다.
       ctx.badges.badges.set("22", {
@@ -276,7 +280,7 @@ describe("신청 상세·발급 입력 경로", () => {
       });
       ctx.chain.badges.clear();
       const stale = await get(`/api/requests/${requestId}`, owner.access).expect(200);
-      expect(stale.body).toMatchObject({ status: "REQUESTED", pending: true, badge: null });
+      expect(stale.body).toMatchObject({ status: "RENTED", pending: true, badge: null });
     });
 
     test("같은 배지·같은 상태라도 사본의 신청·장비·대여자가 다르면 처리 중이다", async () => {
@@ -297,14 +301,16 @@ describe("신청 상세·발급 입력 경로", () => {
         (await get(`/api/requests/${requestId}`, owner.access).expect(200)).body,
       ).toMatchObject({ status: "ISSUED", pending: false });
 
-      for (const diff of [
-        { requestId: "999" },
-        { equipmentId: "2" },
-        { borrowerAddress: other.wallet.address },
-      ]) {
+      // 사본의 신청이 다르면 이 신청의 사본이 없으므로 상태는 REQUESTED다.
+      for (const [diff, status] of [
+        [{ requestId: "999" }, "REQUESTED"],
+        [{ equipmentId: "2" }, "ISSUED"],
+        [{ borrowerAddress: other.wallet.address }, "ISSUED"],
+        [{ status: "RENTED" as const }, "RENTED"],
+      ] as const) {
         ctx.badges.badges.set("21", { ...matching, ...diff });
         const response = await get(`/api/requests/${requestId}`, owner.access).expect(200);
-        expect(response.body).toMatchObject({ status: "ISSUED", pending: true });
+        expect(response.body).toMatchObject({ status, pending: true, badge: { status: "ISSUED" } });
       }
     });
 

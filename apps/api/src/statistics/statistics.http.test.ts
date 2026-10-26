@@ -95,6 +95,7 @@ describe("통계 경로", () => {
           badgeId: "13",
           requestId: "3",
           equipmentId: "2",
+          renter: "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
         },
       ];
       ctx.chain.latestBlock = 1n;

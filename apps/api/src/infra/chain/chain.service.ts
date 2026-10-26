@@ -53,6 +53,8 @@ export interface BadgeLogEntry {
   readonly badgeId: string | null;
   readonly requestId: string | null;
   readonly equipmentId: string | null;
+  /** 발급 로그의 대여자 주소(소문자). 수령·반납·무관 로그는 null */
+  readonly renter: LowercaseAddress | null;
 }
 
 @Injectable()
@@ -349,6 +351,7 @@ function toBadgeLogEntry(
         badgeId: decoded.badgeId.toString(),
         requestId: decoded.requestId.toString(),
         equipmentId: decoded.equipmentId.toString(),
+        renter: decoded.renter,
       };
     case "received":
       return {
@@ -357,6 +360,7 @@ function toBadgeLogEntry(
         badgeId: decoded.badgeId.toString(),
         requestId: null,
         equipmentId: null,
+        renter: null,
       };
     case "returned":
       return {
@@ -365,8 +369,16 @@ function toBadgeLogEntry(
         badgeId: decoded.badgeId.toString(),
         requestId: null,
         equipmentId: null,
+        renter: null,
       };
     default:
-      return { ...base, kind: "ignored", badgeId: null, requestId: null, equipmentId: null };
+      return {
+        ...base,
+        kind: "ignored",
+        badgeId: null,
+        requestId: null,
+        equipmentId: null,
+        renter: null,
+      };
   }
 }

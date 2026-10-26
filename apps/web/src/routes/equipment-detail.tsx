@@ -28,7 +28,7 @@ import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
 import table from "../components/ui/table.module.css";
 import { categoryLabel } from "../features/categories/categories.ts";
-import { setEquipmentSuspended } from "../features/equipment/suspension.ts";
+import { requestAvailability, setEquipmentSuspended } from "../features/equipment/suspension.ts";
 import { ApiError, api } from "../lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
@@ -38,6 +38,7 @@ import { logTxFailure } from "../tx/diagnostics.ts";
 import styles from "./detail.module.css";
 
 const route = getRouteApi("/equipment/$id");
+const UNAVAILABLE_REASON_ID = "equipment-unavailable-reason";
 
 const holderMismatchLabels: Record<string, string> = {
   equipment: "장비 다름",
@@ -175,6 +176,8 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
   const canReturn = isAdmin && holder?.badgeStatus === "RENTED";
   // 사용 중지 여부는 관리자 응답에만 있다. 필드가 없으면(대여자) 중지·재개 버튼을 그리지 않는다.
   const suspended = isAdmin && "suspended" in equipment ? equipment.suspended : null;
+  // 신청은 대여 가능일 때만 한다. 대여 불가면 버튼을 끄고 이유를 글로 보인다(색만으로 알리지 않는다).
+  const availability = requestAvailability(equipment);
 
   return (
     <Page labelledBy="equipment-detail-title">
@@ -187,13 +190,19 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
           </Link>
         }
       >
-        <Link
-          to="/equipment/$id/request"
-          params={{ id: equipment.id }}
-          className={controls.buttonLink}
-        >
-          신청
-        </Link>
+        {availability.canRequest ? (
+          <Link
+            to="/equipment/$id/request"
+            params={{ id: equipment.id }}
+            className={controls.buttonLink}
+          >
+            신청
+          </Link>
+        ) : (
+          <button type="button" disabled aria-describedby={UNAVAILABLE_REASON_ID}>
+            신청
+          </button>
+        )}
         {signState === "ready" && canReturn && holder && (
           <button
             type="button"
@@ -251,6 +260,11 @@ function EquipmentDetail({ isAdmin }: { isAdmin: boolean }) {
         {suspendNotice && (
           <p className={feedback.notice} role="status">
             {suspendNotice}
+          </p>
+        )}
+        {availability.reason && (
+          <p id={UNAVAILABLE_REASON_ID} className={feedback.notice}>
+            {availability.reason}
           </p>
         )}
         {/* 끊김·체인 다름이면 반납 확인 버튼 대신 안내와 다시 연결(전환) 버튼을 보인다. */}

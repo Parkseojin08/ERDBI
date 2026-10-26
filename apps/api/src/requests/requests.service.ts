@@ -54,7 +54,7 @@ export interface RentalRequestDetail {
   readonly equipmentName: string;
   readonly reason: string;
   readonly requester: RentalRequest["requester"];
-  /** 상태(컨트랙트 기준). 배지가 없으면 REQUESTED */
+  /** 상태(DB 사본 기준, 목록과 같은 계산). 사본에 배지가 없으면 REQUESTED */
   readonly status: "REQUESTED" | "ISSUED" | "RENTED" | "RETURNED";
   /** 컨트랙트 값과 DB 사본이 다르면 true. 최상위 한 곳에만 둔다 */
   readonly pending: boolean;
@@ -208,14 +208,17 @@ export class RequestsService {
     if (request === null || (!isAdmin && request.requester.id !== user.id)) {
       throw new ProblemException("not-found");
     }
+    // 신청 상태는 목록과 같이 DB 사본(badge)으로 계산한다(사용자 결정 2026-10-26).
+    // 컨트랙트는 처리 중 판정과 배지(badge) 값에만 쓴다.
+    const requestCopy = await this.badges.findBadgeByRequestId(rowId);
+    const copyStatus = requestCopy?.status ?? "REQUESTED";
     const badgeId = await this.chain.badgeIdByRequest(BigInt(rowId));
     if (badgeId === 0n) {
       // 컨트랙트에 배지 없음. 사본이 있으면 수집기가 아직 지우지 않은 것이므로 처리 중이다.
-      const copy = await this.badges.findBadgeByRequestId(rowId);
       return {
         ...toDetailBase(request),
-        status: "REQUESTED",
-        pending: copy !== null,
+        status: copyStatus,
+        pending: requestCopy !== null,
         badge: null,
         history: [],
       };
@@ -242,7 +245,7 @@ export class RequestsService {
     const history = isAdmin || view.renter === user.walletAddress ? events.map(toHistoryItem) : [];
     return {
       ...toDetailBase(request),
-      status,
+      status: copyStatus,
       pending,
       badge: {
         id: badgeId.toString(),

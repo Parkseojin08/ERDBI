@@ -8,6 +8,7 @@ export type IconName =
   | "profile"
   | "menu"
   | "close"
+  | "logout"
   | "plus"
   | "search"
   | "edit"
@@ -50,6 +51,7 @@ const paths: Record<IconName, string[]> = {
   statistics: ["M3 3v16a2 2 0 0 0 2 2h16", "M18 17V9", "M13 17V5", "M8 17v-3"],
   menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
   close: ["M18 6 6 18", "M6 6l12 12"],
+  logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "m16 17 5-5-5-5", "M21 12H9"],
   plus: ["M5 12h14", "M12 5v14"],
   search: ["m21 21-4.34-4.34", "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"],
   edit: [

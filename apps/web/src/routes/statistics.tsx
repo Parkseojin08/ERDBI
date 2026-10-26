@@ -21,8 +21,18 @@ export function StatisticsPage() {
   return <AdminGate>{() => <Statistics />}</AdminGate>;
 }
 
-/** 상태별 신청 건수(숫자 칸)를 먼저 두고, 그 아래에 장비별 발급 건수 표를 둔다. */
-function Statistics() {
+/**
+ * 처리 중 안내. 통계의 syncPending은 반영 대기 이벤트(또는 체인 초기화 미반영)가 있다는 뜻이다(웹 앱 설계 4.1절
+ * "목록과 통계의 처리 중은 API가 반영 대기 이벤트로 판단"). 숫자가 반영 전 값일 수 있음을 말한다.
+ */
+export const STATISTICS_PENDING_NOTICE =
+  "처리 중: 아직 반영되지 않은 트랜잭션이 있어 아래 건수는 반영 전 값일 수 있습니다. 반영되면 다시 집계됩니다.";
+
+/**
+ * 상태별 신청 건수(숫자 칸)와 장비별 발급 건수 표. 좁은 화면은 위아래, 넓은 화면(1200px 이상)은
+ * 왼쪽 숫자 칸·오른쪽 표로 나란히 두어 1440×900 화면에서 표가 첫 화면 안에 들게 한다.
+ */
+export function Statistics() {
   const statistics = useQuery({
     queryKey: ["statistics"],
     queryFn: () => api.getStatistics(),
@@ -61,67 +71,71 @@ function Statistics() {
       <PageBody>
         {data.syncPending && (
           <p className={feedback.notice} role="status">
-            전체 처리 중
+            {STATISTICS_PENDING_NOTICE}
           </p>
         )}
-        <PageSection title="상태별 신청 건수" titleId="statistics-requests">
-          <dl className={records.statGrid}>
-            {requestStatuses.map((status) => (
-              <div key={status} className={records.statCell}>
-                <dt>{statusLabels[status]}</dt>
-                <dd>{data.requests[status]}</dd>
-              </div>
-            ))}
-          </dl>
-        </PageSection>
-        <PageSection title="장비별 발급 건수" titleId="statistics-equipment">
-          {data.equipment.length === 0 ? (
-            <p className={records.empty}>
-              아직 등록된 장비가 없습니다. 장비를 등록하면 발급 건수가 여기에 집계됩니다.
-            </p>
-          ) : (
-            <div className={`${table.wrap} ${table.framed}`}>
-              <table className={table.table}>
-                <caption className={feedback.srOnly}>장비별 발급 건수</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">장비</th>
-                    <th scope="col" className={table.shrink}>
-                      현재
-                    </th>
-                    <th scope="col" className={`${table.shrink} ${table.num}`}>
-                      발급 건수
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.equipment.map((row) => (
-                    <tr key={row.equipmentId}>
-                      <td className={table.primary}>
-                        <Link
-                          to="/equipment/$id"
-                          params={{ id: row.equipmentId }}
-                          className={table.titleLink}
-                        >
-                          {row.equipmentName}
-                        </Link>
-                      </td>
-                      <td className={table.shrink}>
-                        {row.rented && (
-                          <span className={`${feedback.tag} ${feedback.tagNeutral}`}>대여 중</span>
-                        )}
-                      </td>
-                      <td className={`${table.shrink} ${table.num} ${table.end}`}>
-                        <span className={styles.count}>{row.issuedCount}</span>
-                        <span className={table.muted}>건 발급</span>
-                      </td>
+        <div className={styles.columns}>
+          <PageSection title="상태별 신청 건수" titleId="statistics-requests">
+            <dl className={`${records.statGrid} ${styles.statGrid}`}>
+              {requestStatuses.map((status) => (
+                <div key={status} className={records.statCell}>
+                  <dt>{statusLabels[status]}</dt>
+                  <dd>{data.requests[status]}</dd>
+                </div>
+              ))}
+            </dl>
+          </PageSection>
+          <PageSection title="장비별 발급 건수" titleId="statistics-equipment">
+            {data.equipment.length === 0 ? (
+              <p className={records.empty}>
+                아직 등록된 장비가 없습니다. 장비를 등록하면 발급 건수가 여기에 집계됩니다.
+              </p>
+            ) : (
+              <div className={`${table.wrap} ${table.framed}`}>
+                <table className={table.table}>
+                  <caption className={feedback.srOnly}>장비별 발급 건수</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">장비</th>
+                      <th scope="col" className={table.shrink}>
+                        현재
+                      </th>
+                      <th scope="col" className={`${table.shrink} ${table.num}`}>
+                        발급 건수
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </PageSection>
+                  </thead>
+                  <tbody>
+                    {data.equipment.map((row) => (
+                      <tr key={row.equipmentId}>
+                        <td className={table.primary}>
+                          <Link
+                            to="/equipment/$id"
+                            params={{ id: row.equipmentId }}
+                            className={table.titleLink}
+                          >
+                            {row.equipmentName}
+                          </Link>
+                        </td>
+                        <td className={table.shrink}>
+                          {row.rented && (
+                            <span className={`${feedback.tag} ${feedback.tagNeutral}`}>
+                              대여 중
+                            </span>
+                          )}
+                        </td>
+                        <td className={`${table.shrink} ${table.num} ${table.end}`}>
+                          <span className={styles.count}>{row.issuedCount}</span>
+                          <span className={table.muted}>건 발급</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </PageSection>
+        </div>
       </PageBody>
     );
   }

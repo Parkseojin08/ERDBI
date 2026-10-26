@@ -160,7 +160,10 @@ export class EquipmentListItemResponse extends EquipmentFields {
   @ApiProperty(AVAILABLE_PROPERTY)
   available!: boolean;
 
-  @ApiProperty({ description: "반영 대기 이벤트가 이 장비에 걸려 있으면 true." })
+  @ApiProperty({
+    description:
+      "처리 중. 관리자 응답은 반영 대기 이벤트가 이 장비에 걸려 있으면 true다. 대여자 응답은 그 이벤트가 본인 배지(배지의 대여자 주소가 로그인 주소)에 걸린 것일 때만 true이고, 다른 사람 배지 때문이면 false다. 초기화 미반영(syncPending: true)이면 모든 역할의 모든 행이 true다.",
+  })
   pending!: boolean;
 }
 

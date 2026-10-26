@@ -150,7 +150,7 @@ export class EquipmentController {
   @ApiOperation({
     summary: "장비명 검색·분류 거름 목록, 대여 가능 여부",
     description:
-      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보이고, 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다. categoryId로 분류(또는 none: 미분류)를 거를 수 있고 모든 역할이 쓴다.",
+      "대여 가능 여부는 DB 사본으로 계산한다. 대여자에게는 가능·불가만 보인다(EquipmentPage, 행에 suspended 필드 없음). 관리자에게는 행마다 사용 중지 여부를 더 준다(EquipmentAdminPage). 응답 모양을 정하려고 요청마다 컨트랙트에서 관리자 여부를 읽는다. 사용 중지 장비는 모든 역할의 목록에 남고 available: false(대여 불가)다. 반영 대기면 그 장비 행에 처리 중을 보인다. 대여자에게는 본인 배지에 걸린 반영 대기만 처리 중으로 보인다. 초기화 미반영이면 전체 처리 중을 보인다. 노드를 읽지 못하면 chain-unavailable이다. 최근 등록한 장비가 먼저다. categoryId로 분류(또는 none: 미분류)를 거를 수 있고 모든 역할이 쓴다.",
   })
   @ApiExtraModels(EquipmentPageResponse, EquipmentAdminPageResponse)
   @ApiResponse({
@@ -240,7 +240,7 @@ export class EquipmentController {
   @ApiOperation({
     summary: "장비 상세",
     description:
-      "값의 원천은 컨트랙트다. 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다. 관리자에게는 권한자 정보(배지 식별자, 대여자, 배지 상태)를 더 준다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다. 사용 중지 장비도 이력 조회를 위해 대여자·관리자 모두 볼 수 있고 available: false다(신청·발급은 막는다). 사용 중지 여부(suspended)는 관리자 상세에만 있다. 이때 holder는 컨트랙트 값 그대로다.",
+      "값의 원천은 컨트랙트다. 대여자에게는 대여 가능·불가만 보이고 권한자 정보 필드 자체를 두지 않는다. 관리자에게는 권한자 정보(배지 식별자, 대여자, 배지 상태)를 더 준다. 사본과 다르면 컨트랙트 값을 보이며 처리 중이다. 대여자에게는 본인 배지일 때만 처리 중으로 보인다. 사용 중지 장비도 이력 조회를 위해 대여자·관리자 모두 볼 수 있고 available: false다(신청·발급은 막는다). 사용 중지 여부(suspended)는 관리자 상세에만 있다. 이때 holder는 컨트랙트 값 그대로다.",
   })
   @ApiParam(ID_PARAM)
   @ApiExtraModels(EquipmentDetailResponse, EquipmentAdminDetailResponse)

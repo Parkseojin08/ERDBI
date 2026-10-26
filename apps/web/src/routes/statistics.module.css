@@ -1,4 +1,34 @@
-/* 통계: 발급 건수 숫자 강조. */
+/* 통계: 숫자 칸과 표의 배치, 발급 건수 숫자 강조. */
+
+/* 좁은 화면: 숫자 칸 절 아래에 표 절을 두고 사이에 구분선을 둔다. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.columns > * + * {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+/* 넓은 화면: 왼쪽 숫자 칸(2×2), 오른쪽 표. 표가 첫 화면 안에서 시작해 아래로 밀리지 않는다. */
+@media (min-width: 1200px) {
+  .columns {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .columns > * + * {
+    padding-block-start: 0;
+    border-block-start: 0;
+  }
+
+  .columns .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 
 /* 발급 건수는 표 안에서 가장 먼저 읽히게 크게 둔다. */
 .count {

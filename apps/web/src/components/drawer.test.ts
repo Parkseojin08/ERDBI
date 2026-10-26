@@ -20,7 +20,7 @@ describe("메뉴 버튼", () => {
 });
 
 describe("열린 서랍 닫기", () => {
-  test.each<DrawerEvent>(["escape", "outside", "select"])(
+  test.each<DrawerEvent>(["escape", "outside", "select", "close"])(
     "%s이면 닫고 포커스를 메뉴 버튼으로 돌려준다",
     (event) => {
       expect(nextDrawer(true, event)).toEqual({ open: false, focusMenu: false, focusButton: true });
@@ -33,7 +33,7 @@ describe("열린 서랍 닫기", () => {
 });
 
 describe("닫힌 서랍", () => {
-  test.each<DrawerEvent>(["escape", "outside", "select", "focus-left", "wide"])(
+  test.each<DrawerEvent>(["escape", "outside", "select", "close", "focus-left", "wide"])(
     "%s에는 아무것도 하지 않는다(넓은 화면에서 메뉴를 골라도 포커스가 튀지 않는다)",
     (event) => {
       expect(nextDrawer(false, event)).toEqual({

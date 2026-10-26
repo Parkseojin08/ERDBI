@@ -61,6 +61,35 @@
   outline-color: var(--color-sidebar-focus-ring);
 }
 
+/* 서랍 머리: 서비스 이름과 (좁은 화면에서 연 서랍의) 닫기 버튼. */
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.drawerClose {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-min-size);
+  block-size: var(--control-min-size);
+  padding: 0;
+  color: var(--color-sidebar-text);
+  background: transparent;
+  border: var(--border-width) solid var(--color-sidebar-text);
+  border-radius: var(--radius-md);
+}
+
+.drawerClose:hover,
+.drawerClose:active {
+  color: var(--color-sidebar-text);
+  background: var(--color-sidebar-item-hover-bg);
+  border-color: var(--color-sidebar-text);
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -282,8 +311,64 @@ a.navItem[data-current]:hover {
 
 /* 로그아웃 버튼은 같은 줄의 테마 버튼·계정 링크와 높이를 맞춘다(기본 버튼의 위아래 여백 때문에 44px이 되던 것을 40px로). */
 .logout {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   block-size: var(--control-min-size);
   padding-block: 0;
+}
+
+/* 로그아웃 아이콘은 아주 좁은 화면(글자를 숨길 때)에만 보인다. */
+.logoutIcon {
+  display: none;
+  flex: none;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+}
+
+/* 아주 좁은 화면(640px 미만, 375px 휴대폰 등): 상단 바를 한 줄로 둔다.
+ * 서비스 이름은 서랍 머리에 있으므로 숨기고, 메뉴·로그아웃 버튼은 아이콘만 보인다(글자는 보조 기술에 남긴다). */
+@media (max-width: 639.98px) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .topbarBrand {
+    display: none;
+  }
+
+  .topbarActions,
+  .user {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+  }
+
+  .menuButton,
+  .logout {
+    justify-content: center;
+    min-inline-size: var(--control-min-size);
+    padding-inline: var(--space-2);
+  }
+
+  .logoutIcon {
+    display: inline-block;
+  }
+
+  .compactLabel {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .menuButton,
+  .logout {
+    position: relative;
+  }
 }
 
 .badge {
@@ -348,7 +433,8 @@ a.navItem[data-current]:hover {
 
   .menuButton,
   .topbarBrand,
-  .scrim {
+  .scrim,
+  .drawerClose {
     display: none;
   }
 

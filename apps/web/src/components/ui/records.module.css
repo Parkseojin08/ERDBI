@@ -87,6 +87,11 @@
   }
 }
 
+/* 본문 폭 전체를 쓰는 정보 목록(신청 상세). 옆에 놓을 것이 없어 오른쪽이 비지 않게 한다. */
+.infoFull {
+  max-inline-size: none;
+}
+
 .info + .info {
   border-block-start: 0;
 }
