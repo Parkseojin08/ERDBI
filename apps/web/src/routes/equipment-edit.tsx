@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { AdminGate } from "../components/admin-gate.tsx";
 import { EquipmentPhoto, SelectedPhotoPreview } from "../components/equipment-photo.tsx";
 import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page.tsx";
@@ -77,6 +77,13 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
   const [busy, setBusy] = useState(false);
   // 같은 파일을 다시 고를 수 있도록 선택 창을 비울 때 바꾸는 값.
   const [fileKey, setFileKey] = useState(0);
+  // "고른 사진 취소"를 누르면 버튼이 사라지므로 초점을 새로 그린 파일 선택으로 옮긴다(초점이 문서 처음으로 가지 않게).
+  const focusPhotoInput = useRef(false);
+  function attachPhotoInput(element: HTMLInputElement | null) {
+    if (!element || !focusPhotoInput.current) return;
+    focusPhotoInput.current = false;
+    element.focus();
+  }
   // 고른 사진의 미리보기(브라우저 안 주소). API가 그 사진을 거부했으면 보이지 않는다.
   const previewUrl = usePhotoPreviewUrl(previewFile(photo, errors.photo));
 
@@ -224,41 +231,53 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
             </div>
           )}
 
-          <label>
-            {current ? "사진 교체 (선택)" : "사진 (선택)"}
-            <input
-              key={fileKey}
-              type="file"
-              name="photo"
-              accept={PHOTO_ACCEPT}
-              disabled={busy}
-              aria-invalid={errors.photo ? "true" : "false"}
-              onChange={(event) => {
-                changePhoto(event.target.files?.[0] ?? null);
-              }}
-            />
-            <span className={`${feedback.muted} ${feedback.hint}`}>
+          {/* 사진 칸: 파일 선택과 "고른 사진 취소"를 한 줄에 둔다. 버튼은 라벨 안에 둘 수 없으므로 라벨은
+              htmlFor로 잇고 안내·오류는 aria-describedby로 잇는다. */}
+          <div className={layout.labeledField}>
+            <label htmlFor="equipment-photo">{current ? "사진 교체 (선택)" : "사진 (선택)"}</label>
+            <div className={layout.controlRow}>
+              <input
+                key={fileKey}
+                ref={attachPhotoInput}
+                id="equipment-photo"
+                type="file"
+                name="photo"
+                accept={PHOTO_ACCEPT}
+                disabled={busy}
+                aria-invalid={errors.photo ? "true" : "false"}
+                aria-describedby={
+                  errors.photo
+                    ? "equipment-photo-hint equipment-photo-error"
+                    : "equipment-photo-hint"
+                }
+                onChange={(event) => {
+                  changePhoto(event.target.files?.[0] ?? null);
+                }}
+              />
+              {photo && (
+                <button
+                  type="button"
+                  className={controls.secondary}
+                  disabled={busy}
+                  onClick={() => {
+                    changePhoto(null);
+                    focusPhotoInput.current = true;
+                    setFileKey(fileKey + 1);
+                  }}
+                >
+                  고른 사진 취소
+                </button>
+              )}
+            </div>
+            <span id="equipment-photo-hint" className={`${feedback.muted} ${feedback.hint}`}>
               JPEG, PNG, WebP 파일 1장. {current ? "고르지 않으면 사진은 그대로입니다." : ""}
             </span>
             {errors.photo && (
-              <span className={feedback.fieldError} role="alert">
+              <span id="equipment-photo-error" className={feedback.fieldError} role="alert">
                 {errors.photo}
               </span>
             )}
-          </label>
-          {photo && (
-            <button
-              type="button"
-              className={`${controls.secondary} ${layout.selfStart}`}
-              disabled={busy}
-              onClick={() => {
-                changePhoto(null);
-                setFileKey(fileKey + 1);
-              }}
-            >
-              고른 사진 취소
-            </button>
-          )}
+          </div>
 
           {errors.form && (
             <p className={feedback.error} role="alert">

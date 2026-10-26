@@ -43,6 +43,38 @@
   align-self: flex-start;
 }
 
+/* 라벨 안에 둘 수 없는 컨트롤(입력란 옆 버튼)이 있는 입력 칸. 라벨(htmlFor)·컨트롤 줄·안내를 전역 label과 같은 간격으로 쌓는다. */
+.labeledField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+/*
+ * 입력란과 옆 보조 버튼의 한 줄. 줄을 바꾸지 않고 입력란이 줄어든다. 버튼은 위아래 여백 없이 입력란 높이로
+ * 늘어나므로(stretch) 버튼이 생기거나 사라져도 줄 높이는 입력란 높이 그대로다(입력란 최소 높이가 대상 크기를 지킨다).
+ */
+.controlRow {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.controlRow > input {
+  flex: 1 1 auto;
+  inline-size: auto;
+  min-inline-size: 0;
+}
+
+.controlRow > button {
+  flex: none;
+  min-block-size: 0;
+  padding-block: 0;
+  white-space: nowrap;
+}
+
 /* 도구 줄 안의 거름 묶음(대상자·부서 상자, 불러오는 중·오류 글자, 다시 불러오기). 좁은 화면에서는 줄을 바꾼다. */
 .filterGroup {
   display: flex;
