@@ -274,6 +274,7 @@
             "description": "페이지 번호(1부터).",
             "schema": {
               "minimum": 1,
+              "maximum": 1000000000,
               "default": 1,
               "type": "number"
             }
@@ -856,6 +857,7 @@
             "description": "페이지 번호(1부터).",
             "schema": {
               "minimum": 1,
+              "maximum": 1000000000,
               "default": 1,
               "type": "number"
             }
@@ -1277,6 +1279,7 @@
             "description": "페이지 번호(1부터).",
             "schema": {
               "minimum": 1,
+              "maximum": 1000000000,
               "default": 1,
               "type": "number"
             }
@@ -1733,6 +1736,7 @@
             "description": "페이지 번호(1부터).",
             "schema": {
               "minimum": 1,
+              "maximum": 1000000000,
               "default": 1,
               "type": "number"
             }

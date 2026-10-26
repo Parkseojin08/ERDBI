@@ -484,12 +484,18 @@ describe("신청 경로", () => {
       expect(first.body.total).toBeGreaterThanOrEqual(2);
     });
 
-    test.each(["?status=PENDING", "?status=requested", "?status=", "?page=0", "?size=101", "?q=x"])(
-      "잘못된 쿼리 %s: validation-failed(400)",
-      async (query) => {
-        expect((await list(query, admin.access).expect(400)).body.code).toBe("validation-failed");
-      },
-    );
+    test.each([
+      "?status=PENDING",
+      "?status=requested",
+      "?status=",
+      "?page=0",
+      "?page=1e300",
+      "?page=1000000001",
+      "?size=101",
+      "?q=x",
+    ])("잘못된 쿼리 %s: validation-failed(400)", async (query) => {
+      expect((await list(query, admin.access).expect(400)).body.code).toBe("validation-failed");
+    });
 
     test("노드를 읽지 못하면 chain-unavailable(503)", async () => {
       ctx.chain.unavailable = true;
