@@ -60,6 +60,7 @@ describe.each(Object.entries(themes))("%s 화면의 본문 색", (_theme, tokens
     ["위험 절의 흐린 글자", "--color-text-secondary", "--color-surface-danger-soft"],
     ["가벼운 버튼(마우스 올림)의 글자", "--color-text-primary", "--color-surface-inset"],
     ["현재 쪽 번호 글자", "--color-text-on-accent", "--color-accent"],
+    ["사진 미리보기 빈 칸의 글자", "--color-text-secondary", "--color-surface-inset"],
   ])("%s는 4.5:1 이상이다", (_label, fg, bg) => {
     expect(contrast(t(fg), t(bg))).toBeGreaterThanOrEqual(4.5);
   });
@@ -68,6 +69,8 @@ describe.each(Object.entries(themes))("%s 화면의 본문 색", (_theme, tokens
     ["마우스 올린 행 위 포커스 링", "--color-focus-ring", "--color-surface-row-hover"],
     ["열 머리 위 포커스 링", "--color-focus-ring", "--color-surface-table-head"],
     ["현재 쪽 표시와 면", "--color-accent", "--color-surface-card"],
+    ["사진 미리보기 빈 칸의 점선", "--color-accent", "--color-surface-inset"],
+    ["사진 미리보기 칸의 테두리와 면", "--color-border-control", "--color-surface-card"],
   ])("%s는 3:1 이상이다", (_label, fg, bg) => {
     expect(contrast(t(fg), t(bg))).toBeGreaterThanOrEqual(3);
   });

@@ -136,6 +136,13 @@
   --photo-small-size: 64px;
   --photo-large-max: 420px;
   --photo-placeholder-size: 120px;
+  /* 장비 등록·수정의 사진 미리보기 칸. 가로형 고정 비율이라 사진을 고르기 전후 크기가 같다.
+   * 빈 칸의 점선 대각선 굵기·무늬, 대각선이 칸 테두리에서 떨어지는 거리, 칸 아래 안내에 남겨 두는 높이(두 줄). */
+  --photo-preview-ratio: 16 / 10;
+  --photo-preview-line-width: 2px;
+  --photo-preview-dash: 8px 6px;
+  --photo-preview-line-inset: var(--space-4);
+  --photo-preview-caption-min: 2lh;
   /* 장비 사진 크게 보기: 사진 칸은 화면의 90%까지(비율 유지). */
   --lightbox-photo-max-inline: 90vw;
   --lightbox-photo-max-block: 90vh;

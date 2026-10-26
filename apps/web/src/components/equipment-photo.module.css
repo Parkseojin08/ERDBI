@@ -58,11 +58,68 @@
   font-size: var(--font-size-sm);
 }
 
-/* 장비 등록·수정에서 고른 사진의 미리보기. 사진은 .photo .large를 그대로 쓰고, 아래에 안내 한 줄을 둔다. */
+/*
+ * 장비 등록·수정의 사진 미리보기. 사진을 고르기 전부터 같은 크기의 칸(.previewFrame)을 두고, 고르면 그 칸 안에
+ * 사진을 비율대로(contain) 보인다. 칸은 고정 비율이고 아래 안내 줄도 높이를 남겨 두어 양식 높이가 바뀌지 않는다.
+ */
 .preview {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
   min-inline-size: 0;
+}
+
+.previewFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  max-inline-size: var(--photo-large-max);
+  aspect-ratio: var(--photo-preview-ratio);
+  min-block-size: 0;
+  overflow: hidden;
+  background: var(--color-surface-inset);
+  border: var(--border-width) solid var(--color-border-control);
+  border-radius: var(--radius-lg);
+}
+
+/* 빈 칸의 점선 X자. 칸 크기에 맞춰 늘어나고(preserveAspectRatio="none") 선 굵기·점선 간격은 늘어나지 않는다. */
+.previewLines {
+  position: absolute;
+  inset: var(--photo-preview-line-inset);
+  inline-size: calc(100% - 2 * var(--photo-preview-line-inset));
+  block-size: calc(100% - 2 * var(--photo-preview-line-inset));
+  color: var(--color-accent);
+  overflow: visible;
+}
+
+.previewLines line {
+  stroke: currentColor;
+  stroke-width: var(--photo-preview-line-width);
+  stroke-dasharray: var(--photo-preview-dash);
+  vector-effect: non-scaling-stroke;
+}
+
+/* 가운데 글자. 칸 바탕색을 깔아 대각선이 글자를 가로지르지 않게 한다. */
+.previewLabel {
+  position: relative;
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-inset);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.previewPhoto {
+  position: absolute;
+  inset: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.previewCaption {
+  min-block-size: var(--photo-preview-caption-min);
 }

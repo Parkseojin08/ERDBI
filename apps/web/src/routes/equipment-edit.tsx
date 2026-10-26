@@ -25,7 +25,7 @@ const editRoute = getRouteApi("/equipment/$id/edit");
 
 /**
  * 장비 수정(관리자). 장비명·분류를 고치거나 사진을 고르면 교체한다. 사진 삭제는 없다.
- * 등록·수정 모두 사진을 고르면 장비명 위에 미리보기를 보이고, 수정은 아래에 현재 사진을 그대로 둔다.
+ * 등록·수정 모두 장비명 위에 사진 미리보기 칸을 두고(고르기 전에는 빈 칸), 수정은 아래에 현재 사진을 그대로 둔다.
  */
 export function EquipmentEditPage() {
   return <AdminGate>{() => <EquipmentEdit />}</AdminGate>;
@@ -139,16 +139,14 @@ function EquipmentForm({ current }: { current: EditableEquipment | null }) {
           noValidate
           aria-labelledby="equipment-form-title"
         >
-          {previewUrl && (
-            <SelectedPhotoPreview
-              src={previewUrl}
-              caption={
-                current
-                  ? "아직 올리지 않았습니다. 수정 저장을 누르면 현재 사진을 이 사진으로 바꿉니다."
-                  : "아직 올리지 않았습니다. 등록을 누르면 이 사진을 함께 올립니다."
-              }
-            />
-          )}
+          <SelectedPhotoPreview
+            src={previewUrl}
+            caption={
+              current
+                ? "아직 올리지 않았습니다. 수정 저장을 누르면 현재 사진을 이 사진으로 바꿉니다."
+                : "아직 올리지 않았습니다. 등록을 누르면 이 사진을 함께 올립니다."
+            }
+          />
           <label>
             장비명
             <input
