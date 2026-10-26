@@ -3,6 +3,9 @@
 // 전제: npm run db:migrate, npm run node, npm run contract:deploy, 수집기 정지.
 // badge·badge_event·sync_state에 행이 있으면 시작을 거부한다(collector 통합 테스트 가드와 같은 이유).
 // 시험 데이터(badge 계열 포함)는 시험 안에서 직접 넣고 끝에 지운다. users 1·3번 행은 건드리지 않는다.
+// 체인은 beforeAll에서 evm_snapshot으로 저장하고 afterAll에서 evm_revert로 되돌린다.
+// 남겨 두면 sync_state가 빈 다음 실행에서 반영 대기 판정이 0번 블록부터 이 실행의 로그를 읽어
+// 처리 중으로 본다(BadgesService.overview).
 import "reflect-metadata";
 import type { AddressInfo } from "node:net";
 import { erbdiBadgeAbi } from "@erbdi/contracts";
@@ -17,7 +20,14 @@ import { createAppModule } from "../src/app.module.ts";
 import { configureApp } from "../src/app.setup.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import { ApiClient } from "./api-client.ts";
-import { deleteUsers, hardhatAccount, loadTestConfig, randomAddress } from "./support.ts";
+import {
+  deleteUsers,
+  hardhatAccount,
+  loadTestConfig,
+  randomAddress,
+  revertChain,
+  snapshotChain,
+} from "./support.ts";
 
 const SIGNUP = { name: "시험 사용자", department: "시험 부서", contact: "010-0000-0000" };
 
@@ -67,6 +77,19 @@ describe("대여권 흐름 (PostgreSQL + Hardhat 노드)", () => {
   let adminApi: ApiClient;
   let renterApi: ApiClient;
   let otherApi: ApiClient;
+  /** 시작 전 체인 스냅샷과 그때의 블록 번호·11번 계정 관리자 여부(되돌린 뒤 대조한다). */
+  let snapshotId: string | undefined;
+  let blockBeforeRun = 0n;
+  let adminBeforeRun = false;
+
+  async function isAdminOnChain(address: LowercaseAddress): Promise<boolean> {
+    return publicClient.readContract({
+      address: config.contractAddress,
+      abi: erbdiBadgeAbi,
+      functionName: "isAdmin",
+      args: [address],
+    });
+  }
 
   /** 실제 지갑(시험 키)으로 issueBadge를 보내 채굴까지 기다린다. */
   async function issue(request: string, equipment: string, renterAddress: LowercaseAddress) {
@@ -205,15 +228,13 @@ describe("대여권 흐름 (PostgreSQL + Hardhat 노드)", () => {
     if (existing.rowCount !== 0) {
       throw new Error("시험 계정(11·12·13번)이 이미 users에 있다. 지운 뒤 다시 실행한다.");
     }
-    // 11번 계정을 관리자로 등록한다(끝에 해제한다). 이미 등록돼 있으면 그대로 둔다.
+    // 체인을 저장한다. 이 뒤의 관리자 등록·발급·수령·반납·실패·전송 트랜잭션은 afterAll에서 함께 되돌린다.
+    blockBeforeRun = await publicClient.getBlockNumber({ cacheTime: 0 });
+    adminBeforeRun = await isAdminOnChain(admin.address);
+    snapshotId = await snapshotChain(config.rpcHttpUrl);
+    // 11번 계정을 관리자로 등록한다. 이미 등록돼 있으면 그대로 둔다.
     const authorityClient = createWalletClient({ account: authority.account, chain, transport });
-    const alreadyAdmin = await publicClient.readContract({
-      address: config.contractAddress,
-      abi: erbdiBadgeAbi,
-      functionName: "isAdmin",
-      args: [admin.account.address],
-    });
-    if (!alreadyAdmin) {
+    if (!adminBeforeRun) {
       const registerHash = await authorityClient.writeContract({
         address: config.contractAddress,
         abi: erbdiBadgeAbi,
@@ -285,22 +306,50 @@ describe("대여권 흐름 (PostgreSQL + Hardhat 노드)", () => {
       pool,
       wallets.map((wallet) => wallet.address),
     ).catch(() => undefined);
-    // 2번 계정 관리자 해제로 체인 상태를 되돌린다.
-    try {
-      const authorityClient = createWalletClient({ account: authority.account, chain, transport });
-      const hash = await authorityClient.writeContract({
-        address: config.contractAddress,
-        abi: erbdiBadgeAbi,
-        functionName: "revokeAdmin",
-        args: [admin.account.address],
-      });
-      await publicClient.waitForTransactionReceipt({ hash });
-    } catch {
-      // 해제 실패는 보고만 한다. 다음 실행의 가드가 막는다.
-    }
     await app?.close();
-    await pool.end();
+    try {
+      await restoreChain();
+    } finally {
+      await pool.end();
+    }
   });
+
+  /** 체인을 시작 전 스냅샷으로 되돌리고, 블록 번호·11번 계정 관리자 여부가 시작 전과 같은지 확인한다. */
+  async function restoreChain(): Promise<void> {
+    if (snapshotId === undefined) {
+      return;
+    }
+    try {
+      await revertChain(config.rpcHttpUrl, snapshotId);
+    } catch (error) {
+      // 되돌리지 못하면 11번 계정 관리자 해제만이라도 하고(시작 전에 관리자가 아니었을 때) 실패로 알린다.
+      if (!adminBeforeRun) {
+        const authorityClient = createWalletClient({
+          account: authority.account,
+          chain,
+          transport,
+        });
+        await authorityClient
+          .writeContract({
+            address: config.contractAddress,
+            abi: erbdiBadgeAbi,
+            functionName: "revokeAdmin",
+            args: [admin.account.address],
+          })
+          .then((hash) => publicClient.waitForTransactionReceipt({ hash }))
+          .catch(() => undefined);
+      }
+      throw error;
+    }
+    const blockAfterRun = await publicClient.getBlockNumber({ cacheTime: 0 });
+    const adminAfterRun = await isAdminOnChain(admin.address);
+    if (blockAfterRun !== blockBeforeRun || adminAfterRun !== adminBeforeRun) {
+      throw new Error(
+        `체인이 시작 전 상태로 돌아오지 않았다: 블록 ${blockBeforeRun} → ${blockAfterRun}, ` +
+          `11번 계정 관리자 ${adminBeforeRun} → ${adminAfterRun}`,
+      );
+    }
+  }
 
   test("발급 입력: 값을 주고 사전 확인 3가지를 순서대로 거부한다", async () => {
     const input = await adminApi.get(`/api/requests/${requestId}/issue-input`);
