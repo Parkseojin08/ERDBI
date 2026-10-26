@@ -42,6 +42,43 @@ export function equipmentStatusTags(item: EquipmentStatusInput): EquipmentTag[] 
   return tags;
 }
 
+/** 장비 상세의 신청 가능 여부와, 신청할 수 없을 때 화면에 글로 보일 이유. */
+export interface RequestAvailability {
+  canRequest: boolean;
+  /** 신청할 수 없을 때의 이유 문구. 신청할 수 있으면 null이다. */
+  reason: string | null;
+}
+
+/**
+ * 장비 상세의 신청 버튼을 켤지 정한다. 대여 가능(available)일 때만 신청한다.
+ * 대여자 응답에는 사용 중지·권한자 정보가 없으므로 대여 불가 이유를 하나로만 말한다(처리 중 여부는 말하지 않는다).
+ * 관리자 응답이면 사용 중지, 대여권 있음을 구분해 말한다.
+ */
+export function requestAvailability(item: {
+  available: boolean;
+  suspended?: boolean;
+  holder?: unknown;
+}): RequestAvailability {
+  if (item.available) return { canRequest: true, reason: null };
+  if (isSuspended(item)) {
+    return {
+      canRequest: false,
+      reason: "사용 중지된 장비라 신청할 수 없습니다. 사용을 재개하면 신청할 수 있습니다.",
+    };
+  }
+  if (item.holder !== undefined && item.holder !== null) {
+    return {
+      canRequest: false,
+      reason: "대여권이 발급된 장비라 신청할 수 없습니다. 반납 확인이 끝나면 신청할 수 있습니다.",
+    };
+  }
+  return {
+    canRequest: false,
+    reason:
+      "지금은 대여할 수 없는 장비라 신청할 수 없습니다. 대여 가능으로 바뀌면 신청할 수 있습니다.",
+  };
+}
+
 export type SuspendResult =
   | { kind: "ok"; equipment: Equipment }
   | { kind: "failed"; message: string };

@@ -13,6 +13,7 @@ import {
   equipmentStatusTags,
   isSuspended,
   issueBlockedBySuspension,
+  requestAvailability,
   SUSPENDED_LABEL,
   setEquipmentSuspended,
 } from "./suspension.ts";
@@ -179,5 +180,40 @@ describe("신청 상세의 발급 막기", () => {
   test("equipment-suspended 문구는 사용 중지 안내다", () => {
     expect(describeError(apiError("equipment-suspended", 409))).toBe(equipmentSuspendedMessage);
     expect(equipmentSuspendedMessage).toContain("사용 중지된 장비라 발급할 수 없습니다");
+  });
+});
+
+describe("장비 상세 신청 가능 여부", () => {
+  test("대여 가능이면 신청할 수 있고 이유는 없다", () => {
+    expect(requestAvailability({ ...renterItem, available: true })).toEqual({
+      canRequest: true,
+      reason: null,
+    });
+  });
+
+  test("대여자 응답의 대여 불가는 신청을 막고 사용 중지·처리 중을 말하지 않는 이유를 보인다", () => {
+    const result = requestAvailability(renterItem);
+    expect(result.canRequest).toBe(false);
+    expect(result.reason).toContain("대여할 수 없는 장비");
+    expect(result.reason).not.toContain(SUSPENDED_LABEL);
+    expect(result.reason).not.toContain("처리 중");
+  });
+
+  test("관리자 응답의 사용 중지 장비는 사용 중지 이유를 보인다", () => {
+    const result = requestAvailability(adminSuspended);
+    expect(result.canRequest).toBe(false);
+    expect(result.reason).toContain(SUSPENDED_LABEL);
+  });
+
+  test("관리자 응답에 권한자 정보가 있으면 대여권 이유를 보인다", () => {
+    const result = requestAvailability({ available: false, suspended: false, holder: {} });
+    expect(result.canRequest).toBe(false);
+    expect(result.reason).toContain("대여권이 발급된 장비");
+  });
+
+  test("관리자 응답이라도 대여 가능이면 신청할 수 있다", () => {
+    expect(
+      requestAvailability({ available: true, suspended: false, holder: null }).canRequest,
+    ).toBe(true);
   });
 });
