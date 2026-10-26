@@ -203,10 +203,15 @@ export class ChainService {
     };
   }
 
-  /** 최신 블록 번호. 읽지 못하면 chain-unavailable이다. */
+  /**
+   * 최신 블록 번호. 읽지 못하면 chain-unavailable이다.
+   * 목록·통계의 처리 중 판단은 "최신 블록까지" 읽어야 하므로(백엔드 API 설계 4.6절) 캐시를 끈다.
+   * viem은 getBlockNumber 결과를 기본 4초(pollingInterval) 캐시해, 발급 직후 처리 중이 최대 4초 늦게 켜진다.
+   * 다른 노드 읽기(readContract·getBlock·getLogs·영수증)는 viem이 캐시하지 않는다.
+   */
   async blockNumber(): Promise<bigint> {
     try {
-      return await this.client.getBlockNumber();
+      return await this.client.getBlockNumber({ cacheTime: 0 });
     } catch (error) {
       this.logger.error(`블록 번호 조회 실패: ${describeError(error)}`);
       throw new ProblemException("chain-unavailable");
