@@ -176,7 +176,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 상세",
     description:
-      "관리자·본인만 본다. 남의 신청도 없는 신청과 같은 not-found다. 상태·처리 중은 최상위 한 벌로 둔다(상태는 컨트랙트 기준). 배지 이력은 badge_event에서 읽는다. 반영 대기 중인 전환은 아직 이력에 없다.",
+      "관리자·본인만 본다. 남의 신청도 없는 신청과 같은 not-found다. 상태·처리 중은 최상위 한 벌로 둔다. 상태는 신청 목록과 같이 DB 사본으로 계산하고, 컨트랙트 값과 다르면 처리 중이다(컨트랙트 값은 badge에 있다). 배지 이력은 badge_event에서 읽는다. 반영 대기 중인 전환은 아직 이력에 없다.",
   })
   @ApiParam({
     name: "id",

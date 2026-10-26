@@ -90,7 +90,8 @@ export class RentalRequestDetailResponse {
   requester!: RentalRequestRequester;
 
   @ApiProperty({
-    description: "상태(컨트랙트 기준). 배지가 없으면 REQUESTED. DB 사본이 아니라 컨트랙트 값이다.",
+    description:
+      "상태(DB 사본 기준, 신청 목록과 같은 계산). 사본에 배지가 없으면 REQUESTED. 컨트랙트 값과 다르면 pending이 true이고, 컨트랙트 값은 badge.status에 있다.",
     enum: REQUEST_STATUSES,
   })
   status!: RequestStatus;

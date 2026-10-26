@@ -1932,7 +1932,7 @@
     },
     "/api/requests/{id}": {
       "get": {
-        "description": "관리자·본인만 본다. 남의 신청도 없는 신청과 같은 not-found다. 상태·처리 중은 최상위 한 벌로 둔다(상태는 컨트랙트 기준). 배지 이력은 badge_event에서 읽는다. 반영 대기 중인 전환은 아직 이력에 없다.",
+        "description": "관리자·본인만 본다. 남의 신청도 없는 신청과 같은 not-found다. 상태·처리 중은 최상위 한 벌로 둔다. 상태는 신청 목록과 같이 DB 사본으로 계산하고, 컨트랙트 값과 다르면 처리 중이다(컨트랙트 값은 badge에 있다). 배지 이력은 badge_event에서 읽는다. 반영 대기 중인 전환은 아직 이력에 없다.",
         "operationId": "RequestsController_get",
         "parameters": [
           {
@@ -3151,7 +3151,7 @@
           },
           "status": {
             "type": "string",
-            "description": "상태(컨트랙트 기준). 배지가 없으면 REQUESTED. DB 사본이 아니라 컨트랙트 값이다.",
+            "description": "상태(DB 사본 기준, 신청 목록과 같은 계산). 사본에 배지가 없으면 REQUESTED. 컨트랙트 값과 다르면 pending이 true이고, 컨트랙트 값은 badge.status에 있다.",
             "enum": ["REQUESTED", "ISSUED", "RENTED", "RETURNED"]
           },
           "pending": {
