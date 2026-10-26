@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { photoVersion } from "../features/equipment/photo-version.ts";
 import { equipmentPhotoPath } from "../lib/api-client.ts";
 import styles from "./equipment-photo.module.css";
@@ -44,5 +45,28 @@ export function EquipmentPhoto({
   const lazy = size === "thumb" ? ({ loading: "lazy", decoding: "async" } as const) : {};
   return (
     <img className={`${styles.photo} ${sizeClass}`} src={src} alt={`${name} 사진`} {...lazy} />
+  );
+}
+
+/**
+ * 장비 등록·수정에서 고른 사진의 미리보기. 크기는 상세·수정 화면의 큰 사진(large)과 같다.
+ * src는 브라우저 안에서 만든 주소(usePhotoPreviewUrl)다. 브라우저가 그리지 못한 파일(사진이 아닌 파일 등)이면
+ * 깨진 그림 대신 미리보기를 거둔다. 거부 안내는 지금처럼 등록·저장 때 API 응답으로 보인다.
+ */
+export function SelectedPhotoPreview({ src, caption }: { src: string; caption: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (failedSrc === src) return null;
+  return (
+    <figure className={styles.preview}>
+      <img
+        className={`${styles.photo} ${styles.large}`}
+        src={src}
+        alt="선택한 사진 미리보기"
+        onError={() => {
+          setFailedSrc(src);
+        }}
+      />
+      <figcaption className={`${feedback.muted} ${feedback.hint}`}>{caption}</figcaption>
+    </figure>
   );
 }
