@@ -1,6 +1,11 @@
 // 설정값 읽기(구현 계획 4.1). 공통 값은 루트 .env, API 값은 apps/api/.env에서 온다.
 // 비밀값(JWT_ACCESS_SECRET·JWT_REFRESH_SECRET·DATABASE_URL·R2_*)은 기본값이 없다.
-import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
+import {
+  DURATION_EXAMPLE,
+  isLowercaseAddress,
+  type LowercaseAddress,
+  parseDurationMs,
+} from "@erbdi/shared";
 
 /** Cloudflare R2 접속 값(백엔드 API 설계 4절 장비 사진). 트랜잭션 서명 키가 아니다. */
 export interface R2Config {
@@ -56,24 +61,16 @@ const DEFAULTS = {
   PHOTO_MAX_BYTES: "5242880",
 } as const;
 
-const DURATION_UNITS_MS: Readonly<Record<string, number>> = {
-  s: 1000,
-  m: 60_000,
-  h: 3_600_000,
-  d: 86_400_000,
-};
-
 /** JWT 비밀값 형식: 16진수 64자 이상(256비트 이상, HS256 키 길이). 생성법은 apps/api/.env.example */
 const SECRET_PATTERN = /^[0-9a-f]{64,}$/i;
 
-/** "15m", "7d", "30s" 같은 값을 밀리초로 바꾼다. */
+/** "15m", "7d", "30s" 같은 값을 밀리초로 바꾼다. 형식은 수집기와 같은 @erbdi/shared parseDurationMs다. */
 export function parseDuration(name: string, value: string): number {
-  const match = /^([1-9]\d*)([smhd])$/.exec(value);
-  const unit = match?.[2] === undefined ? undefined : DURATION_UNITS_MS[match[2]];
-  if (match === null || unit === undefined) {
-    throw new ConfigError(`${name}: 기간 형식이 아니다(예: 30s, 15m, 1h, 7d)`);
+  const ms = parseDurationMs(value);
+  if (ms === null) {
+    throw new ConfigError(`${name}: 기간 형식이 아니다(예: ${DURATION_EXAMPLE})`);
   }
-  return Number(match[1]) * unit;
+  return ms;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
