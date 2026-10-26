@@ -1,7 +1,7 @@
 // 트랜잭션 판정 경로(7.2절): 조건 6개가 결과 4가지로 나뉜다.
 import type { LowercaseHash } from "@erbdi/shared";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import type { BadgeLogEntry } from "../infra/chain/chain.service.ts";
 import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login } from "../testing/http.ts";
@@ -122,6 +122,19 @@ describe("트랜잭션 판정 경로", () => {
   test("해시 형식이 아니면 not-found(404)", async () => {
     for (const bad of ["abc", "0x123", `0x${"g".repeat(64)}`]) {
       expect((await judge(bad, access).expect(404)).body.code).toBe("not-found");
+    }
+  });
+
+  test("판정 중에 난 TypeError는 not-found로 숨기지 않고 internal-error(500)다", async () => {
+    const spy = vi
+      .spyOn(ctx.chain, "transactionOf")
+      .mockRejectedValueOnce(new TypeError("내부 결함 시험"));
+    try {
+      const response = await judge(HASH, access).expect(500);
+      expect(response.body).toMatchObject({ code: "internal-error", status: 500 });
+      expect(JSON.stringify(response.body)).not.toContain("내부 결함 시험");
+    } finally {
+      spy.mockRestore();
     }
   });
 
