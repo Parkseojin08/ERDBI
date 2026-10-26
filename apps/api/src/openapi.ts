@@ -26,6 +26,7 @@ function description(): string {
 - 웹은 API를 같은 출처로 부른다(개발 중에는 Vite proxy가 \`/api\`를 경로 그대로 API로 전달). CORS 헤더는 내보내지 않는다.
 - **Origin 확인**: GET·HEAD·OPTIONS가 아닌 요청은 \`Origin\` 헤더가 웹 주소(설정값 \`WEB_ORIGIN\`, 기본 \`http://localhost:5173\`)와 글자 그대로 같아야 한다. 다르거나 없으면 \`origin-not-allowed\`(403). 브라우저가 붙이는 값을 그대로 두면 된다. 웹을 \`http://127.0.0.1:5173\`으로 열면 \`WEB_ORIGIN\`과 달라 거부된다.
 - 지갑 주소는 응답에서 항상 소문자다.
+- JSON 본문을 받는 경로는 \`Content-Type: application/json\`(문자 집합 지정 가능)만 받는다. 본문이 있는데 Content-Type이 없거나 다른 형식(\`text/plain\`, \`application/x-www-form-urlencoded\` 등)이면 \`unsupported-media-type\`(415)이다. 로그인·권한 확인이 먼저다.
 - 요청 본문에 정의되지 않은 필드가 있으면 \`validation-failed\`다.
 - 성공 응답에는 \`Cache-Control: no-store\`가 붙는다.
 

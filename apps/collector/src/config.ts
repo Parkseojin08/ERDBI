@@ -1,7 +1,12 @@
 // 수집기 설정값 읽기. 공통 값은 루트 .env, 수집기 값은 apps/collector/.env에서 온다.
 // 이름·기본값은 apps/collector/.env.example과 같다.
 // RPC_REQUEST_TIMEOUT 기본값 5초는 확정값이다(API의 노드 요청 시간 제한과 같다, 재시도 없음).
-import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
+import {
+  DURATION_EXAMPLE,
+  isLowercaseAddress,
+  type LowercaseAddress,
+  parseDurationMs,
+} from "@erbdi/shared";
 
 export interface CollectorConfig {
   /** 노드 HTTP 주소 */
@@ -40,24 +45,7 @@ const DEFAULTS = {
   RPC_REQUEST_TIMEOUT: "5s",
 } as const;
 
-const DURATION_UNITS_MS: Readonly<Record<string, number>> = {
-  s: 1000,
-  m: 60_000,
-  h: 3_600_000,
-  d: 86_400_000,
-};
-
 type Env = Readonly<Record<string, string | undefined>>;
-
-/** "60s", "15m" 같은 값을 밀리초로 바꾼다(API 설정과 같은 형식). */
-export function parseCollectorDuration(name: string, value: string): number {
-  const match = /^([1-9]\d*)([smhd])$/.exec(value);
-  const unit = match?.[2] === undefined ? undefined : DURATION_UNITS_MS[match[2]];
-  if (match === null || unit === undefined) {
-    throw new CollectorConfigError(`${name}: 기간 형식이 아니다(예: 60s, 15m, 1h, 7d)`);
-  }
-  return Number(match[1]) * unit;
-}
 
 function read(env: Env, name: keyof typeof DEFAULTS): string {
   const value = env[name]?.trim();
@@ -70,6 +58,15 @@ function readRequired(env: Env, name: string): string {
     throw new CollectorConfigError(`${name}: 설정값이 없다`);
   }
   return value;
+}
+
+/** "60s", "15m" 같은 기간 값을 밀리초로 읽는다(형식은 API 설정과 같다, @erbdi/shared). */
+function readDuration(env: Env, name: keyof typeof DEFAULTS): number {
+  const ms = parseDurationMs(read(env, name));
+  if (ms === null) {
+    throw new CollectorConfigError(`${name}: 기간 형식이 아니다(예: ${DURATION_EXAMPLE})`);
+  }
+  return ms;
 }
 
 function readInteger(env: Env, name: keyof typeof DEFAULTS, min: number, max: number): number {
@@ -94,18 +91,9 @@ export function loadCollectorConfig(env: Env): CollectorConfig {
     contractAddress,
     databaseUrl: readRequired(env, "DATABASE_URL"),
     confirmations: readInteger(env, "CONFIRMATIONS", 0, Number.MAX_SAFE_INTEGER),
-    consistencyCheckIntervalMs: parseCollectorDuration(
-      "CONSISTENCY_CHECK_INTERVAL",
-      read(env, "CONSISTENCY_CHECK_INTERVAL"),
-    ),
-    reconnectIntervalMs: parseCollectorDuration(
-      "RECONNECT_INTERVAL",
-      read(env, "RECONNECT_INTERVAL"),
-    ),
+    consistencyCheckIntervalMs: readDuration(env, "CONSISTENCY_CHECK_INTERVAL"),
+    reconnectIntervalMs: readDuration(env, "RECONNECT_INTERVAL"),
     advisoryLockKey: readInteger(env, "ADVISORY_LOCK_KEY", 1, 2_147_483_647),
-    rpcRequestTimeoutMs: parseCollectorDuration(
-      "RPC_REQUEST_TIMEOUT",
-      read(env, "RPC_REQUEST_TIMEOUT"),
-    ),
+    rpcRequestTimeoutMs: readDuration(env, "RPC_REQUEST_TIMEOUT"),
   };
 }

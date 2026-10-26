@@ -2,6 +2,7 @@
 // 조회 범위: 관리자는 전체, 대여자는 본인 신청만. 관리자 여부는 요청마다 컨트랙트로 확인한다.
 import {
   type BadgeEventRow,
+  type BadgeStatusCode,
   badgeStatusCodeFromContract,
   type LowercaseAddress,
 } from "@erbdi/shared";
@@ -18,11 +19,7 @@ import type {
   IssueInputResponse,
   RequestMismatchReason,
 } from "./dto/request-detail.dto.ts";
-import {
-  type BadgeStatusCode,
-  type RentalRequest,
-  RequestsRepository,
-} from "./requests.repository.ts";
+import { type RentalRequest, RequestsRepository } from "./requests.repository.ts";
 
 export interface NewRequestInput {
   /** 대상 장비 식별자(parseRowId를 거친 값) */

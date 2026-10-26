@@ -1,7 +1,8 @@
 // 6단계 장비 상세·배지 이력·통계의 요청·응답 형식(2026-10-14 확정).
 // 대여자 응답에는 권한자 정보 필드 자체를 두지 않는다. 역할별 스키마는 이름 있는 클래스로 둔다.
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
-import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
+import { PAGE_FIELDS, PageQuery } from "../../common/page.query.ts";
+import { ADDRESS_PATTERN, BADGE_ID_PATTERN, ROW_ID_PATTERN } from "../../common/patterns.ts";
 import { BadgeHistoryItemResponse } from "../../requests/dto/request-detail.dto.ts";
 import { EquipmentFields, SUSPENDED_PROPERTY } from "./equipment.dto.ts";
 
@@ -28,7 +29,7 @@ export class EquipmentDetailResponse extends EquipmentFields {
 export class BorrowerResponse {
   @ApiProperty({
     description: "대여자 지갑 주소(소문자). 컨트랙트에서 읽는다.",
-    pattern: "^0x[0-9a-f]{40}$",
+    pattern: ADDRESS_PATTERN,
   })
   address!: string;
 
@@ -58,7 +59,7 @@ export class BorrowerResponse {
 export class HolderResponse {
   @ApiProperty({
     description: "유효 대여권의 배지 식별자(uint256). 10진수 문자열.",
-    pattern: "^[1-9][0-9]*$",
+    pattern: BADGE_ID_PATTERN,
   })
   badgeId!: string;
 

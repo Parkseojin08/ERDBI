@@ -1,3 +1,4 @@
+import { parseDurationMs } from "@erbdi/shared";
 import { describe, expect, test } from "vitest";
 import { ConfigError, loadConfig, parseDuration } from "./config.ts";
 
@@ -113,7 +114,28 @@ describe("parseDuration", () => {
     expect(parseDuration("X", value)).toBe(expected);
   });
 
-  test.each(["", "0m", "15", "m", "1.5h", "-1s", "15 m", "1w"])("%j 거부", (value) => {
-    expect(() => parseDuration("X", value)).toThrow(ConfigError);
+  test.each(["", "0m", "15", "m", "1.5h", "-1s", "15 m", "1w", "01m", "15M"])(
+    "%j 거부",
+    (value) => {
+      expect(() => parseDuration("X", value)).toThrow(ConfigError);
+    },
+  );
+
+  test("오류 문구는 설정값 이름과 형식 예시를 담는다(수집기와 같은 예시)", () => {
+    expect(() => parseDuration("NONCE_TTL", "5")).toThrow(
+      "NONCE_TTL: 기간 형식이 아니다(예: 60s, 15m, 1h, 7d)",
+    );
   });
+
+  test.each(["30s", "15m", "1h", "7d", "", "0m", "1.5h", "1w"])(
+    "%j: 공용 parseDurationMs와 같은 값이다",
+    (value) => {
+      const shared = parseDurationMs(value);
+      if (shared === null) {
+        expect(() => parseDuration("X", value)).toThrow(ConfigError);
+      } else {
+        expect(parseDuration("X", value)).toBe(shared);
+      }
+    },
+  );
 });

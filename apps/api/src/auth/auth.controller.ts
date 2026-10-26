@@ -7,6 +7,7 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
+import { JsonBody } from "../common/json-body.interceptor.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import {
@@ -50,6 +51,7 @@ export class AuthController {
 
   @Post("login")
   @HttpCode(200)
+  @JsonBody()
   @Header("Cache-Control", "no-store")
   @ApiOperation({
     summary: "로그인 (SIWE 메시지·서명 검증)",

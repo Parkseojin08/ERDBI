@@ -21,7 +21,7 @@ declare const WebSocket: {
   readonly OPEN: number;
 };
 
-interface SubscribeCallbacks {
+export interface SubscribeCallbacks {
   /** 구독 알림(도착 순서대로). */
   readonly onLog: (log: ChainLog) => void;
   /** 연결 끊김(close·오류·구독 실패). cleanup 뒤 재연결한다. */

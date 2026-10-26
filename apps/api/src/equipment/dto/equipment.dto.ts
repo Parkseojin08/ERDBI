@@ -2,16 +2,17 @@
 import { ApiProperty, ApiPropertyOptional, ApiSchema } from "@nestjs/swagger";
 import { Transform } from "class-transformer";
 import { IsIn, IsOptional, IsString, Matches } from "class-validator";
-import { PAGE_FIELDS, PageQuery, ROW_ID_PATTERN } from "../../common/page.query.ts";
+import { PAGE_FIELDS, PageQuery } from "../../common/page.query.ts";
+import { ROW_ID_PATTERN } from "../../common/patterns.ts";
 import { MaxCharacters, RequiredText, trimValue } from "../../common/validation.ts";
 
 const NAME_MAX = 100;
 /** 분류 식별자 필드: 빈 값(미분류·분류 해제) 또는 10진수 식별자. 범위 검사는 컨트롤러가 한다. */
-const CATEGORY_FIELD_PATTERN = /^(?:[0-9]{1,19})?$/;
+const CATEGORY_FIELD_PATTERN = "^[0-9]{0,19}$";
 /** 목록 분류 거름에서 미분류(category_id IS NULL)를 뜻하는 값 */
 export const UNCATEGORIZED = "none";
 /** 목록 분류 거름 값: 분류 식별자(ROW_ID_PATTERN과 같은 형식) 또는 none. 범위 검사는 컨트롤러가 한다. */
-const CATEGORY_FILTER_PATTERN = `^(?:${UNCATEGORIZED}|[1-9][0-9]{0,18})$`;
+const CATEGORY_FILTER_PATTERN = `^(?:${UNCATEGORIZED}|${ROW_ID_PATTERN.slice(1, -1)})$`;
 const PHOTO_DESCRIPTION =
   "장비 사진 1장. JPEG·PNG·WebP(파일 앞부분으로 판단한다), 크기는 설정값 PHOTO_MAX_BYTES(기본 5242880바이트) 이하.";
 
@@ -28,11 +29,11 @@ export class EquipmentCreateForm {
 
   @ApiPropertyOptional({
     description: "장비 분류 식별자(GET /api/equipment-categories의 id). 없거나 빈 값이면 미분류.",
-    pattern: "^[0-9]{0,19}$",
+    pattern: CATEGORY_FIELD_PATTERN,
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => trimValue(value))
-  @Matches(CATEGORY_FIELD_PATTERN, { message: "분류 식별자 형식이 아니다" })
+  @Matches(new RegExp(CATEGORY_FIELD_PATTERN), { message: "분류 식별자 형식이 아니다" })
   categoryId?: string;
 
   // 파일은 본문 필드가 아니라 multipart 파일 부분으로 받는다(request.file). 텍스트 필드로 오면 거부한다.
@@ -61,11 +62,11 @@ export class EquipmentUpdateForm {
   @ApiPropertyOptional({
     description:
       "장비 분류 식별자. 넣으면 그 분류로 바꾸고, 빈 값을 넣으면 미분류로 바꾼다. 넣지 않으면 그대로 둔다.",
-    pattern: "^[0-9]{0,19}$",
+    pattern: CATEGORY_FIELD_PATTERN,
   })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => trimValue(value))
-  @Matches(CATEGORY_FIELD_PATTERN, { message: "분류 식별자 형식이 아니다" })
+  @Matches(new RegExp(CATEGORY_FIELD_PATTERN), { message: "분류 식별자 형식이 아니다" })
   categoryId?: string;
 
   @ApiPropertyOptional({

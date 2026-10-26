@@ -28,6 +28,7 @@ import {
   searchWithCategory,
 } from "../features/equipment/category-filter.ts";
 import { api } from "../lib/api-client.ts";
+import type { EquipmentAdminListItem, EquipmentListItem } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 import equipmentList from "./equipment-list.module.css";
@@ -160,74 +161,7 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
                 </p>
               </PageNotes>
             )}
-            <div className={table.wrap}>
-              <table className={table.table}>
-                <caption className={feedback.srOnly}>장비 목록</caption>
-                <thead>
-                  <tr>
-                    <th scope="col" className={table.shrink}>
-                      사진
-                    </th>
-                    <th scope="col">장비명</th>
-                    <th scope="col">분류</th>
-                    <th scope="col">상태</th>
-                    <th scope="col" className={table.shrink}>
-                      신청
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.items.map((item) => (
-                    <tr key={item.id}>
-                      <td className={`${table.shrink} ${table.lead}`} style={{cursor: 'pointer'}} onClick={() => navigate({ to: "/equipment/$id", params: { id: item.id } })}>
-                        <EquipmentPhoto
-                          id={item.id}
-                          name={item.name}
-                          hasPhoto={item.hasPhoto}
-                          size="thumb"
-                        />
-                      </td>
-                      <td className={table.primary}>
-                        <Link
-                          to="/equipment/$id"
-                          params={{ id: item.id }}
-                          className={table.titleLink}
-                        >
-                          {item.name}
-                        </Link>
-                      </td>
-                      <td className={table.muted}>
-                        <span className={table.cellLabel}>분류</span>
-                        {categoryLabel(item.categoryName)}
-                      </td>
-                      <td>
-                        <span className={table.tags}>
-                          <EquipmentStatusTags item={item} />
-                        </span>
-                      </td>
-                      <td className={`${table.shrink} ${table.end}`}>
-                        <span className={table.rowActions}>
-                          {item.available ? (
-                            <Link
-                              to="/equipment/$id/request"
-                              params={{ id: item.id }}
-                              className={`${controls.buttonLink} ${controls.secondary}`}
-                              aria-label={`${item.name} 신청`}
-                            >
-                              신청
-                            </Link>
-                          ) : (
-                            <button type="button" className={controls.secondary} disabled>
-                              대여 불가
-                            </button>
-                          )}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <EquipmentTable items={list.data.items} />
             <PageFooter>
               <Pager
                 page={list.data.page}
@@ -243,6 +177,92 @@ function EquipmentList({ isAdmin }: { isAdmin: boolean }) {
           </PageBody>
         ))}
     </Page>
+  );
+}
+
+/**
+ * 장비 목록 표. 사진과 장비명은 모두 장비 상세로 가는 링크다.
+ * 사진 링크는 마우스·터치용이라 탭 순서와 보조 기술에서 빼고(tabIndex -1, aria-hidden),
+ * 키보드·보조 기술 사용자는 같은 행의 장비명 링크로 같은 상세에 간다.
+ */
+export function EquipmentTable({
+  items,
+}: {
+  items: readonly (EquipmentListItem | EquipmentAdminListItem)[];
+}) {
+  return (
+    <div className={table.wrap}>
+      <table className={table.table}>
+        <caption className={feedback.srOnly}>장비 목록</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={table.shrink}>
+              사진
+            </th>
+            <th scope="col">장비명</th>
+            <th scope="col">분류</th>
+            <th scope="col">상태</th>
+            <th scope="col" className={table.shrink}>
+              신청
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td className={`${table.shrink} ${table.lead}`}>
+                <Link
+                  to="/equipment/$id"
+                  params={{ id: item.id }}
+                  className={equipmentList.photoLink}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                >
+                  <EquipmentPhoto
+                    id={item.id}
+                    name={item.name}
+                    hasPhoto={item.hasPhoto}
+                    size="thumb"
+                  />
+                </Link>
+              </td>
+              <td className={table.primary}>
+                <Link to="/equipment/$id" params={{ id: item.id }} className={table.titleLink}>
+                  {item.name}
+                </Link>
+              </td>
+              <td className={table.muted}>
+                <span className={table.cellLabel}>분류</span>
+                {categoryLabel(item.categoryName)}
+              </td>
+              <td>
+                <span className={table.tags}>
+                  <EquipmentStatusTags item={item} />
+                </span>
+              </td>
+              <td className={`${table.shrink} ${table.end}`}>
+                <span className={table.rowActions}>
+                  {item.available ? (
+                    <Link
+                      to="/equipment/$id/request"
+                      params={{ id: item.id }}
+                      className={`${controls.buttonLink} ${controls.secondary}`}
+                      aria-label={`${item.name} 신청`}
+                    >
+                      신청
+                    </Link>
+                  ) : (
+                    <button type="button" className={controls.secondary} disabled>
+                      대여 불가
+                    </button>
+                  )}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import {
   decodeBadgeLog,
+  isLowercaseAddress,
   type LowercaseAddress,
   type LowercaseHash,
   normalizeHash,
@@ -146,7 +147,7 @@ export class ChainService {
       throw new ProblemException("chain-unavailable");
     }
     const renter = view.renter.toLowerCase();
-    if (!isAddressString(renter)) {
+    if (!isLowercaseAddress(renter)) {
       this.logger.error("getBadge가 주소 형식이 아닌 대여자를 돌려줬다");
       throw new ProblemException("chain-unavailable");
     }
@@ -202,10 +203,15 @@ export class ChainService {
     };
   }
 
-  /** 최신 블록 번호. 읽지 못하면 chain-unavailable이다. */
+  /**
+   * 최신 블록 번호. 읽지 못하면 chain-unavailable이다.
+   * 목록·통계의 처리 중 판단은 "최신 블록까지" 읽어야 하므로(백엔드 API 설계 4.6절) 캐시를 끈다.
+   * viem은 getBlockNumber 결과를 기본 4초(pollingInterval) 캐시해, 발급 직후 처리 중이 최대 4초 늦게 켜진다.
+   * 다른 노드 읽기(readContract·getBlock·getLogs·영수증)는 viem이 캐시하지 않는다.
+   */
   async blockNumber(): Promise<bigint> {
     try {
-      return await this.client.getBlockNumber();
+      return await this.client.getBlockNumber({ cacheTime: 0 });
     } catch (error) {
       this.logger.error(`블록 번호 조회 실패: ${describeError(error)}`);
       throw new ProblemException("chain-unavailable");
@@ -320,10 +326,6 @@ function isNotFound(error: unknown): boolean {
     );
   }
   return false;
-}
-
-function isAddressString(value: string): value is LowercaseAddress {
-  return /^0x[0-9a-f]{40}$/.test(value);
 }
 
 /** 노드가 준 해시를 소문자로 바꾼다. 형식이 아니면 노드가 깨진 것이므로 chain-unavailable이다. */

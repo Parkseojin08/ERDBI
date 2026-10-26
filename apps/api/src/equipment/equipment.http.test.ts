@@ -495,6 +495,8 @@ describe("장비 경로", () => {
       "?page=0",
       "?page=abc",
       "?page=1.5",
+      "?page=1e300",
+      "?page=1000000001",
       "?size=0",
       "?size=101",
       "?page=",
@@ -507,6 +509,11 @@ describe("장비 경로", () => {
 
     test("size 100은 통과한다", async () => {
       expect((await list("?size=100").expect(200)).body.size).toBe(100);
+    });
+
+    test("페이지 번호 상한(1000000000)은 통과하고 빈 페이지다", async () => {
+      const response = await list("?page=1000000000").expect(200);
+      expect(response.body).toMatchObject({ items: [], total: 3, page: 1_000_000_000 });
     });
 
     test("상세: 장비명과 사진 유무, 대여 가능 여부와 처리 중", async () => {

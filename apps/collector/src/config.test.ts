@@ -61,5 +61,8 @@ describe("loadCollectorConfig", () => {
     expect(() => loadCollectorConfig({ ...BASE_ENV, RPC_REQUEST_TIMEOUT: "0s" })).toThrow(
       CollectorConfigError,
     );
+    expect(() => loadCollectorConfig({ ...BASE_ENV, RECONNECT_INTERVAL: "1w" })).toThrow(
+      "RECONNECT_INTERVAL: 기간 형식이 아니다(예: 60s, 15m, 1h, 7d)",
+    );
   });
 });

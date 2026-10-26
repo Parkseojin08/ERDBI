@@ -378,6 +378,28 @@ describe("장비 상세·배지 이력 경로", () => {
       expect(first.body.items).toHaveLength(2);
     });
 
+    test.each(["?page=1e300", "?page=1000000001", "?page=9007199254740993"])(
+      "페이지 번호 상한을 넘는 %s는 validation-failed(400, page)",
+      async (query) => {
+        const response = await get(
+          `/api/equipment/${equipmentId}/badges${query}`,
+          admin.access,
+        ).expect(400);
+        expect(response.body).toMatchObject({
+          code: "validation-failed",
+          errors: [{ field: "page", message: "1 이상 1000000000 이하의 정수여야 한다" }],
+        });
+      },
+    );
+
+    test("페이지 번호 상한(1000000000)은 통과하고 빈 페이지다", async () => {
+      const response = await get(
+        `/api/equipment/${equipmentId}/badges?page=1000000000&size=100`,
+        admin.access,
+      ).expect(200);
+      expect(response.body).toMatchObject({ items: [], total: 3, page: 1_000_000_000, size: 100 });
+    });
+
     test("없는 장비는 not-found, 노드를 읽지 못하면 chain-unavailable", async () => {
       expect((await get("/api/equipment/999/badges", admin.access).expect(404)).body.code).toBe(
         "not-found",

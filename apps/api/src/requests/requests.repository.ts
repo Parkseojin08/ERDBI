@@ -1,16 +1,12 @@
 // request 테이블의 SQL(DB 테이블 목록 3.3). 이 테이블을 쓰는 SQL은 여기에만 둔다.
 // 상태 컬럼이 없다. 상태는 request_id로 badge(읽기만)를 붙여 계산한다(배지 없음 = 신청).
 // 반려·취소는 없다(원문에 없는 기능).
-import type { LowercaseAddress } from "@erbdi/shared";
+import type { BadgeStatusCode, LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseError, type Pool } from "pg";
 import type { PageWindow } from "../common/pagination.ts";
 import { availableSql } from "../equipment/availability.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
-
-/** badge.status(DB 배지 상태 코드). 5단계에서 packages/shared/src/badge.ts로 옮긴다 */
-export const BADGE_STATUS_CODES = ["ISSUED", "RENTED", "RETURNED"] as const;
-export type BadgeStatusCode = (typeof BADGE_STATUS_CODES)[number];
 
 export interface RentalRequest {
   /** 신청 식별자(BIGINT). 온체인에 기록하는 값이라 10진수 문자열로 다룬다 */

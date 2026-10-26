@@ -155,10 +155,6 @@ export class EquipmentService {
     return updated.equipment;
   }
 
-  findById(id: string): Promise<Equipment | null> {
-    return this.equipment.findById(id);
-  }
-
   /**
    * 사용 중지(사용자 결정 2026-10-21). 장비 행·사진은 그대로 둔다. 장비가 없으면 null.
    * 이미 중지된 장비는 그대로 돌려준다(중지 시각을 바꾸지 않는다).

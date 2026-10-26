@@ -111,7 +111,15 @@ describe("GET /api/users (사용자 목록, 관리자)", () => {
   });
 
   test("page·size가 규칙을 벗어나면 validation-failed(400)", async () => {
-    for (const query of ["?page=0", "?page=abc", "?size=0", "?size=101", "?size=1.5"]) {
+    for (const query of [
+      "?page=0",
+      "?page=abc",
+      "?page=1e300",
+      "?page=1000000001",
+      "?size=0",
+      "?size=101",
+      "?size=1.5",
+    ]) {
       const response = await list(adminAccess, query).expect(400);
       expect(response.body.code, query).toBe("validation-failed");
     }

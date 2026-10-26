@@ -1,12 +1,12 @@
+import { isLowercaseHash } from "@erbdi/shared";
 import { Controller, Get, Header, Param } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { RequireRegistered } from "../auth/guards/require.ts";
+import { HASH_PATTERN } from "../common/patterns.ts";
 import { ApiProblems } from "../common/problem.response.ts";
 import { ProblemException } from "../common/problem.ts";
 import { TransactionStatusResponse } from "./dto/transactions.dto.ts";
 import { TransactionsService } from "./transactions.service.ts";
-
-const HASH_PATTERN = "^0x[0-9a-f]{64}$";
 
 @ApiTags("transactions")
 @Controller("transactions")
@@ -32,15 +32,14 @@ export class TransactionsController {
   })
   @ApiOkResponse({ type: TransactionStatusResponse })
   @ApiProblems("not-found", "chain-unavailable")
-  async judge(@Param("hash") hash: string): Promise<TransactionStatusResponse> {
-    try {
-      return await this.transactions.judge(hash);
-    } catch (error) {
-      // 해시 형식이 아니면 그런 트랜잭션이 있을 수 없으므로 not-found다(4단계 {id} 방식과 같음).
-      if (error instanceof TypeError) {
-        throw new ProblemException("not-found");
-      }
-      throw error;
+  judge(@Param("hash") hash: string): Promise<TransactionStatusResponse> {
+    // 소문자로 바꾼 뒤 형식을 본다(대문자 해시는 영수증 성공인데 badge_event에서 못 찾아 처리 중으로 남는다).
+    // 형식이 아니면 그런 트랜잭션이 있을 수 없으므로 not-found다(4단계 {id} 방식과 같음).
+    // 판정 중에 난 오류(TypeError 포함)는 not-found로 바꾸지 않는다. 서버 오류는 internal-error로 드러난다.
+    const lower = hash.toLowerCase();
+    if (!isLowercaseHash(lower)) {
+      throw new ProblemException("not-found");
     }
+    return this.transactions.judge(lower);
   }
 }
