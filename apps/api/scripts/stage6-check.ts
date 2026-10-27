@@ -573,11 +573,11 @@ try {
   });
   await pool.query("DELETE FROM request WHERE id = ANY($1::bigint[])", [createdRequests]);
   await pool.query("DELETE FROM equipment WHERE id = ANY($1::bigint[])", [createdEquipment]);
-  await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [
+  const deletedUsers = await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [
     wallets.map((w) => w.address),
   ]);
   console.log(
-    `정리: 신청 ${createdRequests.length}건·장비 ${createdEquipment.length}개·사용자 3명 삭제`,
+    `정리: 신청 ${createdRequests.length}건·장비 ${createdEquipment.length}개·사용자 ${deletedUsers.rowCount ?? 0}명 삭제`,
   );
   await pool.end();
 }

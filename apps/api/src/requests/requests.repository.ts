@@ -139,6 +139,8 @@ export class RequestsRepository {
    */
   async create(request: NewRentalRequest): Promise<string | null> {
     const client = await this.pool.connect();
+    // ROLLBACK이 실패하면 연결 상태를 알 수 없으므로 release에 오류를 넘겨 풀에서 버린다.
+    let broken: Error | undefined;
     try {
       await client.query("BEGIN");
       await client.query(LOCK_SQL, [request.userId, request.equipmentId]);
@@ -153,13 +155,21 @@ export class RequestsRepository {
       await client.query("COMMIT");
       return rows[0]?.id ?? null;
     } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        broken = rollbackError instanceof Error ? rollbackError : new Error(String(rollbackError));
+      }
       if (error instanceof DatabaseError && error.code === FOREIGN_KEY_VIOLATION) {
         return null;
       }
       throw error;
     } finally {
-      client.release();
+      if (broken === undefined) {
+        client.release();
+      } else {
+        client.release(broken);
+      }
     }
   }
 
