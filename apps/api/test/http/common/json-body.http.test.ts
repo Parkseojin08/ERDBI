@@ -2,10 +2,10 @@
 // 본문 해석기가 읽지 않는 형식(text/plain 등)을 입력값 오류(400)가 아니라 415로 거부한다.
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 type Method = "post" | "patch";
 

@@ -1,10 +1,10 @@
 // 사용자 목록 경로(GET /api/users, 관리자 전용). 2026-10-22 사용자 결정.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 const CONTACT = "010-9999-0000";
 

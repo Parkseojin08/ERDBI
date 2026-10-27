@@ -2,10 +2,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 async function expectUnauthenticated(pending: request.Test): Promise<void> {
   const response = await pending.expect(401);

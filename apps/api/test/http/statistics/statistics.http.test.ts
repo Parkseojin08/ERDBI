@@ -1,10 +1,10 @@
 // 통계 경로(7.7절). 요청 때 DB 사본을 집계한다.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 describe("통계 경로", () => {
   let ctx: TestApp;

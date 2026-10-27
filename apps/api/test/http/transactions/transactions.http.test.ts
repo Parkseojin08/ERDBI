@@ -2,11 +2,11 @@
 import type { LowercaseHash } from "@erbdi/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import type { BadgeLogEntry } from "../infra/chain/chain.service.ts";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import type { BadgeLogEntry } from "../../../src/infra/chain/chain.service.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 const HASH: LowercaseHash = `0x${"a1".repeat(32)}`;
 const OTHER: LowercaseHash = `0x${"b2".repeat(32)}`;

@@ -110,11 +110,11 @@ npm install
 
 ## 5. 폴더 규칙
 
-소스 폴더(`apps/*/src`, `packages/shared/src`)에 적용한다. 컨트랙트(`packages/contracts`)는 Hardhat 관례를, `db`는 `migrations`·`checks`·`scripts` 구분을 따른다. `db`는 마이그레이션 실행기 작업 공간이라 루트에 둔다.
+소스 폴더(`apps/*/src`, `packages/shared/src`)와 API 경로 테스트 폴더(`apps/api/test/http`)에 적용한다. 컨트랙트(`packages/contracts`)는 Hardhat 관례를, `db`는 `migrations`·`checks`·`scripts` 구분을 따른다. `db`는 마이그레이션 실행기 작업 공간이라 루트에 둔다.
 
 ### 5.1 규칙
 
-1. 테스트는 대상 파일 옆에 둔다. 단위 테스트는 `<대상>.test.ts`다. 한 대상을 나눠 검사하면 `<대상>-<측면>.test.ts`(예: `api-client-equipment.test.ts`)다. API 경로 테스트는 `<주제>.http.test.ts`다. DB·노드가 필요한 통합 테스트는 앱의 `test/`에 두고, src 안 테스트와 같은 파일 이름을 쓰지 않는다(예: `test/chain.service.hardhat.test.ts`).
+1. 테스트는 대상 파일 옆에 둔다. 단위 테스트는 `<대상>.test.ts`다. 한 대상을 나눠 검사하면 `<대상>-<측면>.test.ts`(예: `api-client-equipment.test.ts`)다. API 경로 테스트는 `apps/api/test/http/<폴더>/<주제>.http.test.ts`에 둔다. `<폴더>`는 검사하는 경로가 있는 `src`의 폴더 이름을 따른다(`auth/`, `common/`, `equipment/` 등). DB·노드 없이 `npm test`로 돈다. DB·노드가 필요한 통합 테스트는 앱의 `test/`(`test/http/` 밖)에 두고, src 안 테스트와 같은 파일 이름을 쓰지 않는다(예: `test/chain.service.hardhat.test.ts`).
 2. 단위는 이름이 같은 파일 묶음이다. 파일 이름의 첫 `.` 앞이 같은 파일과, 그 단위를 돕는 `<이름>-<역할>` 파일(`photo-lightbox-view.tsx`, `menu-icon.tsx`, `signup-form.tsx`)이 한 단위다. 다른 대상을 가리키는 이름은 앞부분이 같아도 따로다(수집기 `db/badge-event.ts`는 `badge_event` 테이블).
 3. 구현 파일과 CSS 모듈이 합쳐 2개 이상인 단위만 단위 이름의 하위 폴더로 묶는다. 테스트는 세지 않는다. 두 번째 구현 파일을 만들 때 폴더를 만들고, 1개로 줄면 푼다.
 4. 기능 이름과 같은 파일(`auth/auth.controller.ts`, `users/users-admin.controller.ts`)은 기능 폴더 바로 아래에 둔다.
@@ -129,7 +129,7 @@ npm install
 
 - `components/photo-lightbox/`: 구현 3개(`photo-lightbox.ts`, `photo-lightbox-view.tsx`, `photo-lightbox.module.css`)와 테스트.
 - `features/auth/me.ts`와 `me.test.ts`: 구현 1개라 폴더 없이 `features/auth/` 바로 아래.
-- API 경로를 더하며 `equipment-export.service.ts`와 `equipment-export.http.test.ts`를 만들면 `equipment/` 바로 아래에 둔다. 같은 이름의 구현이 하나 더 생기면 그때 `equipment/equipment-export/`로 묶는다.
+- API 경로를 더하며 `equipment-export.service.ts`를 만들면 `src/equipment/` 바로 아래에, 경로 테스트 `equipment-export.http.test.ts`는 `test/http/equipment/`에 둔다. 같은 이름의 구현이 하나 더 생기면 그때 `src/equipment/equipment-export/`로 묶는다.
 
 ### 5.3 앱 안 배치
 
@@ -148,7 +148,7 @@ npm install
 | 노드 읽기 | `infra/chain/chain.service.ts` | `chain/client.ts` | 읽지 않는다(값은 API에서 받는다) |
 | DB 접근 | `<기능>/*.repository.ts` | `db/*.ts` | - |
 | 공용 처리 | `common/` | - | `lib/` |
-| 테스트 도우미 | `src/testing/`, 통합 `test/support.ts` | 통합 `test/support.ts` | `src/testing/` |
+| 테스트 도우미 | `src/testing/`(경로 테스트 `test/http/`도 쓴다), 통합 `test/support.ts` | 통합 `test/support.ts` | `src/testing/` |
 
 ### 5.5 기존 예외(후속 정리 대상)
 
@@ -176,7 +176,7 @@ npm install
 
 ### 6.2 통합 테스트
 
-- `npm run test:integration`: API와 수집기의 통합 테스트(각 앱 `test/`)를 돌린다.
+- `npm run test:integration`: API와 수집기의 통합 테스트(각 앱 `test/`, API `test/http/` 제외)를 돌린다.
 - 실제 PostgreSQL과, 배포까지 마친 노드가 필요하다(3.4절 1~3번).
 - `badge`·`badge_event`·`sync_state` 테이블에 행이 있으면 수집기 통합 테스트와 API의 발급·수령·반납 흐름 테스트가 시작하지 않는다. 수집기를 멈추고 행을 지운 뒤 다시 실행한다.
 

@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 describe("POST /api/auth/nonce", () => {
   let ctx: TestApp;

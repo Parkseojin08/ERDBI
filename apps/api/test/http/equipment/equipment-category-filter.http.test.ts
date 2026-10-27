@@ -2,10 +2,10 @@
 // 없으면 전체, none이면 미분류만, 없는 분류는 빈 목록이다. 검색어·페이지와 함께 쓰고 모든 역할이 쓴다.
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 describe("장비 목록 분류 거름 (GET /equipment?categoryId)", () => {
   let ctx: TestApp;

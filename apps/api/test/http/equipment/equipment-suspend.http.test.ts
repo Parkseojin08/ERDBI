@@ -2,10 +2,10 @@
 // 관리자만 부르고(컨트랙트 isAdmin), 유효 대여권이 있는 장비는 중지하지 못한다. 중지 장비는 대여 불가로 보인다.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 describe("장비 사용 중지·재개 경로", () => {
   let ctx: TestApp;

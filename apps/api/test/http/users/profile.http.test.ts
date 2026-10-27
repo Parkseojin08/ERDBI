@@ -2,10 +2,10 @@
 // 2026-10-22 사용자 결정: 탈퇴는 계정 비활성화(is_user = false), 신청·배지 이력은 그대로 둔다.
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login, parseSetCookies } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 const VALID = { name: "홍길동", department: "장비팀", contact: "010-1234-5678" };
 
