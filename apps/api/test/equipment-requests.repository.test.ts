@@ -314,34 +314,74 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
       expect(ids.map((id) => byId.get(id))).toEqual(decided);
     });
 
-    test("같은 장비를 여러 번 신청할 수 있다", async () => {
+    test("같은 사용자·장비에 진행 중인 신청이 있으면 request-in-progress, RETURNED면 다시 신청할 수 있다", async () => {
       const user = await createUser();
+      const other = await createUser("다른 사용자");
       const target = await createEquipment("노트북");
+      const spare = await createEquipment("카메라");
       const input = { userId: user.id, equipmentId: target.id, reason: "반복" };
 
-      const first = await requests.create(input);
-      const second = await requests.create(input);
+      const first = (await requests.create(input)) ?? "";
+      expect(first).not.toBe("");
+      expect(await requests.hasRequestInProgress(user.id, target.id)).toBe(true);
+      await expect(requests.create(input)).rejects.toMatchObject({ code: "request-in-progress" });
 
-      expect(first).not.toBeNull();
-      expect(second).not.toBe(first);
-      expect((await requests.search({ ...PAGE, userId: user.id })).total).toBe(2);
+      // 다른 장비·다른 사람은 막지 않는다.
+      expect(await requests.hasRequestInProgress(user.id, spare.id)).toBe(false);
+      expect(await requests.hasRequestInProgress(other.id, target.id)).toBe(false);
+      expect(await requests.create({ ...input, equipmentId: spare.id })).not.toBeNull();
+      expect(await requests.create({ ...input, userId: other.id })).not.toBeNull();
+
+      for (const status of ["ISSUED", "RENTED"] as const) {
+        await insertBadge(first, target.id, status);
+        expect(await requests.hasRequestInProgress(user.id, target.id)).toBe(true);
+        await expect(requests.create(input)).rejects.toMatchObject({ code: "request-in-progress" });
+      }
+      // 신청별 최신 배지(식별자가 가장 큰 것)로 본다. 무작위 식별자라 최신이 되도록 지우고 넣는다.
+      await pool.query("DELETE FROM badge WHERE request_id = $1", [first]);
+      await insertBadge(first, target.id, "RETURNED");
+      expect(await requests.hasRequestInProgress(user.id, target.id)).toBe(false);
+      const again = await requests.create(input);
+      expect(again).not.toBeNull();
+      expect(again).not.toBe(first);
+      expect((await requests.search({ ...PAGE, userId: user.id })).total).toBe(3);
+    });
+
+    test("동시에 두 건을 만들면 하나만 성공하고 나머지는 request-in-progress다", async () => {
+      const user = await createUser();
+      const target = await createEquipment("노트북");
+      const input = { userId: user.id, equipmentId: target.id, reason: "동시" };
+
+      const results = await Promise.allSettled(
+        Array.from({ length: 5 }, () => requests.create(input)),
+      );
+
+      expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      for (const result of results.filter((item) => item.status === "rejected")) {
+        expect(result.reason).toMatchObject({ code: "request-in-progress" });
+      }
+      expect((await requests.search({ ...PAGE, userId: user.id })).total).toBe(1);
     });
 
     test("목록: 사용자로 좁히고, 배지 사본으로 상태를 계산해 거른다", async () => {
       const alice = await createUser("앨리스");
       const bob = await createUser("밥");
-      const target = await createEquipment("카메라");
-      const create = async (userId: string, reason: string) =>
-        (await requests.create({ userId, equipmentId: target.id, reason })) ?? "";
+      // 사람당 같은 장비에 진행 중 신청은 1건이라 상태마다 장비를 따로 둔다.
+      const targets = await Promise.all(
+        ["카메라 1", "카메라 2", "카메라 3", "카메라 4"].map((name) => createEquipment(name)),
+      );
+      const equipmentOf = (index: number) => targets[index]?.id ?? "";
+      const create = async (userId: string, reason: string, index: number) =>
+        (await requests.create({ userId, equipmentId: equipmentOf(index), reason })) ?? "";
 
-      const waiting = await create(alice.id, "신청");
-      const issued = await create(alice.id, "발급");
-      const rented = await create(alice.id, "대여");
-      const returned = await create(alice.id, "반납");
-      const other = await create(bob.id, "다른 사용자");
-      await insertBadge(issued, target.id, "ISSUED");
-      await insertBadge(rented, target.id, "RENTED");
-      await insertBadge(returned, target.id, "RETURNED");
+      const waiting = await create(alice.id, "신청", 0);
+      const issued = await create(alice.id, "발급", 1);
+      const rented = await create(alice.id, "대여", 2);
+      const returned = await create(alice.id, "반납", 3);
+      const other = await create(bob.id, "다른 사용자", 0);
+      await insertBadge(issued, equipmentOf(1), "ISSUED");
+      await insertBadge(rented, equipmentOf(2), "RENTED");
+      await insertBadge(returned, equipmentOf(3), "RETURNED");
 
       const mine = await requests.search({ ...PAGE, userId: alice.id });
       expect(mine.total).toBe(4);
@@ -377,13 +417,15 @@ describe("EquipmentRepository·RequestsRepository (PostgreSQL)", () => {
       const bob = await createUser("밥", research);
       const carol = await createUser("캐럴", dev);
       const target = await createEquipment("카메라");
-      const create = async (userId: string, reason: string) =>
-        (await requests.create({ userId, equipmentId: target.id, reason })) ?? "";
+      const second = await createEquipment("노트북");
+      const create = async (userId: string, reason: string, equipmentId = target.id) =>
+        (await requests.create({ userId, equipmentId, reason })) ?? "";
 
       const a1 = await create(alice.id, "a1");
       const b1 = await create(bob.id, "b1");
       const c1 = await create(carol.id, "c1");
-      const a2 = await create(alice.id, "a2");
+      // 앨리스의 a1이 진행 중이라 a2는 다른 장비로 신청한다.
+      const a2 = await create(alice.id, "a2", second.id);
       await insertBadge(a1, target.id, "RENTED");
       await insertBadge(c1, target.id, "RENTED");
 

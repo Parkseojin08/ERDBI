@@ -86,7 +86,7 @@ export class RequestsController {
   @ApiOperation({
     summary: "신청 (대상 장비 + 사유)",
     description:
-      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 같은 장비를 여러 번 신청할 수 있다. 반려·취소는 없다. 판정 순서: 장비가 없으면 not-found(404). 관리자가 사용 중지한 장비면 equipment-unavailable(409)이다(컨트랙트를 읽지 않음). DB 사본에 유효 대여권이 없으면 신청을 만든다(컨트랙트를 읽지 않으므로 노드가 내려가 있어도 된다). DB 사본에 유효 대여권이 있으면 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 확인한다. 컨트랙트에 유효 대여권이 없으면 신청을 만들고, 있으면 equipment-unavailable(409)이다. 이때 노드를 읽지 못하면 chain-unavailable(503)이다. 대여자에게는 불가 사유(사용 중지·대여 중)를 나누지 않는다. 최종 판단은 발급 때 컨트랙트가 한다.",
+      "신청자는 로그인한 사용자다. 등록한 직후의 상태는 REQUESTED다. 사람당 같은 장비에 진행 중인 신청은 1건이다. 진행 중은 배지가 없는 신청(REQUESTED) 또는 배지 상태 ISSUED·RENTED이고, RETURNED면 다시 신청할 수 있다. 반려·취소는 없어 발급되지 않은 신청이 남아 있으면 같은 장비를 다시 신청할 수 없다. 판정 순서: 장비가 없으면 not-found(404). 관리자가 사용 중지한 장비면 equipment-unavailable(409)이다(컨트랙트를 읽지 않음). 같은 장비에 본인의 진행 중 신청이 있으면 request-in-progress(409)다(DB로 판정, 동시 요청도 하나만 만든다). DB 사본에 유효 대여권이 없으면 신청을 만든다(컨트랙트를 읽지 않으므로 노드가 내려가 있어도 된다). DB 사본에 유효 대여권이 있으면 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 확인한다. 컨트랙트에 유효 대여권이 없으면 신청을 만들고, 있으면 equipment-unavailable(409)이다. 이때 노드를 읽지 못하면 chain-unavailable(503)이다. 대여자에게는 불가 사유(사용 중지·대여 중)를 나누지 않는다. 최종 판단은 발급 때 컨트랙트가 한다.",
   })
   @ApiCreatedResponse({ type: RentalRequestResponse })
   @ApiProblems(
@@ -94,6 +94,7 @@ export class RequestsController {
     "origin-not-allowed",
     "not-found",
     "equipment-unavailable",
+    "request-in-progress",
     "chain-unavailable",
   )
   async create(

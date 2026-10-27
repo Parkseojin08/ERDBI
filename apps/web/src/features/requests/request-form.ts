@@ -18,6 +18,7 @@ export type RequestSubmitResult =
   | { kind: "invalid"; reason: string }
   | { kind: "not-found" }
   | { kind: "unavailable"; message: string }
+  | { kind: "in-progress"; message: string }
   | { kind: "failed"; message: string };
 
 export async function submitRequest(
@@ -37,6 +38,10 @@ export async function submitRequest(
       if (error.code === "not-found") return { kind: "not-found" };
       if (error.code === "equipment-unavailable") {
         return { kind: "unavailable", message: describeError(error) };
+      }
+      // 같은 장비에 진행 중(대기·발급·수령) 신청이 있으면 409. 화면은 내 신청 목록 링크를 붙인다.
+      if (error.code === "request-in-progress") {
+        return { kind: "in-progress", message: describeError(error) };
       }
       if (error.code === "validation-failed") {
         const item = error.problem.errors?.find((entry) => entry.field === "reason");

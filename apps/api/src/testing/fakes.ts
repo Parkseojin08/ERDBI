@@ -560,11 +560,19 @@ export class InMemoryRequestsRepository
     return Promise.resolve(!this.unavailableEquipment.has(equipmentId));
   }
 
+  hasRequestInProgress(userId: string, equipmentId: string): Promise<boolean> {
+    return Promise.resolve(this.inProgress(userId, equipmentId));
+  }
+
   create(request: NewRentalRequest): Promise<string | null> {
     const equipmentName = this.equipment.get(request.equipmentId);
     const requester = this.users.get(request.userId);
     if (equipmentName === undefined || requester === undefined) {
       return Promise.resolve(null);
+    }
+    // 실제 저장소는 잠금 안에서 다시 판정한다. 대역은 한 줄로 돌므로 바로 판정한다.
+    if (this.inProgress(request.userId, request.equipmentId)) {
+      return Promise.reject(new ProblemException("request-in-progress"));
     }
     const id = String(this.rows.length + 1);
     this.rows.push({
@@ -599,6 +607,18 @@ export class InMemoryRequestsRepository
       )
       .toReversed();
     return Promise.resolve({ items: slice(matched, search), total: matched.length });
+  }
+
+  /** 진행 중 = 배지 없음(신청)·ISSUED·RENTED. RETURNED면 다시 신청할 수 있다 */
+  private inProgress(userId: string, equipmentId: string): boolean {
+    return this.rows.some((row) => {
+      const status = this.badges.get(row.id);
+      return (
+        row.requester.id === userId &&
+        row.equipmentId === equipmentId &&
+        (status === undefined || status === "ISSUED" || status === "RENTED")
+      );
+    });
   }
 
   private withBadge(row: RentalRequest): RentalRequest {

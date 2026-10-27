@@ -23,6 +23,27 @@ import { walletResultMessage } from "@/wallet/messages.ts";
 
 const route = getRouteApi("/equipment/$id/request");
 
+/** 신청 폼의 오류 문구. 진행 중인 신청 때문에 거부되면 내 신청 목록 링크를 붙인다. */
+export function RequestFormError({
+  message,
+  showRequestsLink,
+}: {
+  message: string;
+  showRequestsLink: boolean;
+}) {
+  return (
+    <p className={feedback.error} role="alert">
+      {message}
+      {showRequestsLink && (
+        <>
+          {" "}
+          <Link to="/requests">내 신청 보기</Link>
+        </>
+      )}
+    </p>
+  );
+}
+
 /** 신청 등록. 대상 장비는 주소의 장비 식별자로 받고, 사유를 입력한다. */
 export function RequestNewPage() {
   return <RegisteredGate>{() => <RequestNew />}</RegisteredGate>;
@@ -46,6 +67,8 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
   const [reason, setReason] = useState("");
   const [reasonError, setReasonError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // 진행 중인 신청이 있어 거부됐을 때 오류 문구 뒤에 내 신청 목록 링크를 붙인다.
+  const [inProgress, setInProgress] = useState(false);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
   // 지갑이 여러 개일 때 사용자가 고를 수 있게 연결 버튼을 보이는지(지갑 설계 4절).
@@ -54,6 +77,7 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
   async function submit() {
     setBusy(true);
     setMessage(null);
+    setInProgress(false);
     setReasonError(null);
     try {
       // 지갑이 연결되어 있지 않으면 신청을 보내지 않고 안내 뒤 연결 창을 연다.
@@ -86,6 +110,9 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
         setReasonError(result.reason);
       } else if (result.kind === "unavailable") {
         setMessage(result.message);
+      } else if (result.kind === "in-progress") {
+        setMessage(result.message);
+        setInProgress(true);
       } else if (result.kind === "not-found") {
         setMessage("대상 장비를 찾을 수 없습니다. 장비 목록에서 다시 고르세요.");
       } else {
@@ -174,11 +201,7 @@ function RequestForm({ equipmentId }: { equipmentId: string }) {
               </span>
             )}
           </label>
-          {message && (
-            <p className={feedback.error} role="alert">
-              {message}
-            </p>
-          )}
+          {message && <RequestFormError message={message} showRequestsLink={inProgress} />}
           {choosingWallet && connection.status !== "connected" && connectors.length > 0 && (
             <div className={layout.actions}>
               <WalletConnectButtons

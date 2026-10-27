@@ -65,7 +65,11 @@ describe("신청 경로", () => {
 
   beforeAll(async () => {
     ctx = await createTestApp();
-    ctx.requests.equipment.set("1", "노트북").set("2", "카메라");
+    ctx.requests.equipment
+      .set("1", "노트북")
+      .set("2", "카메라")
+      .set("3", "삼각대")
+      .set("4", "조명");
     admin = await signIn("관리자");
     alice = await signIn("앨리스");
     bob = await signIn("밥");
@@ -90,14 +94,14 @@ describe("신청 경로", () => {
   describe("신청 (POST /requests)", () => {
     test("등록하면 상태가 REQUESTED이고 신청자는 로그인한 사용자다", async () => {
       const response = await post(
-        { equipmentId: "2", reason: "  촬영 실습  " },
+        { equipmentId: "3", reason: "  촬영 실습  " },
         alice.access,
       ).expect(201);
 
       expect(response.headers["cache-control"]).toBe("no-store");
       expect(response.body).toEqual({
         id: expect.stringMatching(/^[1-9]\d*$/),
-        equipment: { id: "2", name: "카메라" },
+        equipment: { id: "3", name: "삼각대" },
         reason: "촬영 실습",
         status: "REQUESTED",
         requester: {
@@ -227,6 +231,27 @@ describe("신청 경로", () => {
       await post({ equipmentId: "51", reason: "사유" }, alice.access).expect(201);
     });
 
+    test("같은 장비에 본인의 진행 중 신청(ISSUED)이 있으면 request-in-progress(409)이고 신청을 만들지 않는다", async () => {
+      // 밥의 신청 2(장비 1)는 ISSUED다.
+      const before = (await list("?size=100", admin.access).expect(200)).body.total;
+      const response = await post({ equipmentId: "1", reason: "다시" }, bob.access)
+        .expect(409)
+        .expect("Content-Type", "application/problem+json; charset=utf-8");
+      expect(response.body).toEqual({
+        type: "urn:erbdi:problem:request-in-progress",
+        title: "같은 장비에 진행 중인 신청이 있다. 반납이 끝난 뒤 다시 신청한다",
+        status: 409,
+        instance: "/api/requests",
+        code: "request-in-progress",
+      });
+      expect((await list("?size=100", admin.access).expect(200)).body.total).toBe(before);
+    });
+
+    test("같은 장비의 본인 신청이 RETURNED면 다시 신청할 수 있다", async () => {
+      // 밥의 신청 4(장비 2)는 RETURNED다.
+      await post({ equipmentId: "2", reason: "반납 뒤 다시" }, bob.access).expect(201);
+    });
+
     test("없는 장비는 not-found(404)", async () => {
       for (const equipmentId of ["999", "9999999999999999999"]) {
         const response = await post({ equipmentId, reason: "사유" }, alice.access).expect(404);
@@ -269,7 +294,7 @@ describe("신청 경로", () => {
     test("사본이 대여 가능하면 컨트랙트를 읽지 않아 노드가 내려가 있어도 신청할 수 있다", async () => {
       ctx.chain.unavailable = true;
       const reads = vi.spyOn(ctx.chain, "activeBadgeIdByEquipment");
-      await post({ equipmentId: "1", reason: "노드 없이" }, bob.access).expect(201);
+      await post({ equipmentId: "4", reason: "노드 없이" }, bob.access).expect(201);
       expect(reads).not.toHaveBeenCalled();
       reads.mockRestore();
     });

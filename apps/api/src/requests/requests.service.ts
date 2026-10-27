@@ -1,4 +1,5 @@
-// 신청 처리(백엔드 API 설계 3·4·5절). 신청은 대상 장비 + 사유이고 같은 장비 신청 제한은 없다.
+// 신청 처리(백엔드 API 설계 3·4·5절). 신청은 대상 장비 + 사유다.
+// 사람당 같은 장비에 진행 중인 신청은 1건이다(사용자 결정 2026-10-27).
 // 조회 범위: 관리자는 전체, 대여자는 본인 신청만. 관리자 여부는 요청마다 컨트랙트로 확인한다.
 import {
   type BadgeEventRow,
@@ -88,8 +89,10 @@ export class RequestsService {
    * 판정 순서(사용자 결정 2026-10-23, 원본 2.2 "불일치 때 유효 여부는 컨트랙트 기준"):
    * 1. 장비 없음 → null(호출하는 쪽이 not-found).
    * 2. 사용 중지 → equipment-unavailable(409). 중지는 관리자의 DB 결정이라 컨트랙트를 읽지 않는다.
-   * 3. DB 사본이 대여 가능 → 신청을 만든다. 컨트랙트를 읽지 않으므로 노드가 꺼져 있어도 된다.
-   * 4. DB 사본이 대여 불가 → 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 본다.
+   * 3. 같은 사용자·장비에 진행 중인 신청(배지 없음·ISSUED·RENTED)이 있음 → request-in-progress(409).
+   *    RETURNED면 다시 신청할 수 있다. 사전 검사이고, INSERT 때 잠금 안에서 다시 판정한다(동시 요청).
+   * 4. DB 사본이 대여 가능 → 신청을 만든다. 컨트랙트를 읽지 않으므로 노드가 꺼져 있어도 된다.
+   * 5. DB 사본이 대여 불가 → 사본이 늦었을 수 있으므로 컨트랙트의 장비별 유효 대여권으로 다시 본다.
    *    없으면(0) 신청을 만들고, 있으면 equipment-unavailable(409)이다.
    *    노드를 읽지 못하면 chain-unavailable(503)이다(컨트랙트로 확인할 수 없다).
    * 대여자는 대여 가능·불가만 보므로 중지와 대여 불가는 같은 코드·문구다(사용자 결정 2026-10-22).
@@ -102,6 +105,9 @@ export class RequestsService {
     }
     if (suspended) {
       throw new ProblemException("equipment-unavailable");
+    }
+    if (await this.requests.hasRequestInProgress(user.id, input.equipmentId)) {
+      throw new ProblemException("request-in-progress");
     }
     const available = await this.requests.isEquipmentAvailable(input.equipmentId);
     if (available === null) {

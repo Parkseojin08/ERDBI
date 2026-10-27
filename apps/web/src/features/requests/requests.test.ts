@@ -85,6 +85,18 @@ describe("신청 등록", () => {
     });
   });
 
+  test("같은 장비에 진행 중인 신청이 있으면 409는 확정 문구와 함께 in-progress가 된다", async () => {
+    const api = {
+      createRequest: vi.fn(async () => {
+        throw apiError("request-in-progress", 409);
+      }),
+    };
+    expect(await submitRequest(api, { equipmentId: "12", reason: "a" })).toEqual({
+      kind: "in-progress",
+      message: "이 장비에 진행 중인 신청이 있습니다. 반납이 끝난 뒤 다시 신청하세요.",
+    });
+  });
+
   test("그 밖의 오류는 안내 문구로 돌려준다", async () => {
     const api = {
       createRequest: vi.fn(async () => {

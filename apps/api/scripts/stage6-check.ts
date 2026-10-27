@@ -5,7 +5,7 @@
 // (배지 사본은 실제 수집기가 채우게 한다. 수집기가 떠 있어야 처리 중 → 반영됨이 된다).
 // 발급·수령·반납은 evm_setAutomine false로 자동 채굴을 끄고 보낸 뒤 evm_mine으로 채굴한다.
 // 끝나면(실패 포함) 자동 채굴을 다시 켠다.
-// users에 Hardhat 1·3·4번 계정 행이 있으면 멈춘다. 만든 사용자·장비·신청은 끝에 지운다.
+// users에 Hardhat 1·3·4·5번 계정 행이 있으면 멈춘다. 만든 사용자·장비·신청은 끝에 지운다.
 // badge·badge_event·sync_state에는 직접 쓰지 않는다(읽기와 대조만 한다).
 // 실행 뒤 badge·badge_event에는 이 스크립트의 배지 행이 남는다. 통합 테스트의 가드(세 테이블 빈 것)와
 // 부딪히므로, 실행 순서는 통합 테스트 먼저·이 스크립트 나중으로 한다.
@@ -33,7 +33,9 @@ const baseUrl = `http://127.0.0.1:${config.apiPort}`;
 const admin = hardhatAccount(1);
 const renter = hardhatAccount(3);
 const other = hardhatAccount(4);
-const wallets = [admin, renter, other];
+// 같은 장비에 진행 중 신청이 없는 대여자. 대여 중 장비 신청 거부(equipment-unavailable)를 확인한다.
+const late = hardhatAccount(5);
+const wallets = [admin, renter, other, late];
 
 const pool = new Pool({ connectionString: config.databaseUrl });
 const transport = http(config.rpcHttpUrl);
@@ -243,7 +245,7 @@ const existing = await pool.query("SELECT 1 FROM users WHERE wallet_address = AN
   wallets.map((wallet) => wallet.address),
 ]);
 if (existing.rowCount !== 0) {
-  console.error("Hardhat 1·3·4번 계정이 이미 users에 있다. 지운 뒤 다시 실행한다.");
+  console.error("Hardhat 1·3·4·5번 계정이 이미 users에 있다. 지운 뒤 다시 실행한다.");
   await pool.end();
   process.exit(1);
 }
@@ -254,6 +256,7 @@ try {
     [admin, "확인 관리자"],
     [renter, "확인 대여자"],
     [other, "다른 대여자"],
+    [late, "늦은 대여자"],
   ] as const) {
     const client = new ApiClient(baseUrl, config);
     await client.login(wallet);
@@ -390,7 +393,20 @@ try {
       )
     ).rows[0]?.n ?? -1;
   const requestsBefore = await countRequests();
-  const blocked = await send(otherApi, "POST", "/api/requests", {
+  // 사람당 같은 장비에 진행 중 신청 1건(사용자 결정 2026-10-27): 다른 대여자는 REQUESTED 신청이 있다.
+  const again = await send(otherApi, "POST", "/api/requests", {
+    equipmentId,
+    reason: "같은 장비 다시 신청",
+  });
+  if (again.status === 201) {
+    createdRequests.push(String(prop(again.body, "id")));
+  }
+  check(
+    "같은 장비에 본인의 진행 중 신청이 있으면 request-in-progress(409), 신청이 늘지 않음",
+    isProblem(again, 409, "request-in-progress") && (await countRequests()) === requestsBefore,
+    summary(again),
+  );
+  const blocked = await send(clientOf(late.address), "POST", "/api/requests", {
     equipmentId,
     reason: "대여 중 신청",
   });
@@ -557,11 +573,11 @@ try {
   });
   await pool.query("DELETE FROM request WHERE id = ANY($1::bigint[])", [createdRequests]);
   await pool.query("DELETE FROM equipment WHERE id = ANY($1::bigint[])", [createdEquipment]);
-  await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [
+  const deletedUsers = await pool.query("DELETE FROM users WHERE wallet_address = ANY($1)", [
     wallets.map((w) => w.address),
   ]);
   console.log(
-    `정리: 신청 ${createdRequests.length}건·장비 ${createdEquipment.length}개·사용자 3명 삭제`,
+    `정리: 신청 ${createdRequests.length}건·장비 ${createdEquipment.length}개·사용자 ${deletedUsers.rowCount ?? 0}명 삭제`,
   );
   await pool.end();
 }
