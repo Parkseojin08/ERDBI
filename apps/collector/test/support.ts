@@ -9,13 +9,16 @@ import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { type LowercaseAddress, normalizeAddress } from "@erbdi/shared";
 import { Client, type Pool } from "pg";
 import {
+  type Account,
   type Address,
+  type Chain,
   createPublicClient,
   createWalletClient,
   encodeFunctionData,
   type Hash,
   http,
   type PublicClient,
+  type Transport,
   type WalletClient,
 } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
@@ -39,21 +42,24 @@ export function hardhatAddress(index: number): LowercaseAddress {
   return normalizeAddress(account.address);
 }
 
+/** 계정을 붙여 만든 시험 지갑. 계정이 있으므로 account는 undefined가 아니다. */
+export type TestWallet = WalletClient<Transport, Chain, Account>;
+
 export interface TestChain {
   readonly config: CollectorConfig;
   readonly publicClient: PublicClient;
-  wallet(index: number): WalletClient;
+  wallet(index: number): TestWallet;
 }
 
 /** 시험 체인 클라이언트. 트랜잭션 전송은 시험 코드에서만 한다(개발자 실행 예외). */
 export function createTestChain(config: CollectorConfig): TestChain {
   const transport = http(config.rpcHttpUrl);
   const publicClient = createPublicClient({ chain: hardhat, transport });
-  const wallets = new Map<number, WalletClient>();
+  const wallets = new Map<number, TestWallet>();
   return {
     config,
     publicClient,
-    wallet(index: number): WalletClient {
+    wallet(index: number): TestWallet {
       const cached = wallets.get(index);
       if (cached !== undefined) {
         return cached;
