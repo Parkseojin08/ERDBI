@@ -36,8 +36,8 @@ import {
   requestFilterSearch,
   returnedNote,
   statusLabels,
-} from "@/features/requests/status.ts";
-import { StatusTag } from "@/features/requests/status-tag.tsx";
+} from "@/features/requests/status/status.ts";
+import { StatusTag } from "@/features/requests/status/status-tag.tsx";
 import { api } from "@/lib/api-client.ts";
 import {
   type RentalRequest,

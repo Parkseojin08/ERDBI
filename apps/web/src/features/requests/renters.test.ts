@@ -8,7 +8,7 @@ import {
   requestListQuery,
   USER_PAGE_SIZE,
 } from "./renters.ts";
-import { emptyRequestMessage, parseRequestSearch, requestFilterSearch } from "./status.ts";
+import { emptyRequestMessage, parseRequestSearch, requestFilterSearch } from "./status/status.ts";
 
 function user(index: number): UserSummary {
   const hex = index.toString(16).padStart(12, "0");

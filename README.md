@@ -123,7 +123,7 @@ npm install
 7. import에는 확장자(`.ts`, `.tsx`, `.module.css`)를 붙인다. 웹은 상위 폴더를 `@/`(`apps/web/src/`) 별칭으로, 같은 폴더와 그 아래는 `./`로 가져온다(`src` 밖인 `vite.config.ts`만 `../`). 웹 밖은 별칭 없이 상대 경로다. 깊이는 `src` 아래 3단계까지다.
 8. 이름은 kebab-case(소문자와 `-`)다. 화면 CSS 모듈은 화면 파일 이름을 따른다(`routes/equipment-detail/equipment-detail.module.css`). 테스트 도우미 폴더는 `src/testing/`이다.
 9. 순환 import는 쓰지 않는다(oxlint `import/no-cycle`, 타입만 가져오는 import는 세지 않는다).
-10. 웹은 위 계층만 아래 계층을 가져온다. `components/`는 `features/`·`routes/`를, `lib/`·`tx/`·`wallet/`·`testing/`은 `components/`·`features/`·`routes/`를, `features/`는 `routes/`를 가져오지 않는다(biome `noRestrictedImports`). 기능 폴더끼리는 아직 검사하지 않는다.
+10. 웹은 위 계층만 아래 계층을 가져온다. `components/`는 `features/`·`routes/`를, `lib/`·`tx/`·`wallet/`·`testing/`은 `components/`·`features/`·`routes/`를, `features/`는 `routes/`를 가져오지 않는다(biome `noRestrictedImports`). 기능 폴더끼리는 서로 가져와도 된다.
 
 ### 5.2 예
 
@@ -136,7 +136,7 @@ npm install
 | 앱 | 배치 |
 |---|---|
 | api | NestJS 기능 폴더(`<기능>/<기능>.controller·service·module·repository.ts`, `dto/`). `src/main.ts` 진입점, `app/` 모듈 조립, `config/` 설정값 읽기·검사, `openapi/` 명세 생성, `infra/` 노드·DB·R2 연결, `common/` 공용 처리, `testing/` 단위 테스트 도우미 |
-| web | 계층을 먼저 나누고 계층 안은 기능별이다. `routes/` 화면, `routes/root-layout/` 전체 틀, `components/` 여러 화면이 쓰는 기능 무관 부품(`ui/`는 공용 CSS 모듈), `features/<기능>/` 화면 밖 로직과 그 기능의 부품(게이트·상태 태그 등), `lib/` API 클라이언트·스키마·공용 함수, `tx/` 트랜잭션 처리 중 표시, `wallet/` 지갑 연결. `src/` 바로 아래는 진입점, 라우터와 그 검색 직렬화, 전역 스타일 |
+| web | 계층을 먼저 나누고 계층 안은 기능별이다. `routes/` 화면, `routes/root-layout/` 전체 틀, `components/` 여러 화면이 쓰는 기능 무관 부품(`ui/`는 공용 CSS 모듈), `features/<기능>/` 화면 밖 로직과 그 기능 전용 UI 부품(게이트·상태 태그 등), `lib/` API 클라이언트·스키마·공용 함수, `tx/` 트랜잭션 처리 중 표시, `wallet/` 지갑 연결. `src/` 바로 아래는 진입점, 라우터와 그 검색 직렬화, 전역 스타일 |
 | collector | 처리 단계별이다. `chain/` 노드 읽기, `apply/` 이벤트 반영, `sync/` 시작·복구·재수집, `db/` 테이블 접근, `pipeline/`, `lock/`. 설정·실행(`config.ts`, `runtime.ts`, `cli.ts`, `main.ts`)은 `src/` 바로 아래 |
 | shared | 평평하게 둔다. 밖에서는 `@erbdi/shared`로만 가져온다 |
 
@@ -161,7 +161,7 @@ npm install
 | web `src/content-theme.test.ts` | `styles.css`의 본문 색 토큰 |
 | web `routes/root-layout/sidebar-theme.test.ts` | `styles.css`의 사이드바 색 토큰, `root-layout.module.css` |
 | web `routes/equipment-photo-field.test.ts` | 장비 등록·수정 화면(`equipment-edit.tsx`)의 사진 입력 줄 |
-| web `features/requests/requests.test.ts` | `request-form.ts`, `status.ts` |
+| web `features/requests/requests.test.ts` | `request-form.ts`, `status/status.ts` |
 | web `tx/tx.test.ts` | `config.ts`, `storage.ts` |
 
 대상이 파일 하나가 아닌 주제 검사 2개는 주제 이름을 쓴다: api `common/cache-control.test.ts`(여러 컨트롤러의 Cache-Control), collector `src/smoke.test.ts`(테스트 실행기 동작).

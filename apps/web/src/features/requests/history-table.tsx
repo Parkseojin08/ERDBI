@@ -4,7 +4,7 @@
 import feedback from "@/components/ui/feedback.module.css";
 import table from "@/components/ui/table.module.css";
 import type { BadgeHistoryItem } from "@/lib/api-schema.ts";
-import { historyTypeLabels } from "./status.ts";
+import { historyTypeLabels } from "./status/status.ts";
 
 export function HistoryTable({ items, caption }: { items: BadgeHistoryItem[]; caption: string }) {
   return (

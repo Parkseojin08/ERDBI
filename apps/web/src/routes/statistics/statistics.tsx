@@ -10,7 +10,7 @@ import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import table from "@/components/ui/table.module.css";
 import { AdminGate } from "@/features/admin/admin-gate.tsx";
-import { statusLabels } from "@/features/requests/status.ts";
+import { statusLabels } from "@/features/requests/status/status.ts";
 import { api } from "@/lib/api-client.ts";
 import { requestStatuses } from "@/lib/api-schema.ts";
 import { describeError } from "@/lib/error-messages.ts";

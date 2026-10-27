@@ -24,8 +24,8 @@ import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import { issueBlockedBySuspension } from "@/features/equipment/suspension.ts";
 import { HistoryTable } from "@/features/requests/history-table.tsx";
 import { requestDetailActions } from "@/features/requests/request-detail-actions.ts";
-import { returnedNote } from "@/features/requests/status.ts";
-import { StatusTag } from "@/features/requests/status-tag.tsx";
+import { returnedNote } from "@/features/requests/status/status.ts";
+import { StatusTag } from "@/features/requests/status/status-tag.tsx";
 import { ApiError, api } from "@/lib/api-client.ts";
 import type { RentalRequestDetail } from "@/lib/api-schema.ts";
 import {
