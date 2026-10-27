@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import type { PageQuery } from "../../lib/api-client.ts";
-import type { UserPage, UserSummary } from "../../lib/api-schema.ts";
+import type { PageQuery } from "@/lib/api-client.ts";
+import type { UserPage, UserSummary } from "@/lib/api-schema.ts";
 import {
   listAllUsers,
   missingRenterOption,

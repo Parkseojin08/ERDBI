@@ -1,7 +1,7 @@
 // 배지 이력 표(장비 상세·신청 상세). 종류, 일시, 서명자, 트랜잭션을 한 행에 둔다.
 // 주소·해시는 자르지 않고 칸 폭에서 줄을 바꿔 전체 값을 보인다.
-import { historyTypeLabels } from "../features/requests/status.ts";
-import type { BadgeHistoryItem } from "../lib/api-schema.ts";
+import { historyTypeLabels } from "@/features/requests/status.ts";
+import type { BadgeHistoryItem } from "@/lib/api-schema.ts";
 import feedback from "./ui/feedback.module.css";
 import table from "./ui/table.module.css";
 

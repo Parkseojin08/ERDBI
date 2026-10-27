@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "../../lib/api-client.ts";
-import type { ErrorCode } from "../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { ErrorCode } from "@/lib/api-schema.ts";
 import {
   addCategory,
   categoryLabel,

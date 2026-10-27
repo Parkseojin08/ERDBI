@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { decideAdminAccess, type RegisteredMe } from "../features/admin/admin-access.ts";
-import { meQueryOptions } from "../features/auth/me.ts";
-import { describeError } from "../lib/error-messages.ts";
+import { decideAdminAccess, type RegisteredMe } from "@/features/admin/admin-access.ts";
+import { meQueryOptions } from "@/features/auth/me.ts";
+import { describeError } from "@/lib/error-messages.ts";
 import { Page, PageBody, PageHeader, PageMessage } from "./page/page.tsx";
 import controls from "./ui/controls.module.css";
 import feedback from "./ui/feedback.module.css";

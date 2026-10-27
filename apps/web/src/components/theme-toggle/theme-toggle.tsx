@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { applyTheme, nextTheme, readStoredTheme, saveTheme, type Theme } from "../../lib/theme.ts";
+import { applyTheme, nextTheme, readStoredTheme, saveTheme, type Theme } from "@/lib/theme.ts";
 import styles from "./theme-toggle.module.css";
 
 /** 어두운 화면 켜기·끄기 버튼. 누르면 눌림 상태(aria-pressed)와 "켜짐·꺼짐" 글자가 함께 바뀐다. */

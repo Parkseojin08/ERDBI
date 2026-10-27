@@ -8,7 +8,7 @@ import { type Hex, hexToString, isHex, numberToHex } from "viem";
 import { type HDAccount, mnemonicToAccount } from "viem/accounts";
 import { vi } from "vitest";
 import { type Config, injected } from "wagmi";
-import { createWalletConfig } from "../wallet/config.ts";
+import { createWalletConfig } from "@/wallet/config.ts";
 
 const HARDHAT_MNEMONIC = "test test test test test test test test test test test junk";
 

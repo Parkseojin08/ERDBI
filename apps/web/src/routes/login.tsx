@@ -1,20 +1,20 @@
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { Page, PageBody, PageHeader, PageMessage } from "../components/page/page.tsx";
-import feedback from "../components/ui/feedback.module.css";
-import layout from "../components/ui/layout.module.css";
-import records from "../components/ui/records.module.css";
-import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
-import { useMe } from "../features/auth/me.ts";
-import { signInResultMessage } from "../features/auth/messages.ts";
-import { setSessionNotice, signInSession } from "../features/auth/session.ts";
-import { SignupForm } from "../features/auth/signup/signup-form.tsx";
-import { describeError } from "../lib/error-messages.ts";
-import { isRequiredChain, switchToRequiredChain } from "../wallet/chain.ts";
-import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";
-import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
-import { walletResultMessage } from "../wallet/messages.ts";
+import { Page, PageBody, PageHeader, PageMessage } from "@/components/page/page.tsx";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import { WalletConnectButtons } from "@/components/wallet-connect-buttons.tsx";
+import { useMe } from "@/features/auth/me.ts";
+import { signInResultMessage } from "@/features/auth/messages.ts";
+import { setSessionNotice, signInSession } from "@/features/auth/session.ts";
+import { SignupForm } from "@/features/auth/signup/signup-form.tsx";
+import { describeError } from "@/lib/error-messages.ts";
+import { isRequiredChain, switchToRequiredChain } from "@/wallet/chain.ts";
+import { REQUIRED_CHAIN_ID } from "@/wallet/config.ts";
+import { connectWallet, hasWindowEthereum, selectableConnectors } from "@/wallet/connect.ts";
+import { walletResultMessage } from "@/wallet/messages.ts";
 
 /** 로그인·가입 화면(웹 앱 설계 5절). 지갑 연결 → 네트워크 전환 → 서명 로그인 → 미가입이면 가입. */
 export function LoginPage() {

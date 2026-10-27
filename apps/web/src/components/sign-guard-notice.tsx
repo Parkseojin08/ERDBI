@@ -4,15 +4,15 @@
 // 조회 화면은 지갑 없이 그대로 쓰고 로그아웃하지 않는다(확정 A).
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { switchToRequiredChain } from "../wallet/chain.ts";
-import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
-import { walletResultMessage } from "../wallet/messages.ts";
+import { switchToRequiredChain } from "@/wallet/chain.ts";
+import { connectWallet, hasWindowEthereum, selectableConnectors } from "@/wallet/connect.ts";
+import { walletResultMessage } from "@/wallet/messages.ts";
 import {
   type SignButtonState,
   signBlockMessages,
   signBlockReason,
   signButtonState,
-} from "../wallet/sign-guard.ts";
+} from "@/wallet/sign-guard.ts";
 import feedback from "./ui/feedback.module.css";
 import layout from "./ui/layout.module.css";
 import { WalletConnectButtons } from "./wallet-connect-buttons.tsx";

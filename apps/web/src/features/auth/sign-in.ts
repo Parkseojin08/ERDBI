@@ -5,11 +5,11 @@
 import { createSiweMessage } from "viem/siwe";
 import type { Config } from "wagmi";
 import { getConnection, signMessage } from "wagmi/actions";
-import type { ApiClient } from "../../lib/api-client.ts";
-import type { LoginResponse } from "../../lib/api-schema.ts";
-import { REQUIRED_CHAIN_ID } from "../../wallet/config.ts";
-import { isUserRejection } from "../../wallet/errors.ts";
-import { type SignBlockReason, signBlockReason } from "../../wallet/sign-guard.ts";
+import type { ApiClient } from "@/lib/api-client.ts";
+import type { LoginResponse } from "@/lib/api-schema.ts";
+import { REQUIRED_CHAIN_ID } from "@/wallet/config.ts";
+import { isUserRejection } from "@/wallet/errors.ts";
+import { type SignBlockReason, signBlockReason } from "@/wallet/sign-guard.ts";
 
 export type SignInResult =
   | { kind: "ok"; login: LoginResponse }

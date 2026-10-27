@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -5,6 +6,10 @@ import { defineConfig } from "vitest/config";
 // 도메인이 이 주소와 글자 그대로 같아야 하므로 포트를 고정한다(strictPort).
 export default defineConfig({
   plugins: [react()],
+  // @/는 src/다(tsconfig.json의 paths와 같다). Vitest도 이 설정을 쓴다.
+  resolve: {
+    alias: [{ find: /^@\//, replacement: fileURLToPath(new URL("./src/", import.meta.url)) }],
+  },
   server: {
     host: "localhost",
     port: 5173,

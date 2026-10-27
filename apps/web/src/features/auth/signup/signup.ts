@@ -4,9 +4,9 @@
 // 최종 검사는 API가 하고, 여기서는 보내기 전에 미리 알려 준다.
 
 import { CONTACT_EXAMPLE, isValidContact } from "@erbdi/shared";
-import { type ApiClient, ApiError } from "../../../lib/api-client.ts";
-import { type MeResponse, type SignupRequest, signupMaxLength } from "../../../lib/api-schema.ts";
-import { describeError } from "../../../lib/error-messages.ts";
+import { type ApiClient, ApiError } from "@/lib/api-client.ts";
+import { type MeResponse, type SignupRequest, signupMaxLength } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 
 export const signupFields = ["name", "department", "contact"] as const;
 export type SignupField = (typeof signupFields)[number];

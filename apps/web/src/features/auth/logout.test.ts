@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { ApiUnreachableError } from "../../lib/api-client.ts";
+import { ApiUnreachableError } from "@/lib/api-client.ts";
 import { logOut } from "./logout.ts";
 
 test("로그아웃 요청이 성공하면 웹의 로그인 상태를 비운다", async () => {

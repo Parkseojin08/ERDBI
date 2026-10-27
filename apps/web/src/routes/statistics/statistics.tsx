@@ -4,16 +4,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { AdminGate } from "../../components/admin-gate.tsx";
-import { Page, PageBody, PageHeader, PageSection } from "../../components/page/page.tsx";
-import feedback from "../../components/ui/feedback.module.css";
-import layout from "../../components/ui/layout.module.css";
-import records from "../../components/ui/records.module.css";
-import table from "../../components/ui/table.module.css";
-import { statusLabels } from "../../features/requests/status.ts";
-import { api } from "../../lib/api-client.ts";
-import { requestStatuses } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import { AdminGate } from "@/components/admin-gate.tsx";
+import { Page, PageBody, PageHeader, PageSection } from "@/components/page/page.tsx";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import table from "@/components/ui/table.module.css";
+import { statusLabels } from "@/features/requests/status.ts";
+import { api } from "@/lib/api-client.ts";
+import { requestStatuses } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 import styles from "./statistics.module.css";
 
 /** 통계(관리자, 사이드바 "통계" 메뉴, /statistics). 관리자가 아니면 화면과 데이터 요청을 막는다. */

@@ -1,7 +1,7 @@
 // 로그인 흐름의 안내 문구.
 
-import { describeError } from "../../lib/error-messages.ts";
-import { signBlockMessages } from "../../wallet/sign-guard.ts";
+import { describeError } from "@/lib/error-messages.ts";
+import { signBlockMessages } from "@/wallet/sign-guard.ts";
 import type { AccountSwitchOutcome } from "./account-guard.ts";
 import type { SignInResult } from "./sign-in.ts";
 

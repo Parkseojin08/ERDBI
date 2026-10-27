@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "../../lib/api-client.ts";
-import type { ErrorCode, RentalRequest } from "../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { ErrorCode, RentalRequest } from "@/lib/api-schema.ts";
 import { submitRequest, validateReason } from "./request-form.ts";
 import { parseRequestSearch, statusLabels } from "./status.ts";
 

@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { getConnection, getConnectors } from "wagmi/actions";
-import {
-  createFakeWallet,
-  createFakeWalletConfig,
-  hardhatAccount,
-} from "../testing/fake-wallet.ts";
+import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "@/testing/fake-wallet.ts";
 import { walletConfig } from "./config.ts";
 import { connectButtonLabel, connectWallet, selectableConnectors } from "./connect.ts";
 import { isUserRejection } from "./errors.ts";

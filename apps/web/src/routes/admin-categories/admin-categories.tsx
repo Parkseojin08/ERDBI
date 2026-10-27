@@ -2,9 +2,9 @@
 // 같은 이름(category-name-taken)과 사용 중 삭제(category-in-use)는 API가 거부하고 이유를 안내한다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
-import { AdminGate } from "../../components/admin-gate.tsx";
-import { ConfirmDialog } from "../../components/confirm-dialog/confirm-dialog.tsx";
-import { MenuIcon } from "../../components/menu/menu-icon.tsx";
+import { AdminGate } from "@/components/admin-gate.tsx";
+import { ConfirmDialog } from "@/components/confirm-dialog/confirm-dialog.tsx";
+import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
   Page,
   PageBody,
@@ -12,22 +12,22 @@ import {
   PageNotes,
   pageField,
   Toolbar,
-} from "../../components/page/page.tsx";
-import controls from "../../components/ui/controls.module.css";
-import feedback from "../../components/ui/feedback.module.css";
-import layout from "../../components/ui/layout.module.css";
-import records from "../../components/ui/records.module.css";
-import table from "../../components/ui/table.module.css";
+} from "@/components/page/page.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import table from "@/components/ui/table.module.css";
 import {
   addCategory,
   CATEGORIES_QUERY_KEY,
   categoryNameMaxLength,
   removeCategory,
   renameCategory,
-} from "../../features/categories/categories.ts";
-import { api } from "../../lib/api-client.ts";
-import type { EquipmentCategory } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+} from "@/features/categories/categories.ts";
+import { api } from "@/lib/api-client.ts";
+import type { EquipmentCategory } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 import styles from "./admin-categories.module.css";
 
 /** 분류가 바뀌면 분류 목록과 장비 조회(분류 이름이 보인다)를 다시 받는다. */

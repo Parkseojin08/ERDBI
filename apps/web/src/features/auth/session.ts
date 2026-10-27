@@ -3,11 +3,11 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { useConnection } from "wagmi";
-import { api } from "../../lib/api-client.ts";
-import { queryClient } from "../../lib/query-client.ts";
-import { clearTxNotices } from "../../tx/notices.ts";
-import { clearTxHashes } from "../../tx/storage.ts";
-import { walletConfig } from "../../wallet/config.ts";
+import { api } from "@/lib/api-client.ts";
+import { queryClient } from "@/lib/query-client.ts";
+import { clearTxNotices } from "@/tx/notices.ts";
+import { clearTxHashes } from "@/tx/storage.ts";
+import { walletConfig } from "@/wallet/config.ts";
 import { createAccountGuard } from "./account-guard.ts";
 import { type LogOutResult, logOut } from "./logout.ts";
 import { ME_QUERY_KEY, meQueryOptions, useMe } from "./me.ts";

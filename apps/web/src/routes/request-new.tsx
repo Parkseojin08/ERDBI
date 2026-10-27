@@ -2,24 +2,24 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { EquipmentPhoto } from "../components/equipment-photo/equipment-photo.tsx";
-import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page/page.tsx";
-import { RegisteredGate } from "../components/registered-gate.tsx";
-import controls from "../components/ui/controls.module.css";
-import feedback from "../components/ui/feedback.module.css";
-import layout from "../components/ui/layout.module.css";
-import records from "../components/ui/records.module.css";
-import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
-import { submitRequest } from "../features/requests/request-form.ts";
+import { EquipmentPhoto } from "@/components/equipment-photo/equipment-photo.tsx";
+import { Page, PageBody, PageHeader, PageMessage, pageForm } from "@/components/page/page.tsx";
+import { RegisteredGate } from "@/components/registered-gate.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import { WalletConnectButtons } from "@/components/wallet-connect-buttons.tsx";
+import { submitRequest } from "@/features/requests/request-form.ts";
 import {
   CHOOSE_WALLET_NOTICE,
   NO_WALLET_NOTICE,
   requireWalletForRequest,
-} from "../features/requests/wallet-gate.ts";
-import { api } from "../lib/api-client.ts";
-import { describeError } from "../lib/error-messages.ts";
-import { connectWallet, hasWindowEthereum, selectableConnectors } from "../wallet/connect.ts";
-import { walletResultMessage } from "../wallet/messages.ts";
+} from "@/features/requests/wallet-gate.ts";
+import { api } from "@/lib/api-client.ts";
+import { describeError } from "@/lib/error-messages.ts";
+import { connectWallet, hasWindowEthereum, selectableConnectors } from "@/wallet/connect.ts";
+import { walletResultMessage } from "@/wallet/messages.ts";
 
 const route = getRouteApi("/equipment/$id/request");
 

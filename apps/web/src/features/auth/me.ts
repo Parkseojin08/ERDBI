@@ -2,8 +2,8 @@
 // 값이 null이면 로그인하지 않은 상태다.
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { type ApiClient, ApiError, api } from "../../lib/api-client.ts";
-import type { MeResponse } from "../../lib/api-schema.ts";
+import { type ApiClient, ApiError, api } from "@/lib/api-client.ts";
+import type { MeResponse } from "@/lib/api-schema.ts";
 
 export const ME_QUERY_KEY = ["me"] as const;
 

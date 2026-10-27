@@ -2,7 +2,7 @@
 // 반영됨·실패·대상 아님을 받으면 멈추고 그 해시를 지운다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
-import { api } from "../lib/api-client.ts";
+import { api } from "@/lib/api-client.ts";
 import { txStatusIntervalMs } from "./config.ts";
 import { addTxNotice } from "./notices.ts";
 import { removeTxHash, txStorage } from "./storage.ts";

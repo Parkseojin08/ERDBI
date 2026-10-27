@@ -4,7 +4,7 @@ import {
   type EquipmentStatusInput,
   type EquipmentTagTone,
   equipmentStatusTags,
-} from "../features/equipment/suspension.ts";
+} from "@/features/equipment/suspension.ts";
 import feedback from "./ui/feedback.module.css";
 
 const toneClass: Record<EquipmentTagTone, string | undefined> = {

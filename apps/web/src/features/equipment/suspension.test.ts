@@ -1,13 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
-import { ApiError, ApiUnreachableError } from "../../lib/api-client.ts";
-import { type Equipment, type ErrorCode, errorCodes } from "../../lib/api-schema.ts";
+import { ApiError, ApiUnreachableError } from "@/lib/api-client.ts";
+import { type Equipment, type ErrorCode, errorCodes } from "@/lib/api-schema.ts";
 import {
   apiErrorMessages,
   describeError,
   describeSuspendError,
   equipmentSuspendedMessage,
-} from "../../lib/error-messages.ts";
+} from "@/lib/error-messages.ts";
 import {
   type EquipmentStatusInput,
   equipmentStatusTags,

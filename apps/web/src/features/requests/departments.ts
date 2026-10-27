@@ -3,7 +3,7 @@
 // 앞뒤 공백을 없애고 같은 값은 하나로 모아 가나다순으로 둔다. 대여자 화면에는 select를 두지 않고
 // department도 보내지 않는다(API도 대여자의 department는 무시한다).
 
-import { requestDepartmentMaxLength, type UserSummary } from "../../lib/api-schema.ts";
+import { requestDepartmentMaxLength, type UserSummary } from "@/lib/api-schema.ts";
 
 /** 부서 select의 전체 옵션 값. 이 값이면 department를 보내지 않는다. */
 export const ALL_DEPARTMENTS = "";

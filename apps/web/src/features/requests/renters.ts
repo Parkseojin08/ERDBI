@@ -3,8 +3,8 @@
 // 대여자 화면에는 select를 두지 않고 renterId도 보내지 않는다(API도 대여자의 renterId는 무시한다).
 // 부서 select(departments.ts)도 같은 사용자 목록으로 옵션을 만든다.
 
-import type { ApiClient } from "../../lib/api-client.ts";
-import type { RequestStatus, UserSummary } from "../../lib/api-schema.ts";
+import type { ApiClient } from "@/lib/api-client.ts";
+import type { RequestStatus, UserSummary } from "@/lib/api-schema.ts";
 
 /** GET /api/users의 size 상한(명세 maximum). */
 export const USER_PAGE_SIZE = 100;

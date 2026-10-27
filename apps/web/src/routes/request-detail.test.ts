@@ -1,9 +1,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { HistoryTable } from "../components/history-table.tsx";
-import { statusLabels } from "../features/requests/status.ts";
-import type { BadgeHistoryItem } from "../lib/api-schema.ts";
+import { HistoryTable } from "@/components/history-table.tsx";
+import { statusLabels } from "@/features/requests/status.ts";
+import type { BadgeHistoryItem } from "@/lib/api-schema.ts";
 import { BadgeRows } from "./request-detail.tsx";
 
 // 신청 상세의 대여권 행과 이력 표. 상태 이름은 상태 행에만 두고, 해시·주소는 자르지 않는다.

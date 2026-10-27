@@ -7,8 +7,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
-import { HistoryTable } from "../components/history-table.tsx";
-import { MenuIcon } from "../components/menu/menu-icon.tsx";
+import { HistoryTable } from "@/components/history-table.tsx";
+import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
   Page,
   PageBody,
@@ -16,25 +16,25 @@ import {
   PageMessage,
   PageSection,
   Toolbar,
-} from "../components/page/page.tsx";
-import { RegisteredGate } from "../components/registered-gate.tsx";
-import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
-import { StatusTag } from "../components/status-tag.tsx";
-import controls from "../components/ui/controls.module.css";
-import feedback from "../components/ui/feedback.module.css";
-import records from "../components/ui/records.module.css";
-import { issueBlockedBySuspension } from "../features/equipment/suspension.ts";
-import { requestDetailActions } from "../features/requests/request-detail-actions.ts";
-import { returnedNote } from "../features/requests/status.ts";
-import { ApiError, api } from "../lib/api-client.ts";
-import type { RentalRequestDetail } from "../lib/api-schema.ts";
+} from "@/components/page/page.tsx";
+import { RegisteredGate } from "@/components/registered-gate.tsx";
+import { SignGuardNotice, useSignButtonState } from "@/components/sign-guard-notice.tsx";
+import { StatusTag } from "@/components/status-tag.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import records from "@/components/ui/records.module.css";
+import { issueBlockedBySuspension } from "@/features/equipment/suspension.ts";
+import { requestDetailActions } from "@/features/requests/request-detail-actions.ts";
+import { returnedNote } from "@/features/requests/status.ts";
+import { ApiError, api } from "@/lib/api-client.ts";
+import type { RentalRequestDetail } from "@/lib/api-schema.ts";
 import {
   describeError,
   describeRequestDetailError,
   equipmentSuspendedMessage,
-} from "../lib/error-messages.ts";
-import { requestIssue, requestReceive, type TxRequestResult } from "../tx/actions.ts";
-import { logTxFailure } from "../tx/diagnostics.ts";
+} from "@/lib/error-messages.ts";
+import { requestIssue, requestReceive, type TxRequestResult } from "@/tx/actions.ts";
+import { logTxFailure } from "@/tx/diagnostics.ts";
 
 const route = getRouteApi("/requests/$id");
 

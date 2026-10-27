@@ -2,9 +2,9 @@
 // 같은 이름 중복(category-name-taken)과 사용 중 삭제(category-in-use)는 API가 409로 거부하고,
 // 여기서는 그 이유를 안내 문구로 바꾼다.
 
-import { type ApiClient, ApiError } from "../../lib/api-client.ts";
-import type { EquipmentCategory } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import { type ApiClient, ApiError } from "@/lib/api-client.ts";
+import type { EquipmentCategory } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 
 export const categoryNameMaxLength = 50;
 

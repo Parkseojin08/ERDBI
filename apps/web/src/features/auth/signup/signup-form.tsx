@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { pageForm } from "../../../components/page/page.tsx";
-import feedback from "../../../components/ui/feedback.module.css";
-import layout from "../../../components/ui/layout.module.css";
-import { api } from "../../../lib/api-client.ts";
-import { signupMaxLength } from "../../../lib/api-schema.ts";
-import { ME_QUERY_KEY } from "../me.ts";
+import { pageForm } from "@/components/page/page.tsx";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import { ME_QUERY_KEY } from "@/features/auth/me.ts";
+import { api } from "@/lib/api-client.ts";
+import { signupMaxLength } from "@/lib/api-schema.ts";
 import {
   type SignupErrors,
   type SignupField,

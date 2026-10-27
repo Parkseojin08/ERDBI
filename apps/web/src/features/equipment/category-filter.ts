@@ -2,8 +2,8 @@
 // 옵션은 "전체"(값 없음), GET /api/equipment-categories의 분류(이름순), "미분류"(none) 순서다.
 // 분류를 바꾸면 1쪽으로 돌아가고 검색어는 그대로 둔다.
 
-import { type EquipmentCategory, equipmentCategoryFilterPattern } from "../../lib/api-schema.ts";
-import { UNCATEGORIZED_LABEL } from "../categories/categories.ts";
+import { UNCATEGORIZED_LABEL } from "@/features/categories/categories.ts";
+import { type EquipmentCategory, equipmentCategoryFilterPattern } from "@/lib/api-schema.ts";
 import type { EquipmentSearch } from "./search.ts";
 
 /** 미분류 장비만 거르는 값(API의 categoryId=none). */

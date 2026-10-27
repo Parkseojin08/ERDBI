@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { RentalRequestDetail } from "../../lib/api-schema.ts";
+import type { RentalRequestDetail } from "@/lib/api-schema.ts";
 import { requestDetailActions } from "./request-detail-actions.ts";
 
 // 관리자이면서 본인 신청의 대여자인 주소(Hardhat 3번 계정)

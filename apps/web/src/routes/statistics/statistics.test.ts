@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import type { Statistics as StatisticsData } from "../../lib/api-schema.ts";
+import type { Statistics as StatisticsData } from "@/lib/api-schema.ts";
 import { STATISTICS_PENDING_NOTICE, Statistics } from "./statistics.tsx";
 
 // 통계 화면의 처리 중 안내와 배치(숫자 칸·표를 한 묶음에 둔다).
