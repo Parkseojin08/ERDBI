@@ -11,7 +11,7 @@ import { isBadgeCopyStale } from "../badges/badge-copy.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { User } from "../users/users.repository.ts";
 import type {

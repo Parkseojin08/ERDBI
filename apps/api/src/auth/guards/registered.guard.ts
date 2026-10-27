@@ -4,7 +4,7 @@ import {
   type ExecutionContext,
   Injectable,
 } from "@nestjs/common";
-import { ProblemException } from "../../common/problem.ts";
+import { ProblemException } from "../../common/problem/problem.ts";
 import { type User, UsersRepository } from "../../users/users.repository.ts";
 import type { AuthenticatedRequest } from "./login.guard.ts";
 

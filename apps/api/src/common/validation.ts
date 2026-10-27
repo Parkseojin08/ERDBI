@@ -4,7 +4,7 @@
 import { applyDecorators, ValidationPipe } from "@nestjs/common";
 import { Transform } from "class-transformer";
 import { IsNotEmpty, IsString, ValidateBy, type ValidationError } from "class-validator";
-import { ProblemException, type ProblemFieldError } from "./problem.ts";
+import { ProblemException, type ProblemFieldError } from "./problem/problem.ts";
 
 /** 문자열이면 앞뒤 공백을 없앤다. 문자열이 아니면 그대로 두어 형식 검사에서 걸리게 한다. */
 export function trimValue(value: unknown): unknown {

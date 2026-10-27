@@ -13,7 +13,7 @@ import {
 } from "../testing/http.ts";
 import { buildSiweMessage, createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
-import { hashRefreshToken } from "./token.service.ts";
+import { hashRefreshToken } from "./token/token.service.ts";
 
 /** 진짜 refresh 비밀값으로 서명했지만 sub(지갑 주소)와 sid(세션)의 주인이 다른 토큰 */
 function mixedRefresh(ctx: TestApp, subject: string, sessionId: string): Promise<string> {

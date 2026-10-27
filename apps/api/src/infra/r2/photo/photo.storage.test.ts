@@ -3,7 +3,7 @@
 import { Readable } from "node:stream";
 import { S3Client } from "@aws-sdk/client-s3";
 import { describe, expect, test } from "vitest";
-import { TEST_CONFIG } from "../../testing/test-app.ts";
+import { TEST_CONFIG } from "../../../testing/test-app.ts";
 import { PhotoStorageError, photoKey } from "./photo.key.ts";
 import { PhotoStorage } from "./photo.storage.ts";
 

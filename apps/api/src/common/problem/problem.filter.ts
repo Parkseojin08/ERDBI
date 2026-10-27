@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { PhotoStorageError } from "../infra/r2/photo.key.ts";
+import { PhotoStorageError } from "../../infra/r2/photo/photo.key.ts";
 import {
   buildProblem,
   PROBLEM_CONTENT_TYPE,

@@ -6,10 +6,10 @@ import { isBadgeCopyStale } from "../badges/badge-copy.ts";
 import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService, isPendingForRenter } from "../badges/badges.service.ts";
 import { type Page, type PageRequest, parseRowId, toPageWindow } from "../common/pagination.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
-import { PhotoStorage, type StoredPhoto } from "../infra/r2/photo.storage.ts";
+import { PhotoStorage, type StoredPhoto } from "../infra/r2/photo/photo.storage.ts";
 import type { BadgeHistoryItemResponse } from "../requests/dto/request-detail.dto.ts";
 import { RequestsRepository } from "../requests/requests.repository.ts";
 import type { User } from "../users/users.repository.ts";
@@ -20,7 +20,7 @@ import {
   type EquipmentListItem,
   EquipmentRepository,
 } from "./equipment.repository.ts";
-import { newPhotoId, type ValidPhoto } from "./photo.ts";
+import { newPhotoId, type ValidPhoto } from "./photo/photo.ts";
 
 export interface NewEquipmentInput {
   /** 장비명. 앞뒤 공백을 없애고 빈 값을 거부한 값(입력 검증을 거친 값) */

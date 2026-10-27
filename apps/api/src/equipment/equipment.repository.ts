@@ -4,7 +4,7 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { DatabaseError, type Pool } from "pg";
 import { escapeLike, type PageWindow } from "../common/pagination.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
 import { availableSql } from "./availability.ts";
 

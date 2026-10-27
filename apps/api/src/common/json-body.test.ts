@@ -6,7 +6,7 @@ import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum.js";
 import { describe, expect, test } from "vitest";
 import { AuthController } from "../auth/auth.controller.ts";
 import { EquipmentController } from "../equipment/equipment.controller.ts";
-import { PhotoUploadInterceptor } from "../equipment/photo-upload.interceptor.ts";
+import { PhotoUploadInterceptor } from "../equipment/photo/photo-upload.interceptor.ts";
 import { EquipmentCategoriesController } from "../equipment-categories/equipment-categories.controller.ts";
 import { RequestsController } from "../requests/requests.controller.ts";
 import { StatisticsController } from "../statistics/statistics.controller.ts";

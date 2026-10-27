@@ -6,8 +6,8 @@ import { createHash, randomUUID, randomUUIDv7 } from "node:crypto";
 import { isLowercaseAddress, type LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { errors, type JWTPayload, jwtVerify, SignJWT } from "jose";
-import { UUID_REGEX } from "../common/patterns.ts";
-import { APP_CONFIG, type AppConfig } from "../config/config.ts";
+import { UUID_REGEX } from "../../common/patterns.ts";
+import { APP_CONFIG, type AppConfig } from "../../config/config.ts";
 
 const ALGORITHM = "HS256";
 

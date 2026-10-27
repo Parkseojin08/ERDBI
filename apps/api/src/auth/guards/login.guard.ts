@@ -6,9 +6,9 @@ import {
   Injectable,
 } from "@nestjs/common";
 import type { Request } from "express";
-import { ProblemException } from "../../common/problem.ts";
+import { ProblemException } from "../../common/problem/problem.ts";
 import { ACCESS_COOKIE } from "../auth.cookies.ts";
-import { TokenService } from "../token.service.ts";
+import { TokenService } from "../token/token.service.ts";
 
 /** 로그인 확인을 통과한 요청. 뒤의 가드·컨트롤러가 지갑 주소를 읽는다. */
 export interface AuthenticatedRequest extends Request {

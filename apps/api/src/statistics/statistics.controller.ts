@@ -1,7 +1,7 @@
 import { Controller, Get, Header } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { RequireAdmin } from "../auth/guards/require.ts";
-import { ApiProblems } from "../common/problem.response.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
 import { StatisticsResponse } from "../equipment/dto/equipment-detail.dto.ts";
 import { StatisticsService } from "./statistics.service.ts";
 

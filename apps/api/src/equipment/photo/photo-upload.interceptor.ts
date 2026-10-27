@@ -12,8 +12,8 @@ import {
 import type { Request, RequestHandler, Response } from "express";
 import multer, { MulterError } from "multer";
 import type { Observable } from "rxjs";
-import { ProblemException } from "../common/problem.ts";
-import { APP_CONFIG, type AppConfig } from "../config/config.ts";
+import { ProblemException } from "../../common/problem/problem.ts";
+import { APP_CONFIG, type AppConfig } from "../../config/config.ts";
 
 /** 사진 파일의 multipart 필드 이름 */
 export const PHOTO_FIELD = "photo";

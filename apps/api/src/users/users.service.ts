@@ -1,8 +1,8 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
-import { type IssuedRefreshToken, TokenService } from "../auth/token.service.ts";
+import { type IssuedRefreshToken, TokenService } from "../auth/token/token.service.ts";
 import { type Page, type PageRequest, toPageWindow } from "../common/pagination.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
 import type { MeResponse } from "./dto/me.response.ts";
 import type { ProfileRequest } from "./dto/profile.request.ts";

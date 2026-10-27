@@ -1,7 +1,7 @@
 import type { S3Client } from "@aws-sdk/client-s3";
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { APP_CONFIG, type AppConfig } from "../../config/config.ts";
-import { PhotoStorage, R2_CLIENT } from "./photo.storage.ts";
+import { PhotoStorage, R2_CLIENT } from "./photo/photo.storage.ts";
 import { createR2Client } from "./r2.client.ts";
 
 /** 앱이 내려갈 때 연결을 닫는다. */

@@ -17,7 +17,7 @@ import {
   http,
   type PublicClient,
 } from "viem";
-import { ProblemException } from "../../common/problem.ts";
+import { ProblemException } from "../../common/problem/problem.ts";
 import { APP_CONFIG, type AppConfig } from "../../config/config.ts";
 
 /** 노드 요청 시간 제한. 로컬 노드라 짧게 두고 다시 시도하지 않는다. */

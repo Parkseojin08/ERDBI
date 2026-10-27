@@ -3,7 +3,7 @@ import { gzipSync } from "node:zlib";
 import { Controller, Get, HttpCode, Logger, Module, Post } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { createTestApp, type TestApp } from "../../testing/test-app.ts";
 import { buildProblem, PROBLEMS, ProblemException, problemCodeForStatus } from "./problem.ts";
 
 @Controller("probe")

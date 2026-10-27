@@ -1,7 +1,7 @@
 import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
 import type { Request } from "express";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
-import { ProblemException } from "./problem.ts";
+import { ProblemException } from "./problem/problem.ts";
 
 /** 상태를 바꾸지 않는 메서드. 이 밖의 메서드는 Origin을 확인한다. */
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);

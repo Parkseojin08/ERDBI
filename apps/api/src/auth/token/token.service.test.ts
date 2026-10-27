@@ -1,6 +1,6 @@
 import { decodeJwt, decodeProtectedHeader, SignJWT } from "jose";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { TEST_CONFIG } from "../testing/test-app.ts";
+import { TEST_CONFIG } from "../../testing/test-app.ts";
 import { hashRefreshToken, TokenService } from "./token.service.ts";
 
 const ADDRESS = "0x70997970c51812dc3a010c7d01b50e0d17dc79c8";

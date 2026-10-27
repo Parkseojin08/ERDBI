@@ -16,8 +16,8 @@ import { Pool } from "pg";
 import { createPublicClient, createWalletClient, encodeFunctionData, http } from "viem";
 import { hardhat } from "viem/chains";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { createAppModule } from "../src/app.module.ts";
-import { configureApp } from "../src/app.setup.ts";
+import { createAppModule } from "../src/app/app.module.ts";
+import { configureApp } from "../src/app/app.setup.ts";
 import type { AppConfig } from "../src/config/config.ts";
 import { ApiClient } from "./api-client.ts";
 import {

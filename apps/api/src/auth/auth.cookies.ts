@@ -2,8 +2,8 @@
 // access는 Path=/api, refresh는 Path=/api/auth라 갱신·로그아웃 요청에만 실린다.
 // Max-Age는 토큰 수명과 같다. Secure 쿠키는 localhost·127.0.0.1의 http에서도 저장·전송된다.
 import type { CookieOptions, Response } from "express";
-import { API_PREFIX } from "../app.setup.ts";
-import type { IssuedAccessToken } from "./token.service.ts";
+import { API_PREFIX } from "../app/app.setup.ts";
+import type { IssuedAccessToken } from "./token/token.service.ts";
 
 export const ACCESS_COOKIE = "erbdi_access";
 export const REFRESH_COOKIE = "erbdi_refresh";

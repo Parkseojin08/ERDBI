@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { TokenModule } from "../auth/token.module.ts";
+import { TokenModule } from "../auth/token/token.module.ts";
 import { MeController } from "./me.controller.ts";
 import { UserSessionsRepository } from "./user-sessions.repository.ts";
 import { UsersRepository } from "./users.repository.ts";

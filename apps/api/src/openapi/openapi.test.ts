@@ -6,12 +6,12 @@ import { join } from "node:path";
 import request from "supertest";
 import { createSiweMessage } from "viem/siwe";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { PROBLEMS } from "./common/problem.ts";
+import { PROBLEMS } from "../common/problem/problem.ts";
+import { testSession } from "../testing/fakes.ts";
+import { cookieHeader, login, postLogin, prepareLogin } from "../testing/http.ts";
+import { createTestWallet } from "../testing/siwe.ts";
+import { createTestApp, type TestApp } from "../testing/test-app.ts";
 import { buildOpenApiDocument } from "./openapi.ts";
-import { testSession } from "./testing/fakes.ts";
-import { cookieHeader, login, postLogin, prepareLogin } from "./testing/http.ts";
-import { createTestWallet } from "./testing/siwe.ts";
-import { createTestApp, type TestApp } from "./testing/test-app.ts";
 
 /** 검사에 쓰는 만큼만 적은 명세의 모양 */
 interface Operation {
@@ -33,7 +33,7 @@ interface Schema {
   readonly required?: readonly string[];
 }
 
-const COMMITTED = join(import.meta.dirname, "..", "openapi.json");
+const COMMITTED = join(import.meta.dirname, "..", "..", "openapi.json");
 
 describe("OpenAPI 명세", () => {
   let ctx: TestApp;

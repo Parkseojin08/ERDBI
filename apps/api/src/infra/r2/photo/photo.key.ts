@@ -1,6 +1,6 @@
 // 장비 사진의 R2 객체 키(구현 계획 4.3): equipment/<photo_id>. 접두사는 이것 하나다.
 // 데코레이터가 없는 파일이라 개발자 실행 스크립트(r2:cleanup)도 그대로 가져다 쓴다.
-import { UUID_REGEX } from "../../common/patterns.ts";
+import { UUID_REGEX } from "../../../common/patterns.ts";
 
 /** 장비 사진의 키 접두사 */
 export const PHOTO_KEY_PREFIX = "equipment/";

@@ -5,12 +5,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { createAppModule } from "./app.module.ts";
-import { configureApp } from "./app.setup.ts";
-import { loadConfig } from "./config/config.ts";
+import { createAppModule } from "../app/app.module.ts";
+import { configureApp } from "../app/app.setup.ts";
+import { loadConfig } from "../config/config.ts";
 import { buildOpenApiDocument } from "./openapi.ts";
 
-const OUTPUT = join(import.meta.dirname, "..", "openapi.json");
+const OUTPUT = join(import.meta.dirname, "..", "..", "openapi.json");
 
 const config = loadConfig({
   CONTRACT_ADDRESS: `0x${"0".repeat(40)}`,

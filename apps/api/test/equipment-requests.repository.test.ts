@@ -5,7 +5,7 @@ import type { BadgeStatusCode } from "@erbdi/shared";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { EquipmentRepository } from "../src/equipment/equipment.repository.ts";
-import { newPhotoId } from "../src/equipment/photo.ts";
+import { newPhotoId } from "../src/equipment/photo/photo.ts";
 import {
   type RentalRequestSearch,
   RequestsRepository,

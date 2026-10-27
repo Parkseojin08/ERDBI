@@ -1,7 +1,7 @@
 // 컨트랙트 관리자 확인 조회를 실제 Hardhat 노드에서 확인한다.
 // 전제: npm run node → npm run contract:deploy (1번 계정이 관리자).
 import { describe, expect, test } from "vitest";
-import { ProblemException } from "../src/common/problem.ts";
+import { ProblemException } from "../src/common/problem/problem.ts";
 import { ChainService } from "../src/infra/chain/chain.service.ts";
 import { hardhatAccount, loadTestConfig, randomAddress } from "./support.ts";
 

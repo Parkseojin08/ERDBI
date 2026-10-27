@@ -9,7 +9,7 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { Inject, Injectable } from "@nestjs/common";
-import { APP_CONFIG, type AppConfig } from "../../config/config.ts";
+import { APP_CONFIG, type AppConfig } from "../../../config/config.ts";
 import { PhotoStorageError, photoKey } from "./photo.key.ts";
 
 /** S3 호환 클라이언트 주입 토큰 */

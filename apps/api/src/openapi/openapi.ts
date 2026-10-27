@@ -8,8 +8,8 @@ import {
   ACCESS_COOKIE_PATH,
   REFRESH_COOKIE,
   REFRESH_COOKIE_PATH,
-} from "./auth/auth.cookies.ts";
-import { PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_PREFIX, PROBLEMS } from "./common/problem.ts";
+} from "../auth/auth.cookies.ts";
+import { PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_PREFIX, PROBLEMS } from "../common/problem/problem.ts";
 
 function problemTable(): string {
   const rows = Object.entries(PROBLEMS)

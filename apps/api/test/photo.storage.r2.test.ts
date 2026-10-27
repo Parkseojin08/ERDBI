@@ -3,7 +3,7 @@
 // 실제 photo_id(UUID v7)는 앞 48비트가 현재 시각이라 이 키와 겹치지 않는다.
 import { randomBytes } from "node:crypto";
 import { afterAll, describe, expect, test } from "vitest";
-import { PhotoStorage } from "../src/infra/r2/photo.storage.ts";
+import { PhotoStorage } from "../src/infra/r2/photo/photo.storage.ts";
 import { createR2Client } from "../src/infra/r2/r2.client.ts";
 import { loadTestConfig } from "./support.ts";
 

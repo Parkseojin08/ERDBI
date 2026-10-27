@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import type { LowercaseAddress } from "@erbdi/shared";
 import { DatabaseError, Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { ProblemException } from "../src/common/problem.ts";
+import { ProblemException } from "../src/common/problem/problem.ts";
 import { EquipmentRepository } from "../src/equipment/equipment.repository.ts";
 import {
   type EquipmentCategory,

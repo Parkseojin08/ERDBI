@@ -2,7 +2,7 @@
 // 실제 SQL 동작은 test/의 통합 테스트가 확인한다.
 import { DatabaseError, type Pool } from "pg";
 import { describe, expect, test } from "vitest";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { EquipmentRepository } from "./equipment.repository.ts";
 
 function databaseError(code: string): DatabaseError {

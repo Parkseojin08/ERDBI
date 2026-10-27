@@ -8,8 +8,8 @@ import {
 } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import { JsonBody } from "../common/json-body.interceptor.ts";
-import { ApiProblems } from "../common/problem.response.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import {
   clearAccessCookie,
   clearRefreshCookie,
