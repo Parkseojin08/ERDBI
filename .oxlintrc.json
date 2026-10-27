@@ -9,6 +9,9 @@
     "node": true,
     "es2024": true
   },
+  "rules": {
+    "import/no-cycle": "error"
+  },
   "ignorePatterns": ["**/dist/**", "**/artifacts/**", "**/cache/**", "**/coverage/**"],
   "overrides": [
     {
