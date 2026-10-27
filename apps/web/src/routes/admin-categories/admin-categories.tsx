@@ -2,7 +2,6 @@
 // 같은 이름(category-name-taken)과 사용 중 삭제(category-in-use)는 API가 거부하고 이유를 안내한다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useRef, useState } from "react";
-import { AdminGate } from "@/components/admin-gate.tsx";
 import { ConfirmDialog } from "@/components/confirm-dialog/confirm-dialog.tsx";
 import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
@@ -18,6 +17,7 @@ import feedback from "@/components/ui/feedback.module.css";
 import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import table from "@/components/ui/table.module.css";
+import { AdminGate } from "@/features/admin/admin-gate.tsx";
 import {
   addCategory,
   CATEGORIES_QUERY_KEY,

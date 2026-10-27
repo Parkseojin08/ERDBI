@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { HistoryTable } from "@/components/history-table.tsx";
+import { HistoryTable } from "@/features/requests/history-table.tsx";
 import { statusLabels } from "@/features/requests/status.ts";
 import type { BadgeHistoryItem } from "@/lib/api-schema.ts";
 import { BadgeRows } from "./request-detail.tsx";

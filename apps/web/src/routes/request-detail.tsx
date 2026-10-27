@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
-import { HistoryTable } from "@/components/history-table.tsx";
 import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
   Page,
@@ -17,15 +16,16 @@ import {
   PageSection,
   Toolbar,
 } from "@/components/page/page.tsx";
-import { RegisteredGate } from "@/components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "@/components/sign-guard-notice.tsx";
-import { StatusTag } from "@/components/status-tag.tsx";
 import controls from "@/components/ui/controls.module.css";
 import feedback from "@/components/ui/feedback.module.css";
 import records from "@/components/ui/records.module.css";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import { issueBlockedBySuspension } from "@/features/equipment/suspension.ts";
+import { HistoryTable } from "@/features/requests/history-table.tsx";
 import { requestDetailActions } from "@/features/requests/request-detail-actions.ts";
 import { returnedNote } from "@/features/requests/status.ts";
+import { StatusTag } from "@/features/requests/status-tag.tsx";
 import { ApiError, api } from "@/lib/api-client.ts";
 import type { RentalRequestDetail } from "@/lib/api-schema.ts";
 import {

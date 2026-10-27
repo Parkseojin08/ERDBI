@@ -157,7 +157,7 @@ npm install
 | web `src/router.test.ts` | 개발 서버 설정(`vite.config.ts`) |
 | web `src/admin-routes.test.ts` | 관리자 화면 경로(`router.tsx`와 관리자 화면) |
 | web `src/content-theme.test.ts` | `styles.css`의 본문 색 토큰 |
-| web `components/root-layout/sidebar-theme.test.ts` | `styles.css`의 사이드바 색 토큰, `root-layout.module.css` |
+| web `routes/root-layout/sidebar-theme.test.ts` | `styles.css`의 사이드바 색 토큰, `root-layout.module.css` |
 | web `routes/equipment-photo-field.test.ts` | 장비 등록·수정 화면(`equipment-edit.tsx`)의 사진 입력 줄 |
 | web `features/requests/requests.test.ts` | `request-form.ts`, `status.ts` |
 | web `tx/tx.test.ts` | `config.ts`, `storage.ts` |

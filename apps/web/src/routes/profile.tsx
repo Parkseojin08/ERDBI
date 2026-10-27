@@ -4,13 +4,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog/confirm-dialog.tsx";
 import { Page, PageBody, PageHeader, PageSection, pageForm } from "@/components/page/page.tsx";
-import { RegisteredGate } from "@/components/registered-gate.tsx";
 import controls from "@/components/ui/controls.module.css";
 import feedback from "@/components/ui/feedback.module.css";
 import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import { ME_QUERY_KEY } from "@/features/auth/me.ts";
 import { saveProfile } from "@/features/auth/profile.ts";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import { withdrawSession } from "@/features/auth/session.ts";
 import {
   type SignupErrors,

@@ -10,13 +10,12 @@ import {
   Toolbar,
 } from "@/components/page/page.tsx";
 import { Pager } from "@/components/pager/pager.tsx";
-import { RegisteredGate } from "@/components/registered-gate.tsx";
-import { StatusTag } from "@/components/status-tag.tsx";
 import controls from "@/components/ui/controls.module.css";
 import feedback from "@/components/ui/feedback.module.css";
 import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import table from "@/components/ui/table.module.css";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import {
   ALL_DEPARTMENTS,
   departmentFilterOptions,
@@ -38,6 +37,7 @@ import {
   returnedNote,
   statusLabels,
 } from "@/features/requests/status.ts";
+import { StatusTag } from "@/features/requests/status-tag.tsx";
 import { api } from "@/lib/api-client.ts";
 import {
   type RentalRequest,

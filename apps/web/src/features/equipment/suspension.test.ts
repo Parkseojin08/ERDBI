@@ -92,7 +92,7 @@ describe("대여자 화면에는 사용 중지 문구가 없다", () => {
   test("사용 중지 글자를 직접 쓰는 화면은 관리자 버튼을 그리는 장비 상세뿐이다", () => {
     // 대여자도 여는 화면(장비 목록·신청·신청 목록 등)에 글자를 직접 두지 않는다.
     // 장비 상세는 관리자 응답(suspended 있음)일 때만 중지·재개 버튼과 확인 창을 그린다.
-    const dirs = ["../../routes/", "../../components/"];
+    const dirs = ["../../routes/", "../../components/", "../../features/"];
     const found: string[] = [];
     for (const dir of dirs) {
       const url = new URL(dir, import.meta.url);

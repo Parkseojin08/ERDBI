@@ -4,12 +4,12 @@ import { type FormEvent, useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
 import { EquipmentPhoto } from "@/components/equipment-photo/equipment-photo.tsx";
 import { Page, PageBody, PageHeader, PageMessage, pageForm } from "@/components/page/page.tsx";
-import { RegisteredGate } from "@/components/registered-gate.tsx";
 import controls from "@/components/ui/controls.module.css";
 import feedback from "@/components/ui/feedback.module.css";
 import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import { WalletConnectButtons } from "@/components/wallet-connect-buttons.tsx";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import { submitRequest } from "@/features/requests/request-form.ts";
 import {
   CHOOSE_WALLET_NOTICE,

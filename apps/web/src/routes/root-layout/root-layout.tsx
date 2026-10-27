@@ -1,7 +1,6 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConnection } from "wagmi";
-import { AccountLink } from "@/components/account-link.tsx";
 import { type DrawerEvent, nextDrawer, WIDE_MEDIA_QUERY } from "@/components/drawer.ts";
 import { hasMenu, type MenuItem, menuItemCurrent, visibleMenu } from "@/components/menu/menu.ts";
 import { MenuIcon } from "@/components/menu/menu-icon.tsx";
@@ -18,6 +17,7 @@ import {
 } from "@/features/auth/session.ts";
 import { signBlockMessages, signBlockReason } from "@/wallet/sign-guard.ts";
 import root from "./root-layout.module.css";
+import { AccountLink } from "./root-layout-account.tsx";
 
 const SERVICE_NAME = "ERBDI 장비 대여권";
 const SIDEBAR_ID = "app-sidebar";
@@ -65,7 +65,7 @@ function MenuEntry({
 
 /**
  * 모든 화면의 바깥 틀. 왼쪽 사이드바에 서비스 이름과 메뉴를, 본문 위쪽 바에 테마 전환·로그인한 지갑·로그아웃을 둔다.
- * 로그인한 지갑 주소는 가입한 사용자에게 내 정보로 가는 링크다(account-link.tsx). 좁은 화면에서도 상단 바에 늘 보인다.
+ * 로그인한 지갑 주소는 가입한 사용자에게 내 정보로 가는 링크다(root-layout-account.tsx). 좁은 화면에서도 상단 바에 늘 보인다.
  * 768px 미만에서는 사이드바를 숨기고 상단 바의 메뉴 버튼으로 서랍처럼 연다(drawer.ts).
  */
 export function RootLayout() {

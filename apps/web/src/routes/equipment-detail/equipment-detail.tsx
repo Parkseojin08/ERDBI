@@ -6,8 +6,6 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
 import { ConfirmDialog } from "@/components/confirm-dialog/confirm-dialog.tsx";
-import { EquipmentStatusTags } from "@/components/equipment-status-tags.tsx";
-import { HistoryTable } from "@/components/history-table.tsx";
 import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
   Page,
@@ -20,15 +18,17 @@ import {
 } from "@/components/page/page.tsx";
 import { Pager } from "@/components/pager/pager.tsx";
 import { EquipmentPhotoViewer } from "@/components/photo-lightbox/photo-lightbox-view.tsx";
-import { RegisteredGate } from "@/components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "@/components/sign-guard-notice.tsx";
 import controls from "@/components/ui/controls.module.css";
 import feedback from "@/components/ui/feedback.module.css";
 import layout from "@/components/ui/layout.module.css";
 import records from "@/components/ui/records.module.css";
 import table from "@/components/ui/table.module.css";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import { categoryLabel } from "@/features/categories/categories.ts";
+import { EquipmentStatusTags } from "@/features/equipment/equipment-status-tags.tsx";
 import { requestAvailability, setEquipmentSuspended } from "@/features/equipment/suspension.ts";
+import { HistoryTable } from "@/features/requests/history-table.tsx";
 import { ApiError, api } from "@/lib/api-client.ts";
 import type { BadgeHistoryItem, EquipmentAdminDetail } from "@/lib/api-schema.ts";
 import { describeError } from "@/lib/error-messages.ts";
