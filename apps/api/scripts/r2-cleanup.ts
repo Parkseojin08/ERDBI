@@ -8,7 +8,7 @@ import { DeleteObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { Pool } from "pg";
 import { ConfigError, loadConfig, parseDuration } from "../src/config/config.ts";
 import { type ListedObject, selectOrphans } from "../src/infra/r2/orphans.ts";
-import { PHOTO_KEY_PREFIX } from "../src/infra/r2/photo.key.ts";
+import { PHOTO_KEY_PREFIX } from "../src/infra/r2/photo/photo.key.ts";
 import { createR2Client } from "../src/infra/r2/r2.client.ts";
 
 function fail(message: string): never {

@@ -4,7 +4,7 @@ import { type LowercaseAddress, normalizeAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
 import { type Hex, verifyMessage } from "viem";
 import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
 import { NonceStore } from "./nonce.store.ts";
 

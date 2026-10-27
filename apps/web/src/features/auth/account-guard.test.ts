@@ -5,7 +5,7 @@ import {
   createFakeWallet,
   createFakeWalletConfig,
   hardhatAccount,
-} from "../../test/fake-wallet.ts";
+} from "../../testing/fake-wallet.ts";
 import { connectWallet } from "../../wallet/connect.ts";
 import { type AccountSwitchOutcome, createAccountGuard } from "./account-guard.ts";
 import { logOut } from "./logout.ts";

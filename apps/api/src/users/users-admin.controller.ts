@@ -2,7 +2,7 @@
 import { Controller, Get, Header, Query } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { RequireAdmin } from "../auth/guards/require.ts";
-import { ApiProblems } from "../common/problem.response.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
 import { UserListQuery, UserPageResponse } from "./dto/user-list.dto.ts";
 import { UsersService } from "./users.service.ts";
 

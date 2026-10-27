@@ -1,11 +1,15 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import { Injectable } from "@nestjs/common";
 import type { Hex } from "viem";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { UserSessionsRepository } from "../users/user-sessions.repository.ts";
 import { UsersRepository } from "../users/users.repository.ts";
 import { SiweVerifier } from "./siwe.verifier.ts";
-import { type IssuedAccessToken, type IssuedRefreshToken, TokenService } from "./token.service.ts";
+import {
+  type IssuedAccessToken,
+  type IssuedRefreshToken,
+  TokenService,
+} from "./token/token.service.ts";
 
 export interface LoginResult {
   readonly address: LowercaseAddress;

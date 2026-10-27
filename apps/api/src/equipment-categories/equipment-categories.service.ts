@@ -1,6 +1,6 @@
 // 장비 분류 처리(2026-10-22 결정). 생성·수정·삭제는 관리자만 하고, 권한 확인은 경로의 가드가 한다.
 import { Injectable } from "@nestjs/common";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import {
   type EquipmentCategory,
   EquipmentCategoryRepository,

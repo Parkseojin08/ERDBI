@@ -16,7 +16,7 @@ import { Pool } from "pg";
 import { createPublicClient, createWalletClient, http } from "viem";
 import { hardhat } from "viem/chains";
 import { ConfigError, loadConfig } from "../src/config/config.ts";
-import { photoKey } from "../src/infra/r2/photo.key.ts";
+import { photoKey } from "../src/infra/r2/photo/photo.key.ts";
 import { createR2Client } from "../src/infra/r2/r2.client.ts";
 import { ApiClient } from "../test/api-client.ts";
 import { hardhatAccount } from "../test/support.ts";

@@ -5,7 +5,7 @@ import { BadgesRepository } from "../badges/badges.repository.ts";
 import { BadgesService } from "../badges/badges.service.ts";
 import { EquipmentCategoryRepository } from "../equipment-categories/equipment-category.repository.ts";
 import { ChainService } from "../infra/chain/chain.service.ts";
-import { PhotoStorage } from "../infra/r2/photo.storage.ts";
+import { PhotoStorage } from "../infra/r2/photo/photo.storage.ts";
 import { RequestsRepository } from "../requests/requests.repository.ts";
 import {
   FakeChainService,
@@ -21,7 +21,7 @@ import type { User } from "../users/users.repository.ts";
 import { UsersRepository } from "../users/users.repository.ts";
 import { EquipmentRepository } from "./equipment.repository.ts";
 import { EquipmentService } from "./equipment.service.ts";
-import type { ValidPhoto } from "./photo.ts";
+import type { ValidPhoto } from "./photo/photo.ts";
 
 const PNG: ValidPhoto = { bytes: Uint8Array.from([1, 2, 3]), contentType: "image/png" };
 const JPEG: ValidPhoto = { bytes: Uint8Array.from([4, 5, 6]), contentType: "image/jpeg" };

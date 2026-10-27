@@ -2,8 +2,8 @@ import "reflect-metadata";
 import { Logger } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { createAppModule } from "./app.module.ts";
-import { configureApp } from "./app.setup.ts";
+import { createAppModule } from "./app/app.module.ts";
+import { configureApp } from "./app/app.setup.ts";
 import { ConfigError, loadConfig } from "./config/config.ts";
 import { ChainService } from "./infra/chain/chain.service.ts";
 

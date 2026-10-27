@@ -3,8 +3,8 @@ import { Controller, Get, Header, Param } from "@nestjs/common";
 import { ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { RequireRegistered } from "../auth/guards/require.ts";
 import { HASH_PATTERN } from "../common/patterns.ts";
-import { ApiProblems } from "../common/problem.response.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { TransactionStatusResponse } from "./dto/transactions.dto.ts";
 import { TransactionsService } from "./transactions.service.ts";
 

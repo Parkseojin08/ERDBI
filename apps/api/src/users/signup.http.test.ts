@@ -1,7 +1,7 @@
 import { decodeJwt } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { hashRefreshToken } from "../auth/token.service.ts";
+import { hashRefreshToken } from "../auth/token/token.service.ts";
 import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
 import { createTestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";

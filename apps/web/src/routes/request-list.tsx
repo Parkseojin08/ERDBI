@@ -8,8 +8,8 @@ import {
   PageNotes,
   pageField,
   Toolbar,
-} from "../components/page.tsx";
-import { Pager } from "../components/pager.tsx";
+} from "../components/page/page.tsx";
+import { Pager } from "../components/pager/pager.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { StatusTag } from "../components/status-tag.tsx";
 import controls from "../components/ui/controls.module.css";

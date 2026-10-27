@@ -1,5 +1,5 @@
 import { type CanActivate, type ExecutionContext, Injectable } from "@nestjs/common";
-import { ProblemException } from "../../common/problem.ts";
+import { ProblemException } from "../../common/problem/problem.ts";
 import { ChainService } from "../../infra/chain/chain.service.ts";
 import type { AuthenticatedRequest } from "./login.guard.ts";
 

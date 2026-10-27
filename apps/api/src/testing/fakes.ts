@@ -16,7 +16,7 @@ import type {
   RequestStatusCounts,
 } from "../badges/badges.repository.ts";
 import type { PageWindow } from "../common/pagination.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import type {
   Equipment,
   EquipmentChanges,
@@ -31,8 +31,8 @@ import type {
   EquipmentCategoryRepository,
 } from "../equipment-categories/equipment-category.repository.ts";
 import type { BadgeLogEntry, ChainService } from "../infra/chain/chain.service.ts";
-import { PhotoStorageError } from "../infra/r2/photo.key.ts";
-import type { PhotoStorage, StoredPhoto } from "../infra/r2/photo.storage.ts";
+import { PhotoStorageError } from "../infra/r2/photo/photo.key.ts";
+import type { PhotoStorage, StoredPhoto } from "../infra/r2/photo/photo.storage.ts";
 import type {
   NewRentalRequest,
   RentalRequest,

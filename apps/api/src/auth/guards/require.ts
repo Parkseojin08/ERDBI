@@ -2,7 +2,7 @@
 // 이 데코레이터를 쓰는 모듈은 UsersModule을 가져와야 한다(가드가 쓰는 TokenService·UsersRepository).
 import { applyDecorators, UseGuards } from "@nestjs/common";
 import { ApiCookieAuth } from "@nestjs/swagger";
-import { ApiProblems } from "../../common/problem.response.ts";
+import { ApiProblems } from "../../common/problem/problem.response.ts";
 import { ACCESS_COOKIE } from "../auth.cookies.ts";
 import { AdminGuard } from "./admin.guard.ts";
 import { LoginGuard } from "./login.guard.ts";

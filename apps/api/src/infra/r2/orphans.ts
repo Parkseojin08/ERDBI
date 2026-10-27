@@ -1,7 +1,7 @@
 // 고아 객체 고르기(구현 계획 4.3). equipment/ 아래 객체 중 equipment.photo_id가 가리키지 않는 것이다.
 // 생기는 경우: 이전 객체 삭제 실패, 새 객체 저장 뒤 DB 갱신 실패, db:reset.
 // 업로드 중인 객체(저장했지만 DB 갱신 전)를 지우지 않도록 일정 시간이 지난 것만 고른다.
-import { PHOTO_KEY_PREFIX } from "./photo.key.ts";
+import { PHOTO_KEY_PREFIX } from "./photo/photo.key.ts";
 
 export interface ListedObject {
   readonly key: string;

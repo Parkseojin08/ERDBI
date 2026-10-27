@@ -6,7 +6,7 @@ import { testSession } from "../testing/fakes.ts";
 import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
 import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
 import { createTestApp, type TestApp } from "../testing/test-app.ts";
-import { hashRefreshToken } from "./token.service.ts";
+import { hashRefreshToken } from "./token/token.service.ts";
 
 const EPOCH = "Thu, 01 Jan 1970 00:00:00 GMT";
 

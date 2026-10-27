@@ -4,7 +4,11 @@ import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { type Abi, encodeErrorResult, type Hex } from "viem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { connect } from "wagmi/actions";
-import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "../test/fake-wallet.ts";
+import {
+  createFakeWallet,
+  createFakeWalletConfig,
+  hardhatAccount,
+} from "../testing/fake-wallet.ts";
 import { signBlockMessages } from "../wallet/sign-guard.ts";
 import { requestIssue, requestReceive, requestReturn } from "./actions.ts";
 import { revertUnitMessages, SIGN_REJECTED_MESSAGE, TX_FAILED_MESSAGE } from "./revert.ts";

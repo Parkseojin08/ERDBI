@@ -1,7 +1,7 @@
 import { Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { type Connector, useConfig, useConnection, useConnectors } from "wagmi";
-import { Page, PageBody, PageHeader, PageMessage } from "../components/page.tsx";
+import { Page, PageBody, PageHeader, PageMessage } from "../components/page/page.tsx";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";
 import records from "../components/ui/records.module.css";
@@ -9,7 +9,7 @@ import { WalletConnectButtons } from "../components/wallet-connect-buttons.tsx";
 import { useMe } from "../features/auth/me.ts";
 import { signInResultMessage } from "../features/auth/messages.ts";
 import { setSessionNotice, signInSession } from "../features/auth/session.ts";
-import { SignupForm } from "../features/auth/signup-form.tsx";
+import { SignupForm } from "../features/auth/signup/signup-form.tsx";
 import { describeError } from "../lib/error-messages.ts";
 import { isRequiredChain, switchToRequiredChain } from "../wallet/chain.ts";
 import { REQUIRED_CHAIN_ID } from "../wallet/config.ts";

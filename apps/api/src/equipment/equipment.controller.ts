@@ -31,8 +31,8 @@ import { CurrentUser } from "../auth/guards/registered.guard.ts";
 import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ROW_ID_PATTERN } from "../common/patterns.ts";
-import { ApiProblems } from "../common/problem.response.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { APP_CONFIG, type AppConfig } from "../config/config.ts";
 import type { User } from "../users/users.repository.ts";
 import {
@@ -52,8 +52,8 @@ import {
 } from "./dto/equipment-detail.dto.ts";
 import type { Equipment } from "./equipment.repository.ts";
 import { type EquipmentDetail, EquipmentService } from "./equipment.service.ts";
-import { inspectPhoto, PHOTO_CONTENT_TYPES, type ValidPhoto } from "./photo.ts";
-import { PHOTO_FIELD, PhotoUploadInterceptor } from "./photo-upload.interceptor.ts";
+import { inspectPhoto, PHOTO_CONTENT_TYPES, type ValidPhoto } from "./photo/photo.ts";
+import { PHOTO_FIELD, PhotoUploadInterceptor } from "./photo/photo-upload.interceptor.ts";
 
 /** multer가 메모리에 둔 파일에서 쓰는 부분 */
 interface UploadedPhoto {

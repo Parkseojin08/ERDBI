@@ -11,8 +11,8 @@ import { RequireAdmin, RequireRegistered } from "../auth/guards/require.ts";
 import { JsonBody } from "../common/json-body.interceptor.ts";
 import { parseRowId } from "../common/pagination.ts";
 import { ROW_ID_PATTERN } from "../common/patterns.ts";
-import { ApiProblems } from "../common/problem.response.ts";
-import { ProblemException } from "../common/problem.ts";
+import { ApiProblems } from "../common/problem/problem.response.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import type { User } from "../users/users.repository.ts";
 import { IssueInputResponse, RentalRequestDetailResponse } from "./dto/request-detail.dto.ts";
 import {

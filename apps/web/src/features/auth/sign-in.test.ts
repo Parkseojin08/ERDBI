@@ -8,7 +8,7 @@ import {
   createFakeWallet,
   createFakeWalletConfig,
   hardhatAccount,
-} from "../../test/fake-wallet.ts";
+} from "../../testing/fake-wallet.ts";
 import { connectWallet } from "../../wallet/connect.ts";
 import { signIn } from "./sign-in.ts";
 

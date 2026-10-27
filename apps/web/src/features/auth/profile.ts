@@ -3,7 +3,7 @@
 import { type ApiClient, ApiError } from "../../lib/api-client.ts";
 import type { UserProfile } from "../../lib/api-schema.ts";
 import { describeError } from "../../lib/error-messages.ts";
-import { type SignupErrors, type SignupField, validateSignup } from "./signup.ts";
+import { type SignupErrors, type SignupField, validateSignup } from "./signup/signup.ts";
 
 export type ProfileErrors = SignupErrors;
 
