@@ -96,13 +96,15 @@ describe("대여자 화면에는 사용 중지 문구가 없다", () => {
     const found: string[] = [];
     for (const dir of dirs) {
       const url = new URL(dir, import.meta.url);
-      for (const file of readdirSync(url)) {
+      // 화면 파일은 단위 폴더(routes/equipment-detail/ 등) 안에도 있으므로 하위 폴더까지 본다.
+      for (const entry of readdirSync(url, { recursive: true, encoding: "utf8" })) {
+        const file = entry.replaceAll("\\", "/");
         if (!file.endsWith(".tsx")) continue;
         // 주석은 화면에 나오지 않으므로 빼고 본다.
         const code = readFileSync(new URL(file, url), "utf8")
           .replace(/\/\*[\s\S]*?\*\//g, "")
           .replace(/^\s*\/\/.*$/gm, "");
-        if (code.includes(SUSPENDED_LABEL)) found.push(file);
+        if (code.includes(SUSPENDED_LABEL)) found.push(file.split("/").at(-1) ?? file);
       }
     }
     expect(found).toEqual(["equipment-detail.tsx"]);

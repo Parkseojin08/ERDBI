@@ -6,8 +6,8 @@ import {
   defaultStringifySearch,
 } from "@tanstack/react-router";
 import { describe, expect, test } from "vitest";
-import { parseRequestSearch, requestFilterSearch } from "../requests/status.ts";
-import { parseEquipmentSearch } from "./search.ts";
+import { parseEquipmentSearch } from "./features/equipment/search.ts";
+import { parseRequestSearch, requestFilterSearch } from "./features/requests/status.ts";
 import { parseSearch, stringifySearch } from "./search-serialization.ts";
 
 /** 실제 라우터와 같은 직렬화로 장비 목록(/)과 신청 목록(/requests)만 둔 라우터 */

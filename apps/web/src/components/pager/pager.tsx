@@ -1,8 +1,8 @@
-import { lastPage, pageWindow } from "../lib/pagination.ts";
-import { MenuIcon } from "./menu-icon.tsx";
+import { lastPage, pageWindow } from "../../lib/pagination.ts";
+import { MenuIcon } from "../menu/menu-icon.tsx";
+import controls from "../ui/controls.module.css";
+import feedback from "../ui/feedback.module.css";
 import styles from "./pager.module.css";
-import controls from "./ui/controls.module.css";
-import feedback from "./ui/feedback.module.css";
 
 /** 쪽 이동(처음, 이전, 쪽 번호, 다음, 끝). 쪽 번호는 1부터다. 현재 쪽은 aria-current로 알린다. */
 export function Pager({

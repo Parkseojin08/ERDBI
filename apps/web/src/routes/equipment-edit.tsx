@@ -2,8 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { AdminGate } from "../components/admin-gate.tsx";
-import { EquipmentPhoto, SelectedPhotoPreview } from "../components/equipment-photo.tsx";
-import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page.tsx";
+import {
+  EquipmentPhoto,
+  SelectedPhotoPreview,
+} from "../components/equipment-photo/equipment-photo.tsx";
+import { Page, PageBody, PageHeader, PageMessage, pageForm } from "../components/page/page.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
 import layout from "../components/ui/layout.module.css";

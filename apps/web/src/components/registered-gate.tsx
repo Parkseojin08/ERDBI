@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { useMe } from "../features/auth/me.ts";
 import type { MeResponse } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
-import { PageMessage } from "./page.tsx";
+import { PageMessage } from "./page/page.tsx";
 import feedback from "./ui/feedback.module.css";
 import layout from "./ui/layout.module.css";
 

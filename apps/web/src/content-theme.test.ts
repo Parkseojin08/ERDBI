@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 // 본문 면(페이지 머리, 도구 줄, 목록 표, 위험 절)의 색 조합이 밝은 화면·어두운 화면 모두에서
 // 글자 4.5:1, 포커스 링·현재 쪽 표시 3:1 이상인지 검사한다.
 
-const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const styles = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
 
 function block(selector: string): Record<string, string> {
   const start = styles.indexOf(`${selector} {`);

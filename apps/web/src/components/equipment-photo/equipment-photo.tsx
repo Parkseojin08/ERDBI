@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { photoVersion } from "../features/equipment/photo-version.ts";
-import { equipmentPhotoPath } from "../lib/api-client.ts";
+import { photoVersion } from "../../features/equipment/photo-version.ts";
+import { equipmentPhotoPath } from "../../lib/api-client.ts";
+import { MenuIcon } from "../menu/menu-icon.tsx";
+import feedback from "../ui/feedback.module.css";
 import styles from "./equipment-photo.module.css";
-import { MenuIcon } from "./menu-icon.tsx";
-import feedback from "./ui/feedback.module.css";
 
 const sizeClasses = { thumb: styles.thumb, small: styles.small, large: styles.large };
 

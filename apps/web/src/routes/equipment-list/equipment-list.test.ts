@@ -8,7 +8,7 @@ import {
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import type { EquipmentListItem } from "../lib/api-schema.ts";
+import type { EquipmentListItem } from "../../lib/api-schema.ts";
 import { EquipmentTable } from "./equipment-list.tsx";
 
 // 장비 목록 표의 사진 칸. 사진을 누르면 그 장비 상세로 간다(링크). 사진 링크는 탭 순서와 보조 기술에서 빼고,

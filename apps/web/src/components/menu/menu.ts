@@ -4,7 +4,7 @@
 // 메뉴는 화면 왼쪽 사이드바(좁은 화면에서는 서랍)에 그린다(root-layout.tsx).
 // 내 정보는 사이드바 메뉴에 두지 않고 상단 바의 지갑 주소 링크로 연다(account-link.tsx, 2026-10-23 사용자 결정).
 
-import type { MeResponse } from "../lib/api-schema.ts";
+import type { MeResponse } from "../../lib/api-schema.ts";
 
 /** 메뉴 항목 앞에 그리는 아이콘 이름. 모양은 menu-icon.tsx가 정한다. */
 export type MenuIconName = "equipment" | "requests" | "categories" | "equipment-new" | "statistics";

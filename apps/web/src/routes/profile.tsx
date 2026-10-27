@@ -2,8 +2,8 @@
 // 지갑 주소는 표시만 한다(지갑 등록·변경·해제 기능은 없다).
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { ConfirmDialog } from "../components/confirm-dialog.tsx";
-import { Page, PageBody, PageHeader, PageSection, pageForm } from "../components/page.tsx";
+import { ConfirmDialog } from "../components/confirm-dialog/confirm-dialog.tsx";
+import { Page, PageBody, PageHeader, PageSection, pageForm } from "../components/page/page.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import controls from "../components/ui/controls.module.css";
 import feedback from "../components/ui/feedback.module.css";
@@ -18,7 +18,7 @@ import {
   signupFields,
   signupInputProps,
   signupLabels,
-} from "../features/auth/signup.ts";
+} from "../features/auth/signup/signup.ts";
 import { api } from "../lib/api-client.ts";
 import { type MeResponse, signupMaxLength } from "../lib/api-schema.ts";
 

@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import controls from "../ui/controls.module.css";
+import feedback from "../ui/feedback.module.css";
 import styles from "./confirm-dialog.module.css";
-import controls from "./ui/controls.module.css";
-import feedback from "./ui/feedback.module.css";
 
 /**
  * 파괴적 행동 전에 묻는 확인 창. 네이티브 <dialog>의 모달을 쓴다.

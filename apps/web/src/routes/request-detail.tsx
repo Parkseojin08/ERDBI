@@ -8,7 +8,7 @@ import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
 import { HistoryTable } from "../components/history-table.tsx";
-import { MenuIcon } from "../components/menu-icon.tsx";
+import { MenuIcon } from "../components/menu/menu-icon.tsx";
 import {
   Page,
   PageBody,
@@ -16,7 +16,7 @@ import {
   PageMessage,
   PageSection,
   Toolbar,
-} from "../components/page.tsx";
+} from "../components/page/page.tsx";
 import { RegisteredGate } from "../components/registered-gate.tsx";
 import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
 import { StatusTag } from "../components/status-tag.tsx";

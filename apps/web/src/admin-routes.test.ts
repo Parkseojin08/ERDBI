@@ -3,9 +3,9 @@ import { createElement, type FunctionComponent } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { router } from "./router.tsx";
-import { AdminCategoriesPage } from "./routes/admin-categories.tsx";
+import { AdminCategoriesPage } from "./routes/admin-categories/admin-categories.tsx";
 import { EquipmentNewPage } from "./routes/equipment-edit.tsx";
-import { StatisticsPage } from "./routes/statistics.tsx";
+import { StatisticsPage } from "./routes/statistics/statistics.tsx";
 
 // 관리자 메뉴 세 화면의 경로와 권한 확인, 예전 /admin 주소 옮기기를 검사한다.
 

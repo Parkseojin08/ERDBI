@@ -2,8 +2,11 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import photoStyles from "../../components/equipment-photo.module.css";
-import { EMPTY_PREVIEW_CAPTION, SelectedPhotoPreview } from "../../components/equipment-photo.tsx";
+import photoStyles from "../../components/equipment-photo/equipment-photo.module.css";
+import {
+  EMPTY_PREVIEW_CAPTION,
+  SelectedPhotoPreview,
+} from "../../components/equipment-photo/equipment-photo.tsx";
 import { ApiError } from "../../lib/api-client.ts";
 import type { ErrorCode } from "../../lib/api-schema.ts";
 import { createEquipment } from "./equipment-form.ts";
@@ -22,7 +25,7 @@ import {
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const form = read("../../routes/equipment-edit.tsx");
-const css = read("../../components/equipment-photo.module.css");
+const css = read("../../components/equipment-photo/equipment-photo.module.css");
 const tokens = read("../../styles.css");
 
 /** 만든 주소와 해제한 주소를 기록하는 가짜 URL. */

@@ -5,9 +5,9 @@ import { describe, expect, test } from "vitest";
 // 크기는 styles.css의 토큰으로만 정하고, 사진 칸과 카드형 제목 칸이 같은 토큰을 쓰는지 본다.
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
-const styles = read("../styles.css");
+const styles = read("../../styles.css");
 const photo = read("./equipment-photo.module.css");
-const table = read("./ui/table.module.css");
+const table = read("../ui/table.module.css");
 
 function rule(css: string, selector: string, from = 0): string {
   const start = css.indexOf(`${selector} {`, from);

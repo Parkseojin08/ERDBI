@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { WIDE_MEDIA_QUERY } from "./drawer.ts";
+import { WIDE_MEDIA_QUERY } from "../drawer.ts";
 
 // 사이드바 색 토큰이 밝은 화면·어두운 화면 모두에 있고, 글자 4.5:1·포커스 링 3:1 이상인지 검사한다.
 
-const styles = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+const styles = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
 const layoutCss = readFileSync(new URL("./root-layout.module.css", import.meta.url), "utf8");
 
 function block(selector: string): Record<string, string> {

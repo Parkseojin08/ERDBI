@@ -15,7 +15,7 @@ import { EquipmentPhotoViewer } from "./photo-lightbox-view.tsx";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const css = read("./photo-lightbox.module.css");
-const tokens = read("../styles.css");
+const tokens = read("../../styles.css");
 const view = read("./photo-lightbox-view.tsx");
 
 function render(hasPhoto: boolean): string {

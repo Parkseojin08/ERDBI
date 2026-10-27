@@ -6,7 +6,7 @@
 // categoryId는 장비 목록, department는 신청 목록 라우트만 쓰므로 다른 라우트의 주소는 그대로다.
 
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
-import { parseCategoryFilter } from "./category-filter.ts";
+import { parseCategoryFilter } from "./features/equipment/category-filter.ts";
 
 const CATEGORY_KEY = "categoryId";
 const DEPARTMENT_KEY = "department";

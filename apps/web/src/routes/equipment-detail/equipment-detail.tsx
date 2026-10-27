@@ -5,10 +5,10 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useConfig } from "wagmi";
-import { ConfirmDialog } from "../components/confirm-dialog.tsx";
-import { EquipmentStatusTags } from "../components/equipment-status-tags.tsx";
-import { HistoryTable } from "../components/history-table.tsx";
-import { MenuIcon } from "../components/menu-icon.tsx";
+import { ConfirmDialog } from "../../components/confirm-dialog/confirm-dialog.tsx";
+import { EquipmentStatusTags } from "../../components/equipment-status-tags.tsx";
+import { HistoryTable } from "../../components/history-table.tsx";
+import { MenuIcon } from "../../components/menu/menu-icon.tsx";
 import {
   Page,
   PageBody,
@@ -17,24 +17,24 @@ import {
   PageSection,
   Toolbar,
   ToolbarSeparator,
-} from "../components/page.tsx";
-import { Pager } from "../components/pager.tsx";
-import { EquipmentPhotoViewer } from "../components/photo-lightbox-view.tsx";
-import { RegisteredGate } from "../components/registered-gate.tsx";
-import { SignGuardNotice, useSignButtonState } from "../components/sign-guard-notice.tsx";
-import controls from "../components/ui/controls.module.css";
-import feedback from "../components/ui/feedback.module.css";
-import layout from "../components/ui/layout.module.css";
-import records from "../components/ui/records.module.css";
-import table from "../components/ui/table.module.css";
-import { categoryLabel } from "../features/categories/categories.ts";
-import { requestAvailability, setEquipmentSuspended } from "../features/equipment/suspension.ts";
-import { ApiError, api } from "../lib/api-client.ts";
-import type { BadgeHistoryItem, EquipmentAdminDetail } from "../lib/api-schema.ts";
-import { describeError } from "../lib/error-messages.ts";
-import { PAGE_SIZE } from "../lib/pagination.ts";
-import { requestReturn, type TxRequestResult } from "../tx/actions.ts";
-import { logTxFailure } from "../tx/diagnostics.ts";
+} from "../../components/page/page.tsx";
+import { Pager } from "../../components/pager/pager.tsx";
+import { EquipmentPhotoViewer } from "../../components/photo-lightbox/photo-lightbox-view.tsx";
+import { RegisteredGate } from "../../components/registered-gate.tsx";
+import { SignGuardNotice, useSignButtonState } from "../../components/sign-guard-notice.tsx";
+import controls from "../../components/ui/controls.module.css";
+import feedback from "../../components/ui/feedback.module.css";
+import layout from "../../components/ui/layout.module.css";
+import records from "../../components/ui/records.module.css";
+import table from "../../components/ui/table.module.css";
+import { categoryLabel } from "../../features/categories/categories.ts";
+import { requestAvailability, setEquipmentSuspended } from "../../features/equipment/suspension.ts";
+import { ApiError, api } from "../../lib/api-client.ts";
+import type { BadgeHistoryItem, EquipmentAdminDetail } from "../../lib/api-schema.ts";
+import { describeError } from "../../lib/error-messages.ts";
+import { PAGE_SIZE } from "../../lib/pagination.ts";
+import { requestReturn, type TxRequestResult } from "../../tx/actions.ts";
+import { logTxFailure } from "../../tx/diagnostics.ts";
 import styles from "./equipment-detail.module.css";
 
 const route = getRouteApi("/equipment/$id");

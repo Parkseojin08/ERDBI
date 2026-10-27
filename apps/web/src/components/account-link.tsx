@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { MenuIcon } from "./menu-icon.tsx";
-import root from "./root-layout.module.css";
+import { MenuIcon } from "./menu/menu-icon.tsx";
+import root from "./root-layout/root-layout.module.css";
 import records from "./ui/records.module.css";
 
 // 상단 바 오른쪽의 계정 표시(사람 아이콘 + 줄인 지갑 주소).
