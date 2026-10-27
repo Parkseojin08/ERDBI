@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { MeResponse } from "../../lib/api-schema.ts";
+import type { MeResponse } from "@/lib/api-schema.ts";
 import { hasMenu, menuItemCurrent, visibleMenu } from "./menu.ts";
 
 const user = {

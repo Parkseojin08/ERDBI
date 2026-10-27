@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "../../lib/api-client.ts";
-import type { ErrorCode } from "../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { ErrorCode } from "@/lib/api-schema.ts";
 import { saveProfile } from "./profile.ts";
 import { contactFormatMessage } from "./signup/signup.ts";
 import { withdraw } from "./withdraw.ts";

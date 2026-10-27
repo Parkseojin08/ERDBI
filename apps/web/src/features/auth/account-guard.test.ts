@@ -1,12 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { getConnection, getConnectors } from "wagmi/actions";
-import type { LoginRequest } from "../../lib/api-schema.ts";
-import {
-  createFakeWallet,
-  createFakeWalletConfig,
-  hardhatAccount,
-} from "../../testing/fake-wallet.ts";
-import { connectWallet } from "../../wallet/connect.ts";
+import type { LoginRequest } from "@/lib/api-schema.ts";
+import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "@/testing/fake-wallet.ts";
+import { connectWallet } from "@/wallet/connect.ts";
 import { type AccountSwitchOutcome, createAccountGuard } from "./account-guard.ts";
 import { logOut } from "./logout.ts";
 import { signIn } from "./sign-in.ts";

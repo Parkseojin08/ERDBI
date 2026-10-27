@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import { ApiError, ApiUnreachableError } from "../../lib/api-client.ts";
-import type { ErrorCode } from "../../lib/api-schema.ts";
+import { ApiError, ApiUnreachableError } from "@/lib/api-client.ts";
+import type { ErrorCode } from "@/lib/api-schema.ts";
 import { fetchMe } from "./me.ts";
 
 function apiError(status: number, code: ErrorCode): ApiError {

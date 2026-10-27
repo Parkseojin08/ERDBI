@@ -5,7 +5,7 @@ import {
   createFakeWalletConfig,
   type FakeWalletOptions,
   hardhatAccount,
-} from "../testing/fake-wallet.ts";
+} from "@/testing/fake-wallet.ts";
 import { isRequiredChain, switchToRequiredChain } from "./chain.ts";
 import { connectWallet } from "./connect.ts";
 

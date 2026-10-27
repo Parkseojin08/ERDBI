@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "../../lib/api-client.ts";
-import type { Equipment, ErrorCode } from "../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { Equipment, ErrorCode } from "@/lib/api-schema.ts";
 import { createEquipment, updateEquipment, validateEquipmentName } from "./equipment-form.ts";
 import { parseEquipmentSearch } from "./search.ts";
 

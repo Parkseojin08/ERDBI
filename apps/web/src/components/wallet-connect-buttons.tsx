@@ -1,7 +1,7 @@
 // 지갑 연결 버튼 목록. 로그인 화면·신청 화면·서명 자리 안내가 같이 쓴다(지갑 설계 4절).
 // 지갑이 여러 개면 버튼마다 지갑 이름을 붙여 사용자가 고르게 한다.
 import type { Connector } from "wagmi";
-import { connectButtonLabel } from "../wallet/connect.ts";
+import { connectButtonLabel } from "@/wallet/connect.ts";
 
 export function WalletConnectButtons({
   connectors,

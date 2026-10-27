@@ -1,7 +1,7 @@
 // 신청 상세의 버튼 조건. 발급은 관리자이고 배지가 없는 신청,
 // 수령 확인은 로그인 주소가 배지의 대여자이고 상태가 수령 전 승인일 때다. 관리자도 자기 신청이면 수령한다.
 
-import type { RentalRequestDetail } from "../../lib/api-schema.ts";
+import type { RentalRequestDetail } from "@/lib/api-schema.ts";
 
 export interface RequestDetailActions {
   canIssue: boolean;

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { MenuIcon } from "./menu/menu-icon.tsx";
-import root from "./root-layout/root-layout.module.css";
-import records from "./ui/records.module.css";
+import { MenuIcon } from "@/components/menu/menu-icon.tsx";
+import records from "@/components/ui/records.module.css";
+import root from "./root-layout.module.css";
 
 // 상단 바 오른쪽의 계정 표시(사람 아이콘 + 줄인 지갑 주소).
 // 가입한 사용자에게는 내 정보(/profile)로 가는 링크이고, 가입 전에는 표시만 한다(2026-10-23 사용자 결정).

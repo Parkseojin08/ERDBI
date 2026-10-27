@@ -1,8 +1,8 @@
 // 회원 탈퇴(POST /api/me/withdraw). 계정을 비활성화하고 API가 쿠키를 지운다.
 // 성공한 뒤에만 웹의 로그인 상태를 비운다. 관리자 지갑은 API가 거부한다(admin-withdrawal-denied).
 
-import type { ApiClient } from "../../lib/api-client.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import type { ApiClient } from "@/lib/api-client.ts";
+import { describeError } from "@/lib/error-messages.ts";
 
 export interface WithdrawDeps {
   api: Pick<ApiClient, "withdraw">;

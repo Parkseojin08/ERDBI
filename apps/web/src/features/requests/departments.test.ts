@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { requestDepartmentMaxLength } from "../../lib/api-schema.ts";
+import { requestDepartmentMaxLength } from "@/lib/api-schema.ts";
 import {
   ALL_DEPARTMENTS,
   departmentFilterOptions,

@@ -3,9 +3,9 @@
 // 사진 형식·크기는 API가 파일 내용으로 판단하므로(photo-type-unsupported·photo-too-large)
 // 웹은 이름·크기를 믿고 거르지 않는다. 선택 창의 accept는 안내일 뿐이다.
 
-import { type ApiClient, ApiError } from "../../lib/api-client.ts";
-import { type Equipment, equipmentNameMaxLength } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import { type ApiClient, ApiError } from "@/lib/api-client.ts";
+import { type Equipment, equipmentNameMaxLength } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 
 /**
  * 수정 양식이 쓰는 장비 값. 장비 상세는 역할별 응답이라 관리자 응답에만 suspended가 있으므로

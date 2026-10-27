@@ -3,7 +3,7 @@
 // 대응은 에러 이름으로만 하고, 에러 인자와 revert 원문은 화면에 보이지 않는다.
 import { erbdiBadgeAbi } from "@erbdi/contracts";
 import { decodeErrorResult, type Hex } from "viem";
-import { isUserRejection } from "../wallet/errors.ts";
+import { isUserRejection } from "@/wallet/errors.ts";
 
 /** 웹이 요청한 전환 동작. */
 export type TxAction = "issue" | "receive" | "return";

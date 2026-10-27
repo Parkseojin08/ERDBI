@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { decideAdminAccess, type RegisteredMe } from "../features/admin/admin-access.ts";
-import { meQueryOptions } from "../features/auth/me.ts";
-import { describeError } from "../lib/error-messages.ts";
-import { Page, PageBody, PageHeader, PageMessage } from "./page/page.tsx";
-import controls from "./ui/controls.module.css";
-import feedback from "./ui/feedback.module.css";
-import layout from "./ui/layout.module.css";
+import { Page, PageBody, PageHeader, PageMessage } from "@/components/page/page.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import { meQueryOptions } from "@/features/auth/me.ts";
+import { describeError } from "@/lib/error-messages.ts";
+import { decideAdminAccess, type RegisteredMe } from "./admin-access.ts";
 
 /**
  * 관리자에게만 children을 그린다. 관리자 여부는 GET /api/me의 isAdmin이다(메뉴와 같은 경로).

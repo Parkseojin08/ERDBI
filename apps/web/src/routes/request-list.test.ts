@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test, vi } from "vitest";
-import { RENTER_OPTIONS_QUERY_KEY } from "../features/requests/renters.ts";
-import type { RentalRequest, UserSummary } from "../lib/api-schema.ts";
+import { RENTER_OPTIONS_QUERY_KEY } from "@/features/requests/renters.ts";
+import type { RentalRequest, UserSummary } from "@/lib/api-schema.ts";
 import { RequestFilterBar, RequestTable } from "./request-list.tsx";
 
 // 신청 목록 표의 부서 열. 관리자 표에만 신청자 다음 열로 두고, 대여자 표에는 두지 않는다.

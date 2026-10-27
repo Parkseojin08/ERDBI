@@ -2,7 +2,7 @@
 // 화면을 그리기 전에 판정하고, 판정이 끝나기 전에는 관리자 화면을 그리지 않는다(관리자 데이터도 요청하지 않는다).
 // 최종 권한 검사는 API가 요청마다 한다. 여기서는 화면을 고르는 일만 한다.
 
-import type { MeResponse } from "../../lib/api-schema.ts";
+import type { MeResponse } from "@/lib/api-schema.ts";
 
 export type RegisteredMe = MeResponse & { registered: true };
 

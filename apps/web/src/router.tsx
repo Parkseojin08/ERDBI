@@ -1,8 +1,7 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
-import { RootLayout } from "./components/root-layout/root-layout.tsx";
 import { adminLegacyTarget } from "./features/admin/admin-redirect.ts";
 import { parseEquipmentSearch } from "./features/equipment/search.ts";
-import { parseRequestSearch } from "./features/requests/status.ts";
+import { parseRequestSearch } from "./features/requests/status/status.ts";
 import { AdminCategoriesPage } from "./routes/admin-categories/admin-categories.tsx";
 import { EquipmentDetailPage } from "./routes/equipment-detail/equipment-detail.tsx";
 import { EquipmentEditPage, EquipmentNewPage } from "./routes/equipment-edit.tsx";
@@ -12,6 +11,7 @@ import { ProfilePage } from "./routes/profile.tsx";
 import { RequestDetailPage } from "./routes/request-detail.tsx";
 import { RequestListPage } from "./routes/request-list.tsx";
 import { RequestNewPage } from "./routes/request-new.tsx";
+import { RootLayout } from "./routes/root-layout/root-layout.tsx";
 import { StatisticsPage } from "./routes/statistics/statistics.tsx";
 import { parseSearch, stringifySearch } from "./search-serialization.ts";
 

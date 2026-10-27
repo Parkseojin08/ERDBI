@@ -1,6 +1,9 @@
 import { type MouseEvent, useEffect, useRef, useState } from "react";
-import { EquipmentPhoto, equipmentPhotoSrc } from "../equipment-photo/equipment-photo.tsx";
-import { MenuIcon } from "../menu/menu-icon.tsx";
+import {
+  EquipmentPhoto,
+  equipmentPhotoSrc,
+} from "@/components/equipment-photo/equipment-photo.tsx";
+import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import styles from "./photo-lightbox.module.css";
 import {
   isOnPhoto,

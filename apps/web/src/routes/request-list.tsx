@@ -8,20 +8,19 @@ import {
   PageNotes,
   pageField,
   Toolbar,
-} from "../components/page/page.tsx";
-import { Pager } from "../components/pager/pager.tsx";
-import { RegisteredGate } from "../components/registered-gate.tsx";
-import { StatusTag } from "../components/status-tag.tsx";
-import controls from "../components/ui/controls.module.css";
-import feedback from "../components/ui/feedback.module.css";
-import layout from "../components/ui/layout.module.css";
-import records from "../components/ui/records.module.css";
-import table from "../components/ui/table.module.css";
+} from "@/components/page/page.tsx";
+import { Pager } from "@/components/pager/pager.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import table from "@/components/ui/table.module.css";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
 import {
   ALL_DEPARTMENTS,
   departmentFilterOptions,
   parseDepartmentFilter,
-} from "../features/requests/departments.ts";
+} from "@/features/requests/departments.ts";
 import {
   ALL_RENTERS,
   listAllUsers,
@@ -29,7 +28,7 @@ import {
   RENTER_OPTIONS_QUERY_KEY,
   renterOptionLabel,
   requestListQuery,
-} from "../features/requests/renters.ts";
+} from "@/features/requests/renters.ts";
 import {
   emptyRequestMessage,
   isRequestStatus,
@@ -37,16 +36,17 @@ import {
   requestFilterSearch,
   returnedNote,
   statusLabels,
-} from "../features/requests/status.ts";
-import { api } from "../lib/api-client.ts";
+} from "@/features/requests/status/status.ts";
+import { StatusTag } from "@/features/requests/status/status-tag.tsx";
+import { api } from "@/lib/api-client.ts";
 import {
   type RentalRequest,
   type RequestStatus,
   requestStatuses,
   type UserSummary,
-} from "../lib/api-schema.ts";
-import { describeError } from "../lib/error-messages.ts";
-import { PAGE_SIZE } from "../lib/pagination.ts";
+} from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
+import { PAGE_SIZE } from "@/lib/pagination.ts";
 
 const route = getRouteApi("/requests");
 

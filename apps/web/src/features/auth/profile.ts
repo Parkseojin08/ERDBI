@@ -1,8 +1,8 @@
 // 내 정보 수정(PATCH /api/me). 입력 검사 규칙은 가입과 같다(signup.ts). 지갑 주소는 바꾸지 않는다.
 
-import { type ApiClient, ApiError } from "../../lib/api-client.ts";
-import type { UserProfile } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import { type ApiClient, ApiError } from "@/lib/api-client.ts";
+import type { UserProfile } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 import { type SignupErrors, type SignupField, validateSignup } from "./signup/signup.ts";
 
 export type ProfileErrors = SignupErrors;

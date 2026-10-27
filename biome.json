@@ -47,6 +47,83 @@
           }
         }
       }
+    },
+    {
+      "includes": ["apps/web/src/components/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/features/**", "**/features/**"],
+                    "message": "components/는 features/·routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  },
+                  {
+                    "group": ["@/routes/**", "**/routes/**"],
+                    "message": "components/는 features/·routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/lib/**",
+        "apps/web/src/tx/**",
+        "apps/web/src/wallet/**",
+        "apps/web/src/testing/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/components/**", "**/components/**"],
+                    "message": "lib/·tx/·wallet/·testing/은 components/·features/·routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  },
+                  {
+                    "group": ["@/features/**", "**/features/**"],
+                    "message": "lib/·tx/·wallet/·testing/은 components/·features/·routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  },
+                  {
+                    "group": ["@/routes/**", "**/routes/**"],
+                    "message": "lib/·tx/·wallet/·testing/은 components/·features/·routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/routes/**", "**/routes/**"],
+                    "message": "features/는 routes/를 가져오지 않는다(README 5.1 의존 방향)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

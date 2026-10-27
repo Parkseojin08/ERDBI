@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
-import { ApiError } from "../../../lib/api-client.ts";
-import type { ErrorCode, ProblemFieldError, SignupRequest } from "../../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { ErrorCode, ProblemFieldError, SignupRequest } from "@/lib/api-schema.ts";
 import { contactFormatMessage, signUp, signupInputProps, validateSignup } from "./signup.ts";
 
 const valid = { name: "홍길동", department: "장비관리팀", contact: "010-0000-0000" };

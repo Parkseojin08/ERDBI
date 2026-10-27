@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useId, useRef } from "react";
-import controls from "../ui/controls.module.css";
-import feedback from "../ui/feedback.module.css";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
 import styles from "./confirm-dialog.module.css";
 
 /**

@@ -2,13 +2,13 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import photoStyles from "../../components/equipment-photo/equipment-photo.module.css";
+import photoStyles from "@/components/equipment-photo/equipment-photo.module.css";
 import {
   EMPTY_PREVIEW_CAPTION,
   SelectedPhotoPreview,
-} from "../../components/equipment-photo/equipment-photo.tsx";
-import { ApiError } from "../../lib/api-client.ts";
-import type { ErrorCode } from "../../lib/api-schema.ts";
+} from "@/components/equipment-photo/equipment-photo.tsx";
+import { ApiError } from "@/lib/api-client.ts";
+import type { ErrorCode } from "@/lib/api-schema.ts";
 import { createEquipment } from "./equipment-form.ts";
 import {
   type ObjectUrls,

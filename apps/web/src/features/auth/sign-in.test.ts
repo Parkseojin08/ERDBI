@@ -2,14 +2,10 @@ import { isHex, verifyMessage } from "viem";
 import { parseSiweMessage } from "viem/siwe";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { getConnectors } from "wagmi/actions";
-import { ApiError } from "../../lib/api-client.ts";
-import type { LoginRequest } from "../../lib/api-schema.ts";
-import {
-  createFakeWallet,
-  createFakeWalletConfig,
-  hardhatAccount,
-} from "../../testing/fake-wallet.ts";
-import { connectWallet } from "../../wallet/connect.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { LoginRequest } from "@/lib/api-schema.ts";
+import { createFakeWallet, createFakeWalletConfig, hardhatAccount } from "@/testing/fake-wallet.ts";
+import { connectWallet } from "@/wallet/connect.ts";
 import { signIn } from "./sign-in.ts";
 
 afterEach(() => {

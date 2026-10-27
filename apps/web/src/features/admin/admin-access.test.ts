@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ApiError } from "../../lib/api-client.ts";
-import type { MeResponse } from "../../lib/api-schema.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { MeResponse } from "@/lib/api-schema.ts";
 import { decideAdminAccess } from "./admin-access.ts";
 import { adminLegacyTarget } from "./admin-redirect.ts";
 

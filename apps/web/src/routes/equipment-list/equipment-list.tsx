@@ -1,9 +1,8 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { EquipmentPhoto } from "../../components/equipment-photo/equipment-photo.tsx";
-import { EquipmentStatusTags } from "../../components/equipment-status-tags.tsx";
-import { MenuIcon } from "../../components/menu/menu-icon.tsx";
+import { EquipmentPhoto } from "@/components/equipment-photo/equipment-photo.tsx";
+import { MenuIcon } from "@/components/menu/menu-icon.tsx";
 import {
   Page,
   PageBody,
@@ -12,25 +11,26 @@ import {
   PageNotes,
   pageField,
   Toolbar,
-} from "../../components/page/page.tsx";
-import { Pager } from "../../components/pager/pager.tsx";
-import { RegisteredGate } from "../../components/registered-gate.tsx";
-import controls from "../../components/ui/controls.module.css";
-import feedback from "../../components/ui/feedback.module.css";
-import layout from "../../components/ui/layout.module.css";
-import records from "../../components/ui/records.module.css";
-import table from "../../components/ui/table.module.css";
-import { CATEGORIES_QUERY_KEY, categoryLabel } from "../../features/categories/categories.ts";
+} from "@/components/page/page.tsx";
+import { Pager } from "@/components/pager/pager.tsx";
+import controls from "@/components/ui/controls.module.css";
+import feedback from "@/components/ui/feedback.module.css";
+import layout from "@/components/ui/layout.module.css";
+import records from "@/components/ui/records.module.css";
+import table from "@/components/ui/table.module.css";
+import { RegisteredGate } from "@/features/auth/registered-gate.tsx";
+import { CATEGORIES_QUERY_KEY, categoryLabel } from "@/features/categories/categories.ts";
 import {
   ALL_CATEGORIES,
   categoryFilterOptions,
   emptyEquipmentMessage,
   searchWithCategory,
-} from "../../features/equipment/category-filter.ts";
-import { api } from "../../lib/api-client.ts";
-import type { EquipmentAdminListItem, EquipmentListItem } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
-import { PAGE_SIZE } from "../../lib/pagination.ts";
+} from "@/features/equipment/category-filter.ts";
+import { EquipmentStatusTags } from "@/features/equipment/equipment-status-tags.tsx";
+import { api } from "@/lib/api-client.ts";
+import type { EquipmentAdminListItem, EquipmentListItem } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
+import { PAGE_SIZE } from "@/lib/pagination.ts";
 import equipmentList from "./equipment-list.module.css";
 
 const route = getRouteApi("/");

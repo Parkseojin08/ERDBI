@@ -8,7 +8,12 @@ import {
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, test } from "vitest";
-import { AccountLink, accountLinkLabel, isProfilePage, shortAddress } from "./account-link.tsx";
+import {
+  AccountLink,
+  accountLinkLabel,
+  isProfilePage,
+  shortAddress,
+} from "./root-layout-account.tsx";
 
 // 상단 바의 지갑 주소가 내 정보로 가는 링크인지, 이름과 현재 표시가 맞는지 검사한다.
 

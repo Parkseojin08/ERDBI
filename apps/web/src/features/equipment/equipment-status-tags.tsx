@@ -1,11 +1,12 @@
 // 장비 상태 태그(대여 가능·불가, 사용 중지, 처리 중). 글자가 상태를 알리고 색은 보조다.
 // "사용 중지"는 관리자 응답(suspended 필드 있음)에만 나온다.
+
+import feedback from "@/components/ui/feedback.module.css";
 import {
   type EquipmentStatusInput,
   type EquipmentTagTone,
   equipmentStatusTags,
-} from "../features/equipment/suspension.ts";
-import feedback from "./ui/feedback.module.css";
+} from "./suspension.ts";
 
 const toneClass: Record<EquipmentTagTone, string | undefined> = {
   ok: feedback.tagOk,

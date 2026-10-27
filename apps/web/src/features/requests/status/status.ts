@@ -1,8 +1,8 @@
 // 신청 상태의 화면 표기와 신청 관련 검색 파라미터. 상태 값은 API 명세 그대로다.
 
-import { type RequestStatus, requestStatuses } from "../../lib/api-schema.ts";
-import { parsePage } from "../../lib/pagination.ts";
-import { parseDepartmentFilter } from "./departments.ts";
+import { parseDepartmentFilter } from "@/features/requests/departments.ts";
+import { type RequestStatus, requestStatuses } from "@/lib/api-schema.ts";
+import { parsePage } from "@/lib/pagination.ts";
 
 export const statusLabels: Record<RequestStatus, string> = {
   REQUESTED: "신청",

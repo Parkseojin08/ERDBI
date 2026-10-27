@@ -1,9 +1,9 @@
 // 신청 입력 검사와 요청(POST /api/requests). 신청 사유는 앞뒤 공백을 없앤 뒤 1자 이상이다.
 // 최종 검사는 API가 하고, 여기서는 보내기 전에 미리 알려 준다.
 
-import { type ApiClient, ApiError } from "../../lib/api-client.ts";
-import type { RentalRequest } from "../../lib/api-schema.ts";
-import { describeError } from "../../lib/error-messages.ts";
+import { type ApiClient, ApiError } from "@/lib/api-client.ts";
+import type { RentalRequest } from "@/lib/api-schema.ts";
+import { describeError } from "@/lib/error-messages.ts";
 
 export function validateReason(input: string): { value: string; error: string | null } {
   const value = input.trim();

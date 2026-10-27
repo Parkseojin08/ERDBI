@@ -2,10 +2,10 @@
 // 대여자 응답에는 필드 자체가 없고 available: false(대여 불가)로만 보인다(사용자 결정: 대여자는 가능·불가만 본다).
 // 그래서 화면은 suspended 필드가 있고 true일 때만 "사용 중지"를 보인다.
 
-import type { ApiClient } from "../../lib/api-client.ts";
-import { ApiError } from "../../lib/api-client.ts";
-import type { Equipment } from "../../lib/api-schema.ts";
-import { describeSuspendError } from "../../lib/error-messages.ts";
+import type { ApiClient } from "@/lib/api-client.ts";
+import { ApiError } from "@/lib/api-client.ts";
+import type { Equipment } from "@/lib/api-schema.ts";
+import { describeSuspendError } from "@/lib/error-messages.ts";
 
 /** 관리자 화면의 사용 중지 표기. */
 export const SUSPENDED_LABEL = "사용 중지";
