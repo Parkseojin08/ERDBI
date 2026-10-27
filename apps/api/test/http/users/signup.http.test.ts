@@ -1,10 +1,10 @@
 import { decodeJwt } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { hashRefreshToken } from "../auth/token/token.service.ts";
-import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
-import { createTestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { hashRefreshToken } from "../../../src/auth/token/token.service.ts";
+import { cookieHeader, login, parseSetCookies } from "../../../src/testing/http.ts";
+import { createTestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 const VALID = { name: "홍길동", department: "장비팀", contact: "010-1234-5678" };
 

@@ -412,7 +412,7 @@ try {
 
   // 사본만 대여 불가인 장비의 신청(컨트랙트 기준 수용)은 여기서 보지 않는다. 그 상태를 만들려면
   // 수집기 테이블 badge에 직접 써야 하는데, 수집기 테이블은 수집기만 쓴다(CLAUDE.md 테이블 쓰기 규칙).
-  // 이 판정은 API 단위 테스트(requests.service.test.ts·requests.http.test.ts)가, 사본의 대여 가능 판정은
+  // 이 판정은 API 단위 테스트(requests.service.test.ts·test/http/requests/requests.http.test.ts)가, 사본의 대여 가능 판정은
   // 통합 테스트(test/equipment-requests.repository.test.ts)가 본다. 컨트랙트에 유효 대여권이 있을 때의
   // 거부(409)는 stage6-check가 실제 발급·수령으로 본다.
 

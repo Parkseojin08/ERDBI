@@ -2,7 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { decodeJwt, SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
+import { hashRefreshToken } from "../../../src/auth/token/token.service.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
 import {
   cookieHeader,
   issueNonce,
@@ -10,10 +11,14 @@ import {
   parseSetCookies,
   postLogin,
   prepareLogin,
-} from "../testing/http.ts";
-import { buildSiweMessage, createTestWallet, signLogin, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
-import { hashRefreshToken } from "./token/token.service.ts";
+} from "../../../src/testing/http.ts";
+import {
+  buildSiweMessage,
+  createTestWallet,
+  signLogin,
+  type TestWallet,
+} from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 /** 진짜 refresh 비밀값으로 서명했지만 sub(지갑 주소)와 sid(세션)의 주인이 다른 토큰 */
 function mixedRefresh(ctx: TestApp, subject: string, sessionId: string): Promise<string> {

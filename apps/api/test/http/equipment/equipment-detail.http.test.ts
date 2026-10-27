@@ -2,10 +2,10 @@
 import type { LowercaseAddress } from "@erbdi/shared";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 interface Member {
   readonly wallet: TestWallet;

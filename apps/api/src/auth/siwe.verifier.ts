@@ -37,7 +37,7 @@ export class SiweVerifier {
   async verify(message: string, signature: Hex): Promise<LowercaseAddress> {
     // viem의 파서는 항목을 정규식으로 읽을 뿐 EIP-4361 ABNF 전체를 검사하지 않는다(주소의
     // EIP-55 대소문자, statement 문자 범위 등). 받아들이는 범위는 명세 설명(openapi.ts)에 적고
-    // login.http.test.ts가 고정한다. 검사를 바꾸면 둘을 함께 고친다.
+    // test/http/auth/login.http.test.ts가 고정한다. 검사를 바꾸면 둘을 함께 고친다.
     const fields = parseSiweMessage(message);
     const { address, domain, uri, version, chainId, nonce, issuedAt } = fields;
     if (

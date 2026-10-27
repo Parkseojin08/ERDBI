@@ -1,5 +1,5 @@
 // 본문(@Body)을 받는 경로가 모두 본문 형식을 검사하는지 경로 정의로 확인한다(백엔드 API 설계 4.7절 415).
-// 응답 자체는 json-body.http.test.ts와 장비 HTTP 테스트가 확인한다. 이 테스트는 새 경로가 검사를 빠뜨리지 않게 막는다.
+// 응답 자체는 test/http/common/json-body.http.test.ts와 장비 HTTP 테스트가 확인한다. 이 테스트는 새 경로가 검사를 빠뜨리지 않게 막는다.
 import "reflect-metadata";
 import { INTERCEPTORS_METADATA, ROUTE_ARGS_METADATA } from "@nestjs/common/constants.js";
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum.js";

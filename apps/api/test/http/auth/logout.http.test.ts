@@ -2,10 +2,10 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { decodeJwt, SignJWT } from "jose";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { testSession } from "../testing/fakes.ts";
-import { cookieHeader, login, parseSetCookies } from "../testing/http.ts";
-import { createTestWallet, type TestWallet } from "../testing/siwe.ts";
-import { createTestApp, type TestApp } from "../testing/test-app.ts";
+import { testSession } from "../../../src/testing/fakes.ts";
+import { cookieHeader, login, parseSetCookies } from "../../../src/testing/http.ts";
+import { createTestWallet, type TestWallet } from "../../../src/testing/siwe.ts";
+import { createTestApp, type TestApp } from "../../../src/testing/test-app.ts";
 
 const EPOCH = "Thu, 01 Jan 1970 00:00:00 GMT";
 

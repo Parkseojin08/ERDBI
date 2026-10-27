@@ -26,7 +26,7 @@ const CONTROLLERS = [
 
 /**
  * 응답 객체(@Res)에 직접 헤더를 쓰는 경로. 데코레이터 메타데이터가 없으므로
- * HTTP 테스트(equipment.http.test.ts 사진 조회)가 no-store를 확인한다.
+ * HTTP 테스트(test/http/equipment/equipment.http.test.ts 사진 조회)가 no-store를 확인한다.
  */
 const SETS_HEADER_ITSELF = new Set(["EquipmentController.photo"]);
 
