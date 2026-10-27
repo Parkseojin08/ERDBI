@@ -35,7 +35,7 @@ import { describeError } from "../lib/error-messages.ts";
 import { PAGE_SIZE } from "../lib/pagination.ts";
 import { requestReturn, type TxRequestResult } from "../tx/actions.ts";
 import { logTxFailure } from "../tx/diagnostics.ts";
-import styles from "./detail.module.css";
+import styles from "./equipment-detail.module.css";
 
 const route = getRouteApi("/equipment/$id");
 const UNAVAILABLE_REASON_ID = "equipment-unavailable-reason";

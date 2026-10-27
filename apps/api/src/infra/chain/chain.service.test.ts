@@ -1,6 +1,6 @@
 // 노드 읽기의 최신성(백엔드 API 설계 4.6절 "최신 블록까지"): 블록 번호를 캐시하지 않고 매번 노드에 묻는지,
 // 처리 중 판단의 로그·블록 읽기가 그 번호를 그대로 쓰는지 가짜 JSON-RPC 노드로 확인한다.
-// 실제 노드 조회는 통합 테스트(test/chain.service.test.ts)가 본다.
+// 실제 노드 조회는 통합 테스트(test/chain.service.hardhat.test.ts)가 본다.
 import { once } from "node:events";
 import { createServer, type Server } from "node:http";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";

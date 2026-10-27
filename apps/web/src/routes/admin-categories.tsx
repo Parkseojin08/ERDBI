@@ -21,7 +21,7 @@ import {
 import { api } from "../lib/api-client.ts";
 import type { EquipmentCategory } from "../lib/api-schema.ts";
 import { describeError } from "../lib/error-messages.ts";
-import styles from "./admin.module.css";
+import styles from "./admin-categories.module.css";
 
 /** 분류가 바뀌면 분류 목록과 장비 조회(분류 이름이 보인다)를 다시 받는다. */
 function useRefreshCategories() {
