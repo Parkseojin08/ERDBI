@@ -30,6 +30,7 @@ export const errorCodes = [
   "chain-unavailable",
   "storage-unavailable",
   "equipment-unavailable",
+  "request-in-progress",
   "request-already-issued",
   "equipment-badge-active",
   "equipment-suspended",

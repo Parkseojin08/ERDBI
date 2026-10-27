@@ -227,12 +227,84 @@ describe("RequestsService", () => {
       expect(await service.create(ALICE, { equipmentId: "999", reason: "a" })).toBeNull();
     });
 
-    test("같은 장비를 여러 번 신청할 수 있다", async () => {
-      await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
-      await service.create(ALICE, { equipmentId: "1", reason: "두 번째" });
-      await service.create(BOB, { equipmentId: "1", reason: "세 번째" });
+    describe("사람당 같은 장비에 진행 중인 신청 1건(사용자 결정 2026-10-27)", () => {
+      test.each([
+        ["신청(배지 없음)", null],
+        ["발급(ISSUED)", "ISSUED"],
+        ["대여 중(RENTED)", "RENTED"],
+      ] as const)(
+        "기존 신청이 %s이면 request-in-progress이고 신청을 만들지 않는다",
+        async (_name, status) => {
+          const first = await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
+          if (status !== null) {
+            repository.badges.set(first?.id ?? "", status);
+          }
 
-      expect((await service.search(ADMIN, {}, PAGE)).total).toBe(3);
+          await expect(
+            service.create(ALICE, { equipmentId: "1", reason: "두 번째" }),
+          ).rejects.toMatchObject({ code: "request-in-progress" });
+          expect((await service.search(ADMIN, {}, PAGE)).total).toBe(1);
+        },
+      );
+
+      test("기존 신청이 반납(RETURNED)이면 다시 신청할 수 있다", async () => {
+        const first = await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
+        repository.badges.set(first?.id ?? "", "RETURNED");
+
+        const second = await service.create(ALICE, { equipmentId: "1", reason: "두 번째" });
+
+        expect(second).toMatchObject({ equipmentId: "1", reason: "두 번째", badgeStatus: null });
+        expect((await service.search(ADMIN, {}, PAGE)).total).toBe(2);
+      });
+
+      test("다른 장비, 다른 사람의 신청은 막지 않는다", async () => {
+        await service.create(ALICE, { equipmentId: "1", reason: "앨리스 노트북" });
+
+        expect(
+          await service.create(ALICE, { equipmentId: "2", reason: "앨리스 카메라" }),
+        ).not.toBeNull();
+        expect(await service.create(BOB, { equipmentId: "1", reason: "밥 노트북" })).not.toBeNull();
+        expect((await service.search(ADMIN, {}, PAGE)).total).toBe(3);
+      });
+
+      test("없는 장비는 진행 중 검사 전에 null이다", async () => {
+        const check = vi.spyOn(repository, "hasRequestInProgress");
+        expect(await service.create(ALICE, { equipmentId: "999", reason: "a" })).toBeNull();
+        expect(check).not.toHaveBeenCalled();
+      });
+
+      test("사용 중지가 진행 중 신청보다 먼저다(equipment-unavailable)", async () => {
+        await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
+        repository.suspendedEquipment.add("1");
+
+        await expect(
+          service.create(ALICE, { equipmentId: "1", reason: "두 번째" }),
+        ).rejects.toMatchObject({ code: "equipment-unavailable" });
+      });
+
+      test("진행 중 신청이 대여 불가 판정보다 먼저이고 컨트랙트를 읽지 않는다", async () => {
+        const first = await service.create(ALICE, { equipmentId: "1", reason: "첫 번째" });
+        repository.badges.set(first?.id ?? "", "RENTED");
+        repository.unavailableEquipment.add("1");
+        chain.unavailable = true;
+        const reads = vi.spyOn(chain, "activeBadgeIdByEquipment");
+
+        await expect(
+          service.create(ALICE, { equipmentId: "1", reason: "두 번째" }),
+        ).rejects.toMatchObject({ code: "request-in-progress" });
+        expect(reads).not.toHaveBeenCalled();
+      });
+
+      test("사전 검사를 지나도 저장소가 잠금 안에서 진행 중을 찾으면 request-in-progress다(동시 요청)", async () => {
+        await service.create(ALICE, { equipmentId: "1", reason: "먼저 들어온 요청" });
+        // 사전 검사 시점에는 아직 없던 것처럼 둔다.
+        vi.spyOn(repository, "hasRequestInProgress").mockResolvedValueOnce(false);
+
+        await expect(
+          service.create(ALICE, { equipmentId: "1", reason: "늦게 들어온 요청" }),
+        ).rejects.toMatchObject({ code: "request-in-progress" });
+        expect((await service.search(ADMIN, {}, PAGE)).total).toBe(1);
+      });
     });
   });
 

@@ -1,10 +1,12 @@
 // request 테이블의 SQL(DB 테이블 목록 3.3). 이 테이블을 쓰는 SQL은 여기에만 둔다.
 // 상태 컬럼이 없다. 상태는 request_id로 badge(읽기만)를 붙여 계산한다(배지 없음 = 신청).
 // 반려·취소는 없다(원문에 없는 기능).
+// 사람당 같은 장비에 진행 중인 신청은 1건이다(사용자 결정 2026-10-27). 진행 중 = 배지 없음(신청)·ISSUED·RENTED.
 import type { BadgeStatusCode, LowercaseAddress } from "@erbdi/shared";
 import { Inject, Injectable } from "@nestjs/common";
-import { DatabaseError, type Pool } from "pg";
+import { DatabaseError, type Pool, type PoolClient } from "pg";
 import type { PageWindow } from "../common/pagination.ts";
+import { ProblemException } from "../common/problem/problem.ts";
 import { availableSql } from "../equipment/availability.ts";
 import { PG_POOL } from "../infra/db/db.module.ts";
 
@@ -66,6 +68,32 @@ const FROM = `
     SELECT bg.status FROM badge bg WHERE bg.request_id = r.id ORDER BY bg.id DESC LIMIT 1
   ) b ON true`;
 
+// $1 사용자, $2 장비. 신청별 최신 배지 1개로 상태를 본다(FROM과 같은 방식).
+// 배지가 없거나(신청) ISSUED·RENTED면 진행 중이다. RETURNED면 다시 신청할 수 있다.
+const IN_PROGRESS_SQL = `
+  SELECT EXISTS (
+    SELECT 1 FROM request r
+    LEFT JOIN LATERAL (
+      SELECT bg.status FROM badge bg WHERE bg.request_id = r.id ORDER BY bg.id DESC LIMIT 1
+    ) b ON true
+    WHERE r.user_id = $1 AND r.equipment_id = $2
+      AND (b.status IS NULL OR b.status IN ('ISSUED', 'RENTED'))
+  ) AS "inProgress"`;
+
+// 같은 사용자·장비의 신청 생성을 한 줄로 세운다. 키는 사용자·장비로 만든 64비트 해시다.
+// 해시가 겹치면 다른 쌍도 잠시 기다릴 뿐 판정은 바뀌지 않는다. 트랜잭션이 끝나면 풀린다.
+const LOCK_SQL =
+  "SELECT pg_advisory_xact_lock(hashtextextended('request:' || $1::text || ':' || $2::text, 0))";
+
+async function inProgress(
+  db: Pick<Pool | PoolClient, "query">,
+  userId: string,
+  equipmentId: string,
+): Promise<boolean> {
+  const { rows } = await db.query<{ inProgress: boolean }>(IN_PROGRESS_SQL, [userId, equipmentId]);
+  return rows[0]?.inProgress ?? false;
+}
+
 const SELECT = `
   SELECT r.id::text AS id, r.equipment_id::text AS "equipmentId", e.name AS "equipmentName",
          r.reason, u.id AS "userId", u.name AS "userName", u.department, u.contact,
@@ -104,21 +132,43 @@ export class RequestsRepository {
     this.pool = pool;
   }
 
-  /** 신청을 만들고 식별자를 돌려준다. 장비(또는 사용자)가 없으면 null. */
+  /**
+   * 신청을 만들고 식별자를 돌려준다. 장비(또는 사용자)가 없으면 null.
+   * 같은 사용자·장비에 진행 중인 신청이 있으면 request-in-progress(409)다.
+   * 판정과 INSERT를 한 트랜잭션에서 사용자·장비 advisory lock으로 감싸 동시 요청도 하나만 만든다.
+   */
   async create(request: NewRentalRequest): Promise<string | null> {
+    const client = await this.pool.connect();
     try {
-      const { rows } = await this.pool.query<{ id: string }>(
+      await client.query("BEGIN");
+      await client.query(LOCK_SQL, [request.userId, request.equipmentId]);
+      if (await inProgress(client, request.userId, request.equipmentId)) {
+        throw new ProblemException("request-in-progress");
+      }
+      const { rows } = await client.query<{ id: string }>(
         `INSERT INTO request (user_id, equipment_id, reason) VALUES ($1, $2, $3)
          RETURNING id::text AS id`,
         [request.userId, request.equipmentId, request.reason],
       );
+      await client.query("COMMIT");
       return rows[0]?.id ?? null;
     } catch (error) {
+      await client.query("ROLLBACK").catch(() => undefined);
       if (error instanceof DatabaseError && error.code === FOREIGN_KEY_VIOLATION) {
         return null;
       }
       throw error;
+    } finally {
+      client.release();
     }
+  }
+
+  /**
+   * 같은 사용자·장비에 진행 중인 신청(배지 없음·ISSUED·RENTED)이 있는지. 잠그지 않는 사전 검사다.
+   * 최종 판정은 create가 잠금 안에서 다시 한다.
+   */
+  hasRequestInProgress(userId: string, equipmentId: string): Promise<boolean> {
+    return inProgress(this.pool, userId, equipmentId);
   }
 
   /**

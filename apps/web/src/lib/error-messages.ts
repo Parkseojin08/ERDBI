@@ -35,6 +35,8 @@ export const apiErrorMessages: Record<ErrorCode, string> = {
   "photo-type-unsupported": "사진은 JPEG, PNG, WebP 파일만 올릴 수 있습니다.",
   "storage-unavailable": "사진 저장소에 연결할 수 없습니다. 잠시 뒤 다시 시도하세요.",
   "equipment-unavailable": "지금 대여할 수 없는 장비라 신청할 수 없습니다.",
+  // 임시 문구(타입 충족용). 화면 문구는 웹 담당이 정한다.
+  "request-in-progress": "같은 장비에 진행 중인 신청이 있습니다.",
   "request-already-issued": "이미 대여권이 발급된 신청입니다.",
   "equipment-badge-active": "이 장비에는 이미 유효한 대여권이 있어 발급할 수 없습니다.",
   // 관리자 전용(발급 입력 조회). 대여자는 중지 장비를 equipment-unavailable로 받는다.

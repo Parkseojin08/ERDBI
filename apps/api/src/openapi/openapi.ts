@@ -40,6 +40,7 @@ function description(): string {
 - 사진 교체는 새 객체 저장 → DB 갱신 → 이전 객체 삭제 순서다. 사진 삭제·장비 삭제는 없다.
 - 대여 불가 장비(수령 전 승인·대여 중인 배지가 있는 장비, 또는 관리자가 사용 중지한 장비)는 신청할 수 없다: \`equipment-unavailable\`(409). 사용 중지는 DB로 판정한다. 배지는 DB 사본(장비 목록의 \`available\`과 같은 판정)이 대여 불가일 때 컨트랙트의 장비별 유효 대여권으로 다시 확인하고, 컨트랙트에 유효 대여권이 없으면 신청을 받는다(사본과 다르면 컨트랙트 기준). 이 재확인에서 노드를 읽지 못하면 \`chain-unavailable\`(503)이다. 대여자에게는 불가 사유를 나누지 않는다.
 - 장비 사용 중지(관리자, \`POST /api/equipment/{id}/suspend\`·\`/resume\`): 사용 중지 장비는 모든 역할의 목록·상세에 남고 \`available\`이 false다. 사용 중지 여부 \`suspended\`는 관리자 응답(\`Equipment\`·\`EquipmentAdminPage\`·\`EquipmentAdminListItem\`·\`EquipmentAdminDetail\`)에만 있다. 대여자 응답(\`EquipmentPage\`·\`EquipmentListItem\`·\`EquipmentDetail\`)에는 이 필드가 없다(대여자는 대여 가능·불가만 본다). 장비 목록·상세는 요청마다 컨트랙트에서 관리자 여부를 읽어 응답 모양을 정한다. 신청은 대여 불가와 같은 \`equipment-unavailable\`(409)로 거부하고, 관리자 전용인 발급 입력 조회만 \`equipment-suspended\`(409)로 거부한다. 컨트랙트에 유효 대여권이 있는 장비는 중지할 수 없다(\`equipment-badge-active\`, 409). 중지 여부는 DB에만 있고 컨트랙트는 모르므로 API 사전 검사다. 장비 행·사진은 지우지 않는다.
+- 사람당 같은 장비에 진행 중인 신청은 1건이다(\`request-in-progress\`, 409). 진행 중은 배지가 없는 신청(\`REQUESTED\`) 또는 배지 상태 \`ISSUED\`·\`RENTED\`이고, \`RETURNED\`면 다시 신청할 수 있다. 판정 순서는 장비 없음(\`not-found\`) → 사용 중지(\`equipment-unavailable\`) → 진행 중 신청(\`request-in-progress\`) → 대여 불가(\`equipment-unavailable\`·\`chain-unavailable\`)다. 판정과 생성을 한 트랜잭션에서 잠가 동시 요청도 하나만 만든다. 반려·취소가 없어 발급되지 않은 신청이 남아 있으면 계속 거부된다.
 - 신청 상태는 \`REQUESTED\`(배지 없음)·\`ISSUED\`·\`RENTED\`·\`RETURNED\`다. 배지 사본으로 계산한다. 신청 반려·취소는 없다.
 - 신청 목록은 관리자면 전체, 대여자면 본인 신청만 돌려준다.
 - R2를 읽거나 쓰지 못하면 \`storage-unavailable\`(503)이다.

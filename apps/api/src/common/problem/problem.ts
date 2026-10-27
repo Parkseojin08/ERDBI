@@ -29,6 +29,10 @@ export const PROBLEMS = {
   "category-name-taken": { status: 409, title: "같은 이름의 장비 분류가 이미 있다" },
   "category-in-use": { status: 409, title: "장비가 쓰고 있는 분류는 삭제할 수 없다" },
   "equipment-unavailable": { status: 409, title: "대여 불가 장비라 신청할 수 없다" },
+  "request-in-progress": {
+    status: 409,
+    title: "같은 장비에 진행 중인 신청이 있다. 반납이 끝난 뒤 다시 신청한다",
+  },
   "request-already-issued": { status: 409, title: "이미 대여권이 발급된 신청이다" },
   "equipment-badge-active": { status: 409, title: "장비에 유효한 대여권이 있다" },
   "equipment-suspended": { status: 409, title: "사용 중지된 장비라 발급할 수 없다" },
